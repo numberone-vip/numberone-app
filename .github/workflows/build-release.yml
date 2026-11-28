@@ -50,6 +50,4 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk docs/NumberOne.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f docs/NumberOne.apk
-          git diff --cached --quiet || git commit -m "chore: publish updated NumberOne.apk [skip ci]"
-          git pull --rebase && git push
+          git fetch origin main && git reset --soft origin/main && git add -f docs/NumberOne.apk && git commit -m "chore: publish updated NumberOne.apk [skip ci]" && git push
