@@ -19,13 +19,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
-private data class RemoteVersionInfo(
-    val code: Long,
-    val name: String,
-    val force: Boolean,
-    val url: String,
-    val notes: String
-)
+private data class RemoteVersionInfo(val code: Long, val name: String, val force: Boolean, val url: String, val notes: String)
 
 @Composable
 fun InAppUpdateDialog() {
@@ -43,21 +37,14 @@ fun InAppUpdateDialog() {
                 val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
                 val conn = (URL("https://github.io" + System.currentTimeMillis()).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 6000
-                    readTimeout = 6000
+                    connectTimeout = 6000; readTimeout = 6000
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 val remoteCode = json.optLong("latestVersionCode", currentCode)
                 if (remoteCode > currentCode) {
                     val rawUrl = json.optString("downloadUrl", "").trim()
                     val safeUrl = if (rawUrl.endsWith(".apk")) rawUrl else "https://github.io"
-                    RemoteVersionInfo(
-                        code = remoteCode,
-                        name = json.optString("latestVersionName", ""),
-                        force = json.optBoolean("forceUpdate", false),
-                        url = safeUrl,
-                        notes = json.optString("notesAr", "")
-                    )
+                    RemoteVersionInfo(remoteCode, json.optString("latestVersionName", ""), json.optBoolean("forceUpdate", false), safeUrl, json.optString("notesAr", ""))
                 } else null
             }.getOrNull()
         }
@@ -67,44 +54,23 @@ fun InAppUpdateDialog() {
     fun startInAppDownload(apkUrl: String) {
         if (downloading) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            runCatching {
-                context.startActivity(
-                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
+            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             errorMsg = tr("اسمح بتثبيت التحديثات من التطبيق أولاً ثم اضغط تحديث الآن.")
             return
         }
-        downloading = true
-        progress = 0
-        errorMsg = null
+        downloading = true; progress = 0; errorMsg = null
         scope.launch(Dispatchers.IO) {
             val res = runCatching {
-                val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-                val apkFile = File(dir, "NumberOne-update.apk")
-                val conn = (URL("$apkUrl?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    connectTimeout = 12000
-                    readTimeout = 30000
-                }
+                val apkFile = File(File(context.cacheDir, "updates").apply { mkdirs() }, "NumberOne-update.apk")
+                val conn = (URL("$apkUrl?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply { instanceFollowRedirects = true; connectTimeout = 12000; readTimeout = 30000 }
                 val total = conn.contentLengthLong
-                conn.inputStream.use { inp ->
-                    apkFile.outputStream().use { out ->
-                        val buf = ByteArray(16384)
-                        var copied = 0L
-                        while (true) {
-                            val r = inp.read(buf)
-                            if (r <= 0) break
-                            out.write(buf, 0, r)
-                            copied += r
-                            if (total > 0) {
-                                val pct = ((copied * 100) / total).toInt().coerceIn(0, 100)
-                                withContext(Dispatchers.Main) { progress = pct }
-                            }
-                        }
+                conn.inputStream.use { inp -> apkFile.outputStream().use { out ->
+                    val buf = ByteArray(16384); var copied = 0L
+                    while (true) {
+                        val r = inp.read(buf); if (r <= 0) break; out.write(buf, 0, r); copied += r
+                        if (total > 0) { val pct = ((copied * 100) / total).toInt().coerceIn(0, 100); withContext(Dispatchers.Main) { progress = pct } }
                     }
-                }
+                } }
                 apkFile
             }
             withContext(Dispatchers.Main) {
@@ -112,17 +78,9 @@ fun InAppUpdateDialog() {
                 res.onSuccess { file ->
                     runCatching {
                         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                        val install = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        context.startActivity(install)
-                    }.onFailure {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }.onFailure {
-                    errorMsg = tr("تعذّر تنزيل التحديث، تأكد من الإنترنت وحاول مجدداً.")
-                }
+                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }.onFailure { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }.onFailure { errorMsg = tr("تعذّر تنزيل التحديث، تأكد من الإنترنت وحاول مجدداً.") }
             }
         }
     }
@@ -131,13 +89,7 @@ fun InAppUpdateDialog() {
     if (info != null && (!dismissed || info.force)) {
         AlertDialog(
             onDismissRequest = { if (!info.force && !downloading) dismissed = true },
-            title = {
-                Text(
-                    if (info.name.isNotBlank()) tr("تحديث جديد متوفر") + " (v${info.name})"
-                    else tr("تحديث جديد متوفر"),
-                    fontWeight = FontWeight.Bold
-                )
-            },
+            title = { Text(if (info.name.isNotBlank()) tr("تحديث جديد متوفر") + " (v${info.name})" else tr("تحديث جديد متوفر"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(info.notes.ifBlank { tr("يتوفر إصدار أحدث من التطبيق. حدّث الآن للحصول على آخر الميزات والتحسينات.") })
@@ -148,14 +100,8 @@ fun InAppUpdateDialog() {
                     errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
-            confirmButton = {
-                Button(enabled = !downloading, onClick = { startInAppDownload(info.url) }) {
-                    Text(if (downloading) "$progress%" else tr("تحديث الآن"), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = if (info.force || downloading) null else ({
-                TextButton(onClick = { dismissed = true }) { Text(tr("لاحقاً")) }
-            })
+            confirmButton = { Button(enabled = !downloading, onClick = { startInAppDownload(info.url) }) { Text(if (downloading) "$progress%" else tr("تحديث الآن"), fontWeight = FontWeight.Bold) } },
+            dismissButton = if (info.force || downloading) null else ({ TextButton(onClick = { dismissed = true }) { Text(tr("لاحقاً")) } })
         )
     }
 }
