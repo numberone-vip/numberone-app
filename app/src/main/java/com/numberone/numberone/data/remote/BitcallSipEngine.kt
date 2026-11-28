@@ -15,7 +15,7 @@ class BitcallSipEngine(
 ) {
     enum class CallState { IDLE, DIALING, RINGING, CONNECTED, ENDED, ERROR }
 
-    private var socket: DatagramSocket? = null
+    private var socket: Socket? = null
     private var rtpSocket: DatagramSocket? = null
     private var job: Job? = null
     private val running = AtomicBoolean(false)
@@ -70,7 +70,7 @@ class BitcallSipEngine(
                 val localIp = probe.localAddress?.hostAddress ?: "0.0.0.0"
                 probe.close()
 
-                val sipSock = DatagramSocket().apply { soTimeout = 1000 }
+                val sipSock = Socket().apply { connect(InetSocketAddress(serverAddr, 5060), 6000); soTimeout = 1500 }
                 val mediaSock = DatagramSocket().apply { soTimeout = 200 }
                 socket = sipSock
                 rtpSocket = mediaSock
@@ -81,7 +81,7 @@ class BitcallSipEngine(
 
                 fun sendSip(msg: String) {
                     val bytes = msg.toByteArray(Charsets.UTF_8)
-                    sipSock.send(DatagramPacket(bytes, bytes.size, serverAddr, 5060))
+                    sipSock.getOutputStream().apply { write(bytes); flush() }
                 }
 
                 fun invitePacket(authHeader: String? = null): String {
@@ -89,7 +89,7 @@ class BitcallSipEngine(
                     val branch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
                     return buildString {
                         append("INVITE $uri SIP/2.0\r\n")
-                        append("Via: SIP/2.0/UDP $localIp:$localSipPort;rport;branch=$branch\r\n")
+                        append("Via: SIP/2.0/TCP $localIp:$localSipPort;rport;branch=$branch\r\n")
                         append("Max-Forwards: 70\r\n")
                         append("From: <sip:$username@$domain>;tag=$localTag\r\n")
                         append("To: <$uri>\r\n")
@@ -110,9 +110,9 @@ class BitcallSipEngine(
                 var mediaStarted = false
                 while (running.get()) {
                     try {
-                        val pkt = DatagramPacket(buf, buf.size)
-                        sipSock.receive(pkt)
-                        val resp = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                        val n = sipSock.getInputStream().read(buf)
+                        if (n <= 0) break
+                        val resp = String(buf, 0, n, Charsets.UTF_8)
                         val firstLine = resp.lineSequence().firstOrNull().orEmpty()
                         val toMatch = Regex("(?i)^To:.*?;tag=([^;\\r\\n]+)", RegexOption.MULTILINE).find(resp)
                         if (toMatch != null) remoteTag = toMatch.groupValues[1].trim()
@@ -131,7 +131,7 @@ class BitcallSipEngine(
                                 val uri = "sip:$lastTarget@$domain"
                                 val ackBranch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
                                 val toTagPart = if (remoteTag.isNotEmpty()) ";tag=$remoteTag" else ""
-                                sendSip("ACK $uri SIP/2.0\r\nVia: SIP/2.0/UDP $localIp:$localSipPort;rport;branch=$ackBranch\r\nMax-Forwards: 70\r\nFrom: <sip:$username@$domain>;tag=$localTag\r\nTo: <$uri>$toTagPart\r\nCall-ID: $callId\r\nCSeq: $cseq ACK\r\nContent-Length: 0\r\n\r\n")
+                                sendSip("ACK $uri SIP/2.0\r\nVia: SIP/2.0/TCP $localIp:$localSipPort;rport;branch=$ackBranch\r\nMax-Forwards: 70\r\nFrom: <sip:$username@$domain>;tag=$localTag\r\nTo: <$uri>$toTagPart\r\nCall-ID: $callId\r\nCSeq: $cseq ACK\r\nContent-Length: 0\r\n\r\n")
                                 cseq++
                                 val digest = computeDigest("INVITE", uri, realm, nonce)
                                 val auth = "$hdrName: Digest username=\"$username\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", response=\"$digest\", algorithm=MD5"
@@ -141,7 +141,7 @@ class BitcallSipEngine(
                                 val uri = remoteContact.ifBlank { "sip:$lastTarget@$domain" }
                                 val ackBranch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
                                 val toTagPart = if (remoteTag.isNotEmpty()) ";tag=$remoteTag" else ""
-                                sendSip("ACK $uri SIP/2.0\r\nVia: SIP/2.0/UDP $localIp:$localSipPort;rport;branch=$ackBranch\r\nMax-Forwards: 70\r\nFrom: <sip:$username@$domain>;tag=$localTag\r\nTo: <sip:$lastTarget@$domain>$toTagPart\r\nCall-ID: $callId\r\nCSeq: $cseq ACK\r\nContent-Length: 0\r\n\r\n")
+                                sendSip("ACK $uri SIP/2.0\r\nVia: SIP/2.0/TCP $localIp:$localSipPort;rport;branch=$ackBranch\r\nMax-Forwards: 70\r\nFrom: <sip:$username@$domain>;tag=$localTag\r\nTo: <sip:$lastTarget@$domain>$toTagPart\r\nCall-ID: $callId\r\nCSeq: $cseq ACK\r\nContent-Length: 0\r\n\r\n")
                                 remoteRtpIp = Regex("c=IN IP4 ([0-9.]+)").find(resp)?.groupValues?.get(1) ?: serverAddr.hostAddress.orEmpty()
                                 remoteRtpPort = Regex("m=audio ([0-9]+)").find(resp)?.groupValues?.get(1)?.toIntOrNull() ?: 0
                                 withContext(Dispatchers.Main) { onState(CallState.CONNECTED, null) }
