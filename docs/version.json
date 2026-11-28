@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 31,
-  "latestVersionName": "1.5.4",
+  "latestVersionCode": 32,
+  "latestVersionName": "1.5.5",
   "forceUpdate": false,
-  "downloadUrl": "https://vip.numberone-vip.aclclouds.online/NumberOne.apk",
-  "notesAr": "تحديث v1.5.4: إضافة أرقام سويسرا المتاحة لحساب Trial، الاختيار السريع للولايات الأمريكية، دعم الاتصال من أرقام متعددة، وتحسين المحفظة.",
-  "releaseNotesAr": "تحديث v1.5.4: إضافة أرقام سويسرا المتاحة لحساب Trial، الاختيار السريع للولايات الأمريكية، دعم الاتصال من أرقام متعددة، وتحسين المحفظة."
+  "downloadUrl": "https://github.io",
+  "notesAr": "تحديث v1.5.5: تفعيل بوابة المكالمات الدولية المباشرة عبر TCP SIP، تسعيرة دقيقة حسب الدولة، وربط الخصم الآلي بالمحفظة.",
+  "releaseNotesAr": "تحديث v1.5.5: تفعيل بوابة المكالمات الدولية المباشرة عبر TCP SIP، تسعيرة دقيقة حسب الدولة، وربط الخصم الآلي بالمحفظة."
 }
