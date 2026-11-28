@@ -36,14 +36,14 @@ fun InAppUpdateDialog() {
             runCatching {
                 val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-                val conn = (URL("https://github.io" + System.currentTimeMillis()).openConnection() as HttpURLConnection).apply {
+                val conn = (URL("https://numberone-vip.github.io/numberone-app/version.json" + System.currentTimeMillis()).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 6000; readTimeout = 6000
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 val remoteCode = json.optLong("latestVersionCode", currentCode)
                 if (remoteCode > currentCode) {
                     val rawUrl = json.optString("downloadUrl", "").trim()
-                    val safeUrl = if (rawUrl.endsWith(".apk")) rawUrl else "https://github.io"
+                    val safeUrl = if (rawUrl.endsWith(".apk")) rawUrl else "https://numberone-vip.github.io/numberone-app/version.json"
                     RemoteVersionInfo(remoteCode, json.optString("latestVersionName", ""), json.optBoolean("forceUpdate", false), safeUrl, json.optString("notesAr", ""))
                 } else null
             }.getOrNull()
