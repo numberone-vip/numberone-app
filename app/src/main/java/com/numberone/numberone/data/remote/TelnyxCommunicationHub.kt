@@ -107,7 +107,7 @@ fun CallsTab(
 
     LaunchedEffect(offer?.walletBalance) { if (offer != null) walletBalance = offer.walletBalance }
     LaunchedEffect(Unit) {
-        com.numberone.numberone.core.AppContainer.walletRepository.getWallet()
+        com.numberone.numberone.AppContainer.walletRepository.getWallet()
             .onSuccess { walletBalance = it.balance }
             .onFailure { AppLog.warn(BILLING_TAG, "wallet balance unavailable", it) }
     }
