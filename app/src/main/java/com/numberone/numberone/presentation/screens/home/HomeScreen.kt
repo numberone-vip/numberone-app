@@ -261,7 +261,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
             }
         }
         ActionRow(tr("الرقم الصادر (Caller ID)"), caller.ifBlank { tr("لا يوجد رقم نشط — اضغط للشراء") }, Icons.Filled.PhoneAndroid, {
-            if (numbers.size > 1) onSelectCaller(numbers[(numbers.indexOfFirst { item -> item.phoneNumber == caller } + 1) % numbers.size].phoneNumber)
+            if (numbers.size > 1) onSelectCaller(numbers[(numbers.indexOfFirst { item -> item == caller } + 1) % numbers.size].phoneNumber)
             else if (numbers.isEmpty()) onOpenBuyNumber()
         })
         ActionRow(tr("المعاملات والفواتير"), tr("الشحن، الأرقام، المكالمات الصوتية، والرسائل"), Icons.Filled.ReceiptLong, { txDialogOpen = true })
