@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 35,
-  "latestVersionName": "1.5.8",
+  "latestVersionCode": 36,
+  "latestVersionName": "1.5.9",
   "forceUpdate": false,
   "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "تحديث v1.5.8: ربط الشاشة الرئيسية مباشرة ببوابة أرقام 5SIM وتفعيل نغمة الرنين والصوت المبكر في المكالمات.",
-  "releaseNotesAr": "تحديث v1.5.8: ربط الشاشة الرئيسية مباشرة ببوابة أرقام 5SIM وتفعيل نغمة الرنين والصوت المبكر في المكالمات."
+  "notesAr": "تحديث v1.5.9: تصميم شاشة الرسائل المباشرة بالعربية مع زر عائم ذهبي وربط بوابة 5SIM.",
+  "releaseNotesAr": "تحديث v1.5.9: تصميم شاشة الرسائل المباشرة بالعربية مع زر عائم ذهبي وربط بوابة 5SIM."
 }
