@@ -25,11 +25,18 @@ import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
 import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.*
+import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.core.theme.NumberOneColors
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.*
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
 import java.util.UUID
+
+private const val BILLING_TAG = "BitcallBilling"
+
+@Serializable
+private data class WalletBalanceRow(val balance: Double = 0.0)
 
 private fun rateForDestination(number: String): Double {
     val clean = number.replace(Regex("[^+0-9]"), "")
@@ -78,6 +85,7 @@ fun CallsTab(
     val scope = rememberCoroutineScope()
     val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val sipEngine = remember { BitcallSipEngine() }
+    val sipCreds = remember { SipCredentialsRepository() }
     var subTab by remember { mutableIntStateOf(0) }
     var dial by remember { mutableStateOf("+963") }
     var hasMic by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
@@ -99,10 +107,11 @@ fun CallsTab(
     LaunchedEffect(offer?.walletBalance) { if (offer != null) walletBalance = offer.walletBalance }
     LaunchedEffect(Unit) {
         runCatching {
-            val raw = SupabaseClientProvider.client.postgrest["wallets"].select().data
-            val m = Regex("\"balance\"\\s*:\\s*([0-9.]+)").find(raw)
-            if (m != null) walletBalance = m.groupValues[1].toDoubleOrNull() ?: walletBalance
-        }
+            val rows = rpcJson.decodeFromString<List<WalletBalanceRow>>(
+                SupabaseClientProvider.client.postgrest["wallets"].select().data
+            )
+            rows.firstOrNull()?.let { walletBalance = it.balance }
+        }.onFailure { AppLog.warn(BILLING_TAG, "wallet balance unavailable", it) }
     }
 
     fun settleAndEnd(msg: String? = null) {
@@ -117,18 +126,28 @@ fun CallsTab(
         if (dur > 0 && destNum.isNotBlank() && refId != null) {
             val rate = rateForDestination(destNum)
             scope.launch {
-                runCatching {
-                    val res = SupabaseClientProvider.client.postgrest.rpcRaw(
-                        "charge_bitcall_call",
-                        buildJsonObject {
-                            put("p_destination", destNum)
-                            put("p_duration_sec", dur)
-                            put("p_rate_per_min", rate)
-                            put("p_call_ref", refId.toString())
-                        }
-                    ).toString().trim().trim('"').toDoubleOrNull()
-                    if (res != null) walletBalance = res
+                // charge_bitcall_call is idempotent per call_ref, so retrying cannot charge twice.
+                var billed: Double? = null
+                for (attempt in 1..3) {
+                    val result = runCatching {
+                        SupabaseClientProvider.client.postgrest.rpcRaw(
+                            "charge_bitcall_call",
+                            buildJsonObject {
+                                put("p_destination", destNum)
+                                put("p_duration_sec", dur)
+                                put("p_rate_per_min", rate)
+                                put("p_call_ref", refId.toString())
+                            }
+                        ).trim().trim('"').toDoubleOrNull()
+                    }
+                    billed = result.getOrNull()
+                    if (billed != null) break
+                    AppLog.warn(BILLING_TAG, "call settlement attempt $attempt failed", result.exceptionOrNull())
+                    delay(1500L * attempt)
                 }
+                val settled = billed
+                if (settled != null) walletBalance = settled
+                else AppLog.error(BILLING_TAG, "call $refId was not settled; needs reconciliation")
                 onRefreshAll()
             }
         } else onRefreshAll()
@@ -158,14 +177,20 @@ fun CallsTab(
         statusText = tr("جارٍ تأمين قناة الاتصال الدولية…")
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
 
-        sipEngine.startCall(clean, scope) { st, err ->
-            when (st) {
-                BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean))
-                BitcallSipEngine.CallState.RINGING -> statusText = trf("يرن الآن: {0}", ltr(clean))
-                BitcallSipEngine.CallState.CONNECTED -> { connected = true; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
-                BitcallSipEngine.CallState.ENDED -> settleAndEnd(tr("انتهت المكالمة"))
-                BitcallSipEngine.CallState.ERROR -> settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (err ?: ""))
-                else -> Unit
+        scope.launch {
+            val creds = sipCreds.fetch().getOrElse { e ->
+                settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (e.message ?: ""))
+                return@launch
+            }
+            sipEngine.startCall(clean, creds, scope) { st, err ->
+                when (st) {
+                    BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean))
+                    BitcallSipEngine.CallState.RINGING -> statusText = trf("يرن الآن: {0}", ltr(clean))
+                    BitcallSipEngine.CallState.CONNECTED -> { connected = true; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
+                    BitcallSipEngine.CallState.ENDED -> settleAndEnd(tr("انتهت المكالمة"))
+                    BitcallSipEngine.CallState.ERROR -> settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (err ?: ""))
+                    else -> Unit
+                }
             }
         }
     }

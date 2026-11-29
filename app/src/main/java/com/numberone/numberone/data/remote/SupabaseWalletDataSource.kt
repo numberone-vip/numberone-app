@@ -1,6 +1,7 @@
 package com.numberone.numberone.data.remote
 
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.domain.model.CreateWalletTopUp
 import com.numberone.numberone.domain.model.Wallet
 import com.numberone.numberone.domain.model.WalletTopUp
@@ -82,8 +83,12 @@ class SupabaseWalletDataSource : WalletDataSource {
         }.data.let { rpcJson.decodeFromString<List<OrderModel>>(it) }
 
     override suspend fun createOrder(serviceId: String): PaymentOrderCreation = createOrderWithMonths(serviceId, 1)
-    override suspend fun createOrderWithMonths(serviceId: String, months: Int): PaymentOrderCreation =
-        supabase.postgrest.rpcDecode<List<PaymentOrderCreation>>("create_order", buildJsonObject { put("p_service_id", serviceId) }).single()
+    override suspend fun createOrderWithMonths(serviceId: String, months: Int): PaymentOrderCreation {
+        // create_order has no period parameter in the database, so an annual order would be priced
+        // and recorded as monthly. Annual manual orders are refused until the server supports them.
+        require(months == 1) { tr("الاشتراك السنوي اليدوي غير متاح حالياً. استخدم الدفع من الرصيد.") }
+        return supabase.postgrest.rpcDecode<List<PaymentOrderCreation>>("create_order", buildJsonObject { put("p_service_id", serviceId) }).single()
+    }
 
     override suspend fun uploadReceipt(orderId: String, bytes: ByteArray, mimeType: String, extension: String): String {
         require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) { tr("إيصال الدفع يجب ألا يتجاوز 5 ميغابايت") }
@@ -109,8 +114,11 @@ class SupabaseWalletDataSource : WalletDataSource {
         supabase.postgrest.rpcDecode("submit_order_payment", buildJsonObject { put("p_order_id", orderId); put("p_transaction_ref", transactionHash); put("p_receipt_path", receiptPath) })
 
     override suspend fun purchaseServiceWithWallet(serviceId: String, requestId: String): WalletOrderResult = purchaseServiceWithWalletMonths(serviceId, requestId, 1)
-    override suspend fun purchaseServiceWithWalletMonths(serviceId: String, requestId: String, months: Int): WalletOrderResult =
-        supabase.postgrest.rpcDecode<List<WalletOrderResult>>("create_wallet_order", buildJsonObject { put("p_service_id", serviceId); put("p_request_id", requestId); if (months >= 12) put("p_period", "yearly") }).single()
+    override suspend fun purchaseServiceWithWalletMonths(serviceId: String, requestId: String, months: Int): WalletOrderResult {
+        // The database prices only monthly and yearly. Any other value would be charged as monthly.
+        require(months == 1 || months == 12) { tr("مدة الاشتراك غير مدعومة") }
+        return supabase.postgrest.rpcDecode<List<WalletOrderResult>>("create_wallet_order", buildJsonObject { put("p_service_id", serviceId); put("p_request_id", requestId); if (months >= 12) put("p_period", "yearly") }).single()
+    }
 
 
     override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double): String =
@@ -141,7 +149,7 @@ class SupabaseWalletDataSource : WalletDataSource {
         val app = appRows.firstOrNull()
         val usdt = payRows.firstOrNull { it.isEnabled }?.walletAddress?.trim()?.takeIf { it.isNotBlank() } ?: app?.bsc?.trim()?.takeIf { it.isNotBlank() }
         LiveDepositConfig(usdtAddress = usdt, shamAccount = app?.shamAcc?.trim()?.takeIf { it.isNotBlank() }, shamName = app?.shamName?.trim()?.takeIf { it.isNotBlank() })
-    }.getOrDefault(LiveDepositConfig())
+    }.onFailure { AppLog.warn("Wallet", "deposit settings unavailable", it) }.getOrDefault(LiveDepositConfig())
 
     override suspend fun getMyShamCashTopUps(): List<ShamCashTopUp> =
         supabase.postgrest.rpcDecode("wallet_get_my_sham_cash_topups", buildJsonObject { put("p_limit", 50) })

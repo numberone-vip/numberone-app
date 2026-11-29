@@ -1,51 +1,337 @@
 package com.numberone.numberone.data.remote
 
-import android.media.*
-import kotlinx.coroutines.*
-import java.net.*
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioRecord
+import android.media.AudioTrack
+import android.media.MediaRecorder
+import android.media.ToneGenerator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.random.Random
 
-class BitcallSipEngine(
-    private val domain: String = "gateway.bitcall.io",
-    private val username: String = "amarb03606",
-    private val password: String = "Saae9191"
-) {
+/**
+ * SIP-over-TCP voice engine for outbound calls.
+ *
+ * Credentials are never stored here. The caller obtains a short-lived [SipCredentials] from the
+ * server for each call (see [SipCredentialsRepository]) and passes them to [startCall].
+ *
+ * Protocol behaviour:
+ * - SIP messages are framed by Content-Length, so split or merged TCP reads are handled.
+ * - MD5 digest authentication supports qop=auth, and gives up after two challenges.
+ * - Remote BYE is answered with 200 OK. Local hang-up sends BYE when answered, CANCEL when ringing.
+ * - DTMF is sent in-dialog as SIP INFO (application/dtmf-relay).
+ * - RTP payload type (PCMU/PCMA) is taken from the negotiated answer, not assumed.
+ * - Every call has its own session object, so audio threads from an old call cannot run into a new one.
+ */
+class BitcallSipEngine {
+
     enum class CallState { IDLE, DIALING, RINGING, CONNECTED, ENDED, ERROR }
 
-    private var socket: Socket? = null
-    private var rtpSocket: DatagramSocket? = null
-    private var job: Job? = null
-    private var toneGen: ToneGenerator? = null
-    private fun startRing() { stopRing(); runCatching { toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 80).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } } }
-    private fun stopRing() { runCatching { toneGen?.stopTone(); toneGen?.release() }; toneGen = null }
-    private val running = AtomicBoolean(false)
     val muted = AtomicBoolean(false)
 
-    private var callId = ""
-    private var localTag = ""
-    private var remoteTag = ""
-    private var remoteContact = ""
-    private var cseq = 1
-    private var lastInviteSdp = ""
-    private var lastTarget = ""
-    private var remoteRtpIp = ""
-    private var remoteRtpPort = 0
+    @Volatile private var session: CallSession? = null
+    private var toneGen: ToneGenerator? = null
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val sendLock = Any()
 
-    private fun md5(s: String): String =
-        MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
-
-    private fun computeDigest(method: String, uri: String, realm: String, nonce: String): String {
-        val ha1 = md5("$username:$realm:$password")
-        val ha2 = md5("$method:$uri")
-        return md5("$ha1:$nonce:$ha2")
+    private class CallSession(val target: String, val creds: SipCredentials, val callId: String) {
+        @Volatile var active = true
+        @Volatile var answered = false
+        @Volatile var sock: Socket? = null
+        @Volatile var media: DatagramSocket? = null
+        @Volatile var job: Job? = null
+        @Volatile var localIp = ""
+        @Volatile var localSipPort = 0
+        @Volatile var remoteTag = ""
+        @Volatile var remoteContact = ""
+        @Volatile var inviteBranch = ""
+        @Volatile var cseq = 1
+        @Volatile var authAttempts = 0
+        @Volatile var payloadType = 0
+        @Volatile var mediaStarted = false
+        val localTag = Random.nextInt(100000, 999999).toString()
     }
+
+    /** Starts an outbound call. [onState] is invoked on the main thread. */
+    fun startCall(
+        targetNumber: String,
+        creds: SipCredentials,
+        scope: CoroutineScope,
+        onState: (CallState, String?) -> Unit,
+    ) {
+        stopCall()
+        val target = targetNumber.filter { it.isDigit() }
+        if (target.length !in 6..20) {
+            scope.launch(Dispatchers.Main) { onState(CallState.ERROR, "invalid number") }
+            return
+        }
+        val s = CallSession(target, creds, "${UUID.randomUUID()}@numberone")
+        session = s
+        s.job = scope.launch(Dispatchers.IO) { runCall(s, scope, onState) }
+    }
+
+    /** Ends the current call. Sends BYE when answered, CANCEL while ringing, so the carrier stops billing. */
+    fun stopCall() {
+        val s = session ?: return
+        session = null
+        s.active = false
+        stopRing()
+        s.job?.cancel()
+        ioScope.launch {
+            try {
+                if (s.answered) sendBye(s) else if (s.inviteBranch.isNotEmpty()) sendCancel(s)
+            } catch (_: Exception) {
+                // The socket may already be gone; closing it below is enough.
+            } finally {
+                runCatching { s.sock?.close() }
+                runCatching { s.media?.close() }
+            }
+        }
+    }
+
+    /** Sends one DTMF digit in-dialog. Ignored unless the call is answered. */
+    fun sendDtmf(digit: String) {
+        val s = session ?: return
+        if (!s.answered || digit.length != 1 || digit !in "0123456789*#") return
+        ioScope.launch {
+            runCatching {
+                val cseq = ++s.cseq
+                val uri = remoteUri(s)
+                val body = "Signal=$digit\r\nDuration=250\r\n"
+                send(s, buildString {
+                    append("INFO $uri SIP/2.0\r\n")
+                    append(viaLine(s, "z9hG4bK${branchSuffix()}"))
+                    append("Max-Forwards: 70\r\n")
+                    append("From: ${fromHeader(s)}\r\n")
+                    append("To: ${toHeader(s, s.remoteTag)}\r\n")
+                    append("Call-ID: ${s.callId}\r\n")
+                    append("CSeq: $cseq INFO\r\n")
+                    append("Content-Type: application/dtmf-relay\r\n")
+                    append("Content-Length: ${body.toByteArray().size}\r\n\r\n")
+                    append(body)
+                })
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- call flow
+
+    private suspend fun runCall(s: CallSession, scope: CoroutineScope, onState: (CallState, String?) -> Unit) {
+        try {
+            val serverAddr = InetAddress.getByName(s.creds.domain)
+            s.localIp = DatagramSocket().use { probe ->
+                probe.connect(serverAddr, s.creds.port)
+                probe.localAddress?.hostAddress ?: "0.0.0.0"
+            }
+            val sock = Socket()
+            sock.connect(InetSocketAddress(serverAddr, s.creds.port), 6000)
+            sock.soTimeout = 0 // blocking reads; stopCall() closes the socket to end them
+            val media = DatagramSocket().apply { soTimeout = 200 }
+            s.sock = sock
+            s.media = media
+            s.localSipPort = sock.localPort
+
+            val sdp = buildSdp(s.localIp, media.localPort)
+            s.inviteBranch = "z9hG4bK${branchSuffix()}"
+            emitState(s, onState, CallState.DIALING)
+            send(s, buildInvite(s, sdp, null))
+
+            val input = BufferedInputStream(sock.getInputStream())
+            while (s.active) {
+                val msg = readSip(input) ?: break
+                if (msg.statusCode != null) {
+                    handleResponse(s, msg, sdp, serverAddr, scope, onState)
+                } else {
+                    handleRequest(s, msg)
+                    if (msg.method == "BYE") {
+                        s.active = false
+                        emitState(s, onState, CallState.ENDED)
+                    }
+                }
+            }
+            if (s.active) {
+                // Socket closed by the network or the carrier without a BYE.
+                s.active = false
+                if (s.answered) emitState(s, onState, CallState.ENDED)
+                else emitState(s, onState, CallState.ERROR, "connection closed")
+            }
+        } catch (e: Exception) {
+            if (s.active) {
+                s.active = false
+                emitState(s, onState, CallState.ERROR, e.message ?: "SIP error")
+            }
+        }
+    }
+
+    private suspend fun handleResponse(
+        s: CallSession,
+        msg: SipMessage,
+        sdp: String,
+        serverAddr: InetAddress,
+        scope: CoroutineScope,
+        onState: (CallState, String?) -> Unit,
+    ) {
+        val code = msg.statusCode ?: return
+        val method = msg.cseqMethod
+        if (method != "INVITE") return // answers to our BYE/INFO/CANCEL need no action
+
+        msg.header("to")?.let { to -> Regex("""tag=([^;>\s]+)""").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it } }
+
+        when {
+            code in 100..199 -> {
+                if (code == 180 || code == 183) {
+                    val remote = parseRemoteMedia(msg.body)
+                    if (remote != null && !s.mediaStarted) {
+                        startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
+                    }
+                    withContext(Dispatchers.Main) { if (!s.mediaStarted) startRing() }
+                    emitState(s, onState, CallState.RINGING)
+                }
+            }
+            (code == 401 || code == 407) && s.authAttempts < 2 -> {
+                // ACK the challenge, then resend the INVITE with credentials and a new branch.
+                send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch))
+                s.authAttempts++
+                val challenge = msg.header(if (code == 407) "proxy-authenticate" else "www-authenticate").orEmpty()
+                val authHeader = digestHeader(s, challenge, code, inviteUri(s))
+                s.inviteBranch = "z9hG4bK${branchSuffix()}"
+                s.cseq += 1
+                send(s, buildInvite(s, sdp, authHeader))
+            }
+            code in 200..299 -> {
+                msg.header("contact")?.let { c -> Regex("""<([^>]+)>""").find(c)?.groupValues?.get(1)?.let { s.remoteContact = it } }
+                val ackTarget = s.remoteContact.ifBlank { inviteUri(s) }
+                send(s, buildAck(s, ackTarget, s.cseq, msg.header("to").orEmpty(), "z9hG4bK${branchSuffix()}"))
+                s.answered = true
+                stopRing()
+                val remote = parseRemoteMedia(msg.body)
+                if (remote != null) startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
+                emitState(s, onState, CallState.CONNECTED)
+            }
+            code >= 300 -> {
+                // Non-2xx final response: the INVITE transaction requires an ACK (same branch).
+                send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch))
+                s.active = false
+                stopRing()
+                emitState(s, onState, CallState.ERROR, "SIP $code")
+            }
+        }
+    }
+
+    private suspend fun emitState(
+        s: CallSession,
+        onState: (CallState, String?) -> Unit,
+        state: CallState,
+        detail: String? = null,
+    ) {
+        withContext(Dispatchers.Main) { if (session === s) onState(state, detail) }
+    }
+
+    private suspend fun handleRequest(s: CallSession, msg: SipMessage) {
+        if (msg.method == "ACK") return
+        // Echo Via, From, To, Call-ID and CSeq exactly as received (RFC 3261 §8.2.6.2).
+        send(s, buildString {
+            append("SIP/2.0 200 OK\r\n")
+            msg.allHeaders("via").forEach { append("Via: $it\r\n") }
+            msg.header("from")?.let { append("From: $it\r\n") }
+            msg.header("to")?.let { append("To: $it\r\n") }
+            msg.header("call-id")?.let { append("Call-ID: $it\r\n") }
+            msg.header("cseq")?.let { append("CSeq: $it\r\n") }
+            append("Content-Length: 0\r\n\r\n")
+        })
+    }
+
+    private fun sendBye(s: CallSession) {
+        val cseq = ++s.cseq
+        send(s, buildString {
+            append("BYE ${remoteUri(s)} SIP/2.0\r\n")
+            append(viaLine(s, "z9hG4bK${branchSuffix()}"))
+            append("Max-Forwards: 70\r\n")
+            append("From: ${fromHeader(s)}\r\n")
+            append("To: ${toHeader(s, s.remoteTag)}\r\n")
+            append("Call-ID: ${s.callId}\r\n")
+            append("CSeq: $cseq BYE\r\n")
+            append("Content-Length: 0\r\n\r\n")
+        })
+    }
+
+    private fun sendCancel(s: CallSession) {
+        send(s, buildString {
+            append("CANCEL ${inviteUri(s)} SIP/2.0\r\n")
+            append(viaLine(s, s.inviteBranch)) // CANCEL reuses the INVITE branch
+            append("Max-Forwards: 70\r\n")
+            append("From: ${fromHeader(s)}\r\n")
+            append("To: ${toHeader(s, "")}\r\n")
+            append("Call-ID: ${s.callId}\r\n")
+            append("CSeq: ${s.cseq} CANCEL\r\n")
+            append("Content-Length: 0\r\n\r\n")
+        })
+    }
+
+    // ---------------------------------------------------------------- messages
+
+    private fun buildInvite(s: CallSession, sdp: String, authHeader: String?): String = buildString {
+        append("INVITE ${inviteUri(s)} SIP/2.0\r\n")
+        append(viaLine(s, s.inviteBranch))
+        append("Max-Forwards: 70\r\n")
+        append("From: ${fromHeader(s)}\r\n")
+        append("To: <${inviteUri(s)}>\r\n")
+        append("Call-ID: ${s.callId}\r\n")
+        append("CSeq: ${s.cseq} INVITE\r\n")
+        append("Contact: <sip:${s.creds.username}@${s.localIp}:${s.localSipPort};transport=tcp>\r\n")
+        authHeader?.let { append("$it\r\n") }
+        append("User-Agent: NumberOne\r\n")
+        append("Content-Type: application/sdp\r\n")
+        append("Content-Length: ${sdp.toByteArray().size}\r\n\r\n")
+        append(sdp)
+    }
+
+    private fun buildAck(s: CallSession, requestUri: String, cseq: Int, toHeaderRaw: String, branch: String): String =
+        buildString {
+            append("ACK $requestUri SIP/2.0\r\n")
+            append(viaLine(s, branch))
+            append("Max-Forwards: 70\r\n")
+            append("From: ${fromHeader(s)}\r\n")
+            append("To: $toHeaderRaw\r\n")
+            append("Call-ID: ${s.callId}\r\n")
+            append("CSeq: $cseq ACK\r\n")
+            append("Content-Length: 0\r\n\r\n")
+        }
+
+    private fun viaLine(s: CallSession, branch: String) =
+        "Via: SIP/2.0/TCP ${s.localIp}:${s.localSipPort};rport;branch=$branch\r\n"
+
+    private fun fromHeader(s: CallSession) = "<sip:${s.creds.username}@${s.creds.domain}>;tag=${s.localTag}"
+
+    private fun toHeader(s: CallSession, tag: String) =
+        "<${inviteUri(s)}>" + if (tag.isNotEmpty()) ";tag=$tag" else ""
+
+    private fun inviteUri(s: CallSession) = "sip:${s.target}@${s.creds.domain}"
+
+    private fun remoteUri(s: CallSession) = s.remoteContact.ifBlank { inviteUri(s) }
+
+    private fun branchSuffix() = Random.nextInt(1000000, 9999999).toString()
 
     private fun buildSdp(localIp: String, rtpPort: Int): String = listOf(
         "v=0",
-        "o=NumberOne 123456 654321 IN IP4 $localIp",
+        "o=NumberOne ${Random.nextInt(100000, 999999)} 1 IN IP4 $localIp",
         "s=NumberOne Call",
         "c=IN IP4 $localIp",
         "t=0 0",
@@ -54,198 +340,228 @@ class BitcallSipEngine(
         "a=rtpmap:8 PCMA/8000",
         "a=ptime:20",
         "a=sendrecv",
-        ""
+        "",
     ).joinToString("\r\n")
 
-    fun startCall(targetNumber: String, scope: CoroutineScope, onState: (CallState, String?) -> Unit) {
-        stopCall()
-        running.set(true)
-        lastTarget = targetNumber.removePrefix("+")
-        callId = "${UUID.randomUUID()}@numberone"
-        localTag = Random.nextInt(100000, 999999).toString()
-        remoteTag = ""
-        cseq = 1
+    /** Returns (address, port, payloadType) for the first supported audio codec in the answer. */
+    private fun parseRemoteMedia(sdp: String): Triple<String, Int, Int>? {
+        if (sdp.isBlank()) return null
+        val ip = Regex("""c=IN IP4 ([0-9.]+)""").find(sdp)?.groupValues?.get(1) ?: return null
+        val m = Regex("""m=audio (\d+) RTP/AVP ([0-9 ]+)""").find(sdp) ?: return null
+        val port = m.groupValues[1].toIntOrNull() ?: return null
+        val pts = m.groupValues[2].trim().split(' ').mapNotNull { it.toIntOrNull() }
+        val pt = pts.firstOrNull { it == 0 || it == 8 } ?: return null
+        if (port <= 0) return null
+        return Triple(ip, port, pt)
+    }
 
-        job = scope.launch(Dispatchers.IO) {
-            try {
-                val serverAddr = InetAddress.getByName(domain)
-                val probe = DatagramSocket().apply { connect(serverAddr, 5060) }
-                val localIp = probe.localAddress?.hostAddress ?: "0.0.0.0"
-                probe.close()
+    /** Builds the Authorization / Proxy-Authorization header for an MD5 challenge. */
+    private fun digestHeader(s: CallSession, challenge: String, status: Int, uri: String): String {
+        val realm = param(challenge, "realm") ?: s.creds.domain
+        val nonce = param(challenge, "nonce").orEmpty()
+        val opaque = param(challenge, "opaque")
+        // The server may offer several qop values; we only implement "auth".
+        val qop = Regex("""(?<![A-Za-z])qop="?([^"]*)"?""").find(challenge)
+            ?.groupValues?.get(1)
+            ?.split(',')
+            ?.map { it.trim() }
+            ?.firstOrNull { it == "auth" }
+        val ha1 = md5("${s.creds.username}:$realm:${s.creds.password}")
+        val ha2 = md5("INVITE:$uri")
+        val cnonce = Random.nextBytes(8).joinToString("") { "%02x".format(it) }
+        val nc = "00000001"
+        val response = if (qop != null) md5("$ha1:$nonce:$nc:$cnonce:$qop:$ha2") else md5("$ha1:$nonce:$ha2")
+        val parts = mutableListOf(
+            "Digest username=\"${s.creds.username}\"",
+            "realm=\"$realm\"",
+            "nonce=\"$nonce\"",
+            "uri=\"$uri\"",
+            "response=\"$response\"",
+            "algorithm=MD5",
+        )
+        if (qop != null) { parts += "qop=$qop"; parts += "nc=$nc"; parts += "cnonce=\"$cnonce\"" }
+        if (opaque != null) parts += "opaque=\"$opaque\""
+        val name = if (status == 407) "Proxy-Authorization" else "Authorization"
+        return "$name: ${parts.joinToString(", ")}"
+    }
 
-                val sipSock = Socket().apply { connect(InetSocketAddress(serverAddr, 5060), 6000); soTimeout = 1500 }
-                val mediaSock = DatagramSocket().apply { soTimeout = 200 }
-                socket = sipSock
-                rtpSocket = mediaSock
+    private fun param(challenge: String, name: String): String? =
+        Regex("""(?<![A-Za-z])$name="([^"]*)"""").find(challenge)?.groupValues?.get(1)
 
-                val localSipPort = sipSock.localPort
-                val localRtpPort = mediaSock.localPort
-                lastInviteSdp = buildSdp(localIp, localRtpPort)
+    private fun md5(s: String): String =
+        MessageDigest.getInstance("MD5").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
-                fun sendSip(msg: String) {
-                    val bytes = msg.toByteArray(Charsets.UTF_8)
-                    sipSock.getOutputStream().apply { write(bytes); flush() }
-                }
+    // ---------------------------------------------------------------- framing
 
-                fun invitePacket(authHeader: String? = null): String {
-                    val uri = "sip:$lastTarget@$domain"
-                    val branch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
-                    return buildString {
-                        append("INVITE $uri SIP/2.0\r\n")
-                        append("Via: SIP/2.0/TCP $localIp:$localSipPort;rport;branch=$branch\r\n")
-                        append("Max-Forwards: 70\r\n")
-                        append("From: <sip:$username@$domain>;tag=$localTag\r\n")
-                        append("To: <$uri>\r\n")
-                        append("Call-ID: $callId\r\n")
-                        append("CSeq: $cseq INVITE\r\n")
-                        append("Contact: <sip:$username@$localIp:$localSipPort>\r\n")
-                        if (authHeader != null) append("$authHeader\r\n")
-                        append("Content-Type: application/sdp\r\n")
-                        append("Content-Length: ${lastInviteSdp.toByteArray().size}\r\n\r\n")
-                        append(lastInviteSdp)
-                    }
-                }
+    private class SipMessage(
+        val startLine: String,
+        val headers: List<Pair<String, String>>,
+        val body: String,
+    ) {
+        val statusCode: Int? = if (startLine.startsWith("SIP/2.0 ")) startLine.substring(8, 11).toIntOrNull() else null
+        val method: String = if (statusCode == null) startLine.substringBefore(' ') else ""
+        val cseqMethod: String = header("cseq")?.trim()?.split(Regex("\\s+"))?.getOrNull(1).orEmpty()
 
-                withContext(Dispatchers.Main) { onState(CallState.DIALING, null) }
-                sendSip(invitePacket())
+        fun header(name: String): String? = headers.firstOrNull { it.first == name }?.second
+        fun allHeaders(name: String): List<String> = headers.filter { it.first == name }.map { it.second }
+    }
 
-                val buf = ByteArray(4096)
-                var mediaStarted = false
-                while (running.get()) {
-                    try {
-                        val n = sipSock.getInputStream().read(buf)
-                        if (n <= 0) break
-                        val resp = String(buf, 0, n, Charsets.UTF_8)
-                        val firstLine = resp.lineSequence().firstOrNull().orEmpty()
-                        val toMatch = Regex("(?i)^To:.*?;tag=([^;\\r\\n]+)", RegexOption.MULTILINE).find(resp)
-                        if (toMatch != null) remoteTag = toMatch.groupValues[1].trim()
-                        val contactMatch = Regex("(?i)^Contact:\\s*<([^>]+)>", RegexOption.MULTILINE).find(resp)
-                        if (contactMatch != null) remoteContact = contactMatch.groupValues[1].trim()
-
-                        when {
-                            resp.contains("180 ") || resp.contains("183 ") -> {
-                                val sIp = Regex("c=IN IP4 ([0-9.]+)").find(resp)?.groupValues?.get(1)
-                                val sPt = Regex("m=audio ([0-9]+)").find(resp)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                                if (!sIp.isNullOrBlank() && sPt > 0 && !mediaStarted) { mediaStarted = true; launchRtpAudio(mediaSock, InetAddress.getByName(sIp), sPt) }
-                                withContext(Dispatchers.Main) { if (!mediaStarted) startRing(); onState(CallState.RINGING, null) }
-                            }
-                            firstLine.contains("401") || firstLine.contains("407") -> {
-                                val isProxy = firstLine.contains("407")
-                                val hdrName = if (isProxy) "Proxy-Authorization" else "Authorization"
-                                val realm = Regex("realm=\"([^\"]+)\"").find(resp)?.groupValues?.get(1) ?: domain
-                                val nonce = Regex("nonce=\"([^\"]+)\"").find(resp)?.groupValues?.get(1).orEmpty()
-                                val uri = "sip:$lastTarget@$domain"
-                                val ackBranch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
-                                val toTagPart = if (remoteTag.isNotEmpty()) ";tag=$remoteTag" else ""
-                                sendSip("ACK $uri SIP/2.0\r\nVia: SIP/2.0/TCP $localIp:$localSipPort;rport;branch=$ackBranch\r\nMax-Forwards: 70\r\nFrom: <sip:$username@$domain>;tag=$localTag\r\nTo: <$uri>$toTagPart\r\nCall-ID: $callId\r\nCSeq: $cseq ACK\r\nContent-Length: 0\r\n\r\n")
-                                cseq++
-                                val digest = computeDigest("INVITE", uri, realm, nonce)
-                                val auth = "$hdrName: Digest username=\"$username\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", response=\"$digest\", algorithm=MD5"
-                                sendSip(invitePacket(auth))
-                            }
-                            resp.contains("200 OK") && resp.contains("INVITE") -> {
-                                stopRing()
-                                val uri = remoteContact.ifBlank { "sip:$lastTarget@$domain" }
-                                val ackBranch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
-                                val toTagPart = if (remoteTag.isNotEmpty()) ";tag=$remoteTag" else ""
-                                sendSip("ACK $uri SIP/2.0\r\nVia: SIP/2.0/TCP $localIp:$localSipPort;rport;branch=$ackBranch\r\nMax-Forwards: 70\r\nFrom: <sip:$username@$domain>;tag=$localTag\r\nTo: <sip:$lastTarget@$domain>$toTagPart\r\nCall-ID: $callId\r\nCSeq: $cseq ACK\r\nContent-Length: 0\r\n\r\n")
-                                remoteRtpIp = Regex("c=IN IP4 ([0-9.]+)").find(resp)?.groupValues?.get(1) ?: serverAddr.hostAddress.orEmpty()
-                                remoteRtpPort = Regex("m=audio ([0-9]+)").find(resp)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                                withContext(Dispatchers.Main) { onState(CallState.CONNECTED, null) }
-                                if (!mediaStarted && remoteRtpPort > 0) {
-                                    mediaStarted = true
-                                    launchRtpAudio(mediaSock, InetAddress.getByName(remoteRtpIp), remoteRtpPort)
-                                }
-                            }
-                            firstLine.startsWith("BYE ") -> {
-                                running.set(false)
-                                withContext(Dispatchers.Main) { onState(CallState.ENDED, null) }
-                            }
-                            firstLine.startsWith("SIP/2.0 4") || firstLine.startsWith("SIP/2.0 5") || firstLine.startsWith("SIP/2.0 6") -> {
-                                running.set(false)
-                                withContext(Dispatchers.Main) { onState(CallState.ERROR, firstLine.removePrefix("SIP/2.0 ")) }
-                            }
-                        }
-                    } catch (_: SocketTimeoutException) {
-                    }
-                }
-            } catch (e: Exception) {
-                if (running.get()) {
-                    running.set(false)
-                    withContext(Dispatchers.Main) { onState(CallState.ERROR, e.message ?: "SIP Error") }
-                }
+    /** Reads one SIP message: start line, headers, then exactly Content-Length body bytes. */
+    private fun readSip(input: InputStream): SipMessage? {
+        var first = readLine(input) ?: return null
+        while (first.isEmpty()) first = readLine(input) ?: return null // skip keep-alive CRLFs
+        val headers = mutableListOf<Pair<String, String>>()
+        while (true) {
+            val line = readLine(input) ?: return null
+            if (line.isEmpty()) break
+            val idx = line.indexOf(':')
+            if (idx <= 0) continue
+            headers += normalizeHeaderName(line.substring(0, idx).trim()) to line.substring(idx + 1).trim()
+        }
+        val length = headers.firstOrNull { it.first == "content-length" }?.second?.toIntOrNull() ?: 0
+        if (length < 0 || length > 65536) return null
+        val body = if (length == 0) "" else {
+            val bytes = ByteArray(length)
+            var read = 0
+            while (read < length) {
+                val n = input.read(bytes, read, length - read)
+                if (n < 0) return null
+                read += n
             }
+            String(bytes, Charsets.UTF_8)
+        }
+        return SipMessage(first, headers, body)
+    }
+
+    private fun readLine(input: InputStream): String? {
+        val buf = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return if (buf.size() == 0) null else buf.toString(Charsets.UTF_8.name())
+            if (b == '\n'.code) break
+            if (b != '\r'.code) buf.write(b)
+        }
+        return buf.toString(Charsets.UTF_8.name())
+    }
+
+    /** Expands compact SIP header names (RFC 3261 §7.3.3) to their long form, lowercased. */
+    private fun normalizeHeaderName(raw: String): String = when (raw.lowercase()) {
+        "v" -> "via"
+        "f" -> "from"
+        "t" -> "to"
+        "i" -> "call-id"
+        "m" -> "contact"
+        "l" -> "content-length"
+        "c" -> "content-type"
+        else -> raw.lowercase()
+    }
+
+    // ---------------------------------------------------------------- transport
+
+    private fun send(s: CallSession, message: String) {
+        val socket = s.sock ?: return
+        val bytes = message.toByteArray(Charsets.UTF_8)
+        synchronized(sendLock) {
+            socket.getOutputStream().apply { write(bytes); flush() }
         }
     }
 
-    private fun CoroutineScope.launchRtpAudio(mediaSock: DatagramSocket, dstAddr: InetAddress, dstPort: Int) {
-        launch(Dispatchers.IO) {
-            val minRec = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
-            val rec = runCatching {
-                AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minRec)
-            }.getOrNull() ?: return@launch
-            runCatching { rec.startRecording() }
-            val pcm = ShortArray(160)
-            val pkt = ByteArray(172)
-            pkt[0] = 0x80.toByte(); pkt[1] = 0x00.toByte()
-            val ssrc = Random.nextInt()
-            pkt[8] = (ssrc shr 24).toByte(); pkt[9] = (ssrc shr 16).toByte(); pkt[10] = (ssrc shr 8).toByte(); pkt[11] = ssrc.toByte()
-            var seq = Random.nextInt(1, 30000)
-            var ts = 0
-            try {
-                while (running.get()) {
-                    val read = rec.read(pcm, 0, 160)
-                    if (read == 160) {
-                        pkt[2] = (seq shr 8).toByte(); pkt[3] = seq.toByte()
-                        pkt[4] = (ts shr 24).toByte(); pkt[5] = (ts shr 16).toByte(); pkt[6] = (ts shr 8).toByte(); pkt[7] = ts.toByte()
-                        for (i in 0 until 160) pkt[12 + i] = if (muted.get()) 0xFF.toByte() else linearToUlaw(pcm[i])
-                        runCatching { mediaSock.send(DatagramPacket(pkt, pkt.size, dstAddr, dstPort)) }
-                        seq++; ts += 160
-                    }
-                }
-            } finally {
-                runCatching { rec.stop(); rec.release() }
-            }
-        }
-        launch(Dispatchers.IO) {
-            val minPlay = AudioTrack.getMinBufferSize(8000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
-            val track = runCatching {
-                AudioTrack.Builder()
-                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setBufferSizeInBytes(minPlay).setTransferMode(AudioTrack.MODE_STREAM).build()
-            }.getOrNull() ?: return@launch
-            runCatching { track.play() }
-            val rcvBuf = ByteArray(512)
-            val outPcm = ShortArray(256)
-            try {
-                while (running.get()) {
-                    try {
-                        val p = DatagramPacket(rcvBuf, rcvBuf.size)
-                        mediaSock.receive(p)
-                        if (p.length > 12) {
-                            val samples = (p.length - 12).coerceAtMost(256)
-                            for (i in 0 until samples) outPcm[i] = ulawToLinear(rcvBuf[12 + i])
-                            track.write(outPcm, 0, samples)
-                        }
-                    } catch (_: SocketTimeoutException) {}
-                }
-            } finally {
-                runCatching { track.stop(); track.release() }
-            }
-        }
-    }
+    // ---------------------------------------------------------------- ringback
 
-    fun sendDtmf(digit: String) {}
-
-    fun stopCall() {
-        running.set(false)
+    private fun startRing() {
         stopRing()
-        runCatching { socket?.close() }
-        runCatching { rtpSocket?.close() }
-        socket = null; rtpSocket = null
-        job?.cancel(); job = null
+        runCatching { toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 80).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } }
     }
+
+    private fun stopRing() {
+        runCatching { toneGen?.stopTone(); toneGen?.release() }
+        toneGen = null
+    }
+
+    // ---------------------------------------------------------------- media
+
+    private fun startMedia(s: CallSession, scope: CoroutineScope, addr: InetAddress, port: Int, payloadType: Int) {
+        if (s.mediaStarted) return
+        val media = s.media ?: return
+        s.mediaStarted = true
+        s.payloadType = payloadType
+        scope.launch(Dispatchers.IO) { sendRtp(s, media, addr, port, payloadType) }
+        scope.launch(Dispatchers.IO) { receiveRtp(s, media, payloadType) }
+    }
+
+    private fun sendRtp(s: CallSession, media: DatagramSocket, dst: InetAddress, dstPort: Int, pt: Int) {
+        val minRec = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
+        val rec = runCatching {
+            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minRec)
+        }.getOrNull() ?: return
+        runCatching { rec.startRecording() }
+        val pcm = ShortArray(160)
+        val pkt = ByteArray(172)
+        pkt[0] = 0x80.toByte()
+        pkt[1] = pt.toByte()
+        val ssrc = Random.nextInt()
+        pkt[8] = (ssrc shr 24).toByte(); pkt[9] = (ssrc shr 16).toByte(); pkt[10] = (ssrc shr 8).toByte(); pkt[11] = ssrc.toByte()
+        var seq = Random.nextInt(1, 30000)
+        var ts = 0
+        try {
+            while (s.active) {
+                val read = rec.read(pcm, 0, 160)
+                if (read != 160) continue
+                pkt[2] = (seq shr 8).toByte(); pkt[3] = seq.toByte()
+                pkt[4] = (ts shr 24).toByte(); pkt[5] = (ts shr 16).toByte(); pkt[6] = (ts shr 8).toByte(); pkt[7] = ts.toByte()
+                for (i in 0 until 160) {
+                    pkt[12 + i] = if (muted.get()) silenceFor(pt) else encode(pt, pcm[i])
+                }
+                runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, dstPort)) }
+                seq = (seq + 1) and 0xFFFF
+                ts += 160
+            }
+        } finally {
+            runCatching { rec.stop(); rec.release() }
+        }
+    }
+
+    private fun receiveRtp(s: CallSession, media: DatagramSocket, pt: Int) {
+        val minPlay = AudioTrack.getMinBufferSize(8000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
+        val track = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                .setBufferSizeInBytes(minPlay).setTransferMode(AudioTrack.MODE_STREAM).build()
+        }.getOrNull() ?: return
+        runCatching { track.play() }
+        val rcvBuf = ByteArray(512)
+        val outPcm = ShortArray(512)
+        try {
+            while (s.active) {
+                try {
+                    val p = DatagramPacket(rcvBuf, rcvBuf.size)
+                    media.receive(p)
+                    if (p.length < 12) continue
+                    val version = (rcvBuf[0].toInt() shr 6) and 0x03
+                    if (version != 2) continue
+                    val csrcCount = rcvBuf[0].toInt() and 0x0F
+                    val payloadOffset = 12 + 4 * csrcCount
+                    if (p.length <= payloadOffset) continue
+                    // Ignore packets for a codec other than the one negotiated.
+                    if ((rcvBuf[1].toInt() and 0x7F) != pt) continue
+                    val samples = (p.length - payloadOffset).coerceAtMost(outPcm.size)
+                    for (i in 0 until samples) outPcm[i] = decode(pt, rcvBuf[payloadOffset + i])
+                    track.write(outPcm, 0, samples)
+                } catch (_: java.net.SocketTimeoutException) {
+                    // Normal: no audio in this 200 ms window. Loop re-checks the session.
+                }
+            }
+        } finally {
+            runCatching { track.stop(); track.release() }
+        }
+    }
+
+    private fun encode(pt: Int, sample: Short): Byte = if (pt == 8) linearToAlaw(sample) else linearToUlaw(sample)
+    private fun decode(pt: Int, b: Byte): Short = if (pt == 8) alawToLinear(b) else ulawToLinear(b)
+    private fun silenceFor(pt: Int): Byte = if (pt == 8) 0xD5.toByte() else 0xFF.toByte()
+
+    // G.711 μ-law (PCMU), ITU-T reference algorithm.
 
     private fun linearToUlaw(sample: Short): Byte {
         var s = sample.toInt()
@@ -268,5 +584,37 @@ class BitcallSipEngine(
         var s = ((mant shl 3) + 0x84) shl exp
         s -= 0x84
         return (if (sign != 0) -s else s).toShort()
+    }
+
+    // G.711 A-law (PCMA), ITU-T reference algorithm.
+
+    private fun linearToAlaw(pcm: Short): Byte {
+        var s = pcm.toInt() shr 3
+        val mask: Int
+        if (s >= 0) {
+            mask = 0xD5
+        } else {
+            mask = 0x55
+            s = -s - 1
+        }
+        val segEnd = intArrayOf(0x1F, 0x3F, 0x7F, 0xFF, 0x1FF, 0x3FF, 0x7FF, 0xFFF)
+        var seg = 8
+        for (i in segEnd.indices) if (s <= segEnd[i]) { seg = i; break }
+        if (seg >= 8) return (0x7F xor mask).toByte()
+        var aval = seg shl 4
+        aval = if (seg < 2) aval or ((s shr 1) and 0x0F) else aval or ((s shr seg) and 0x0F)
+        return (aval xor mask).toByte()
+    }
+
+    private fun alawToLinear(a: Byte): Short {
+        val v = (a.toInt() and 0xFF) xor 0x55
+        var t = (v and 0x0F) shl 4
+        val seg = (v and 0x70) shr 4
+        when (seg) {
+            0 -> t += 8
+            1 -> t += 0x108
+            else -> { t += 0x108; t = t shl (seg - 1) }
+        }
+        return (if ((v and 0x80) != 0) t else -t).toShort()
     }
 }
