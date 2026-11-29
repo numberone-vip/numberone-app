@@ -39,7 +39,7 @@ import java.util.UUID
 
 private const val BILLING_TAG = "BitcallBilling"
 
-@Serializable
+
 private fun rateForDestination(number: String): Double {
     val clean = number.replace(Regex("[^+0-9]"), "")
     return when {
