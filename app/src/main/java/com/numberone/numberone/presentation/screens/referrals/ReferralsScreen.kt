@@ -19,7 +19,7 @@ import com.numberone.numberone.core.error.AppLocale
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 
 fun buildReferralShareMessage(code: String): String =
-    if (AppLocale.isArabic) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
+    if (!java.util.Locale.getDefault().language.equals("en", ignoreCase = true)) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
 
 private fun buildReferralShareMessageAr(code: String): String =
 "🎁 هدية خاصة لك في تطبيق Number One للأرقام الافتراضية والخاصة VIP!\n\n" +
