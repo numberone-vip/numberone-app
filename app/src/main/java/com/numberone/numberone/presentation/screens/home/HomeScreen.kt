@@ -188,7 +188,6 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: Number One
                     }
                 }
             }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
