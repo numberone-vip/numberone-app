@@ -471,7 +471,7 @@ Deno.serve(async (request) => {
     }
 
     if (action === "poll" || action === "request_next_sms") {
-      const activationId = requiredString(body.activation_id, "activation_id");
+      const activationId = requiredString(body.activation_id ?? body.rent_id, "activation_id");
       const activation = await getOwnedActivation(admin, user.id, activationId);
       if (!activation) throw new HttpError("Activation not found", 404);
       const providerOrder = await providerRequest(`user/check/${encodeURIComponent(String(activation.provider_activation_id))}`) as ProviderOrder;
@@ -498,7 +498,7 @@ Deno.serve(async (request) => {
     }
 
     if (action === "cancel") {
-      const activationId = requiredString(body.activation_id, "activation_id");
+      const activationId = requiredString(body.activation_id ?? body.rent_id, "activation_id");
       const activation = await getOwnedActivation(admin, user.id, activationId);
       if (!activation) throw new HttpError("Activation not found", 404);
       const providerOrder = await providerRequest(`user/cancel/${encodeURIComponent(String(activation.provider_activation_id))}`) as ProviderOrder;
@@ -552,7 +552,7 @@ Deno.serve(async (request) => {
       const operator = String(body.operator ?? "any").trim().toLowerCase();
       if (!/^[a-z0-9_-]{1,40}$/.test(operator)) throw new HttpError("operator is invalid", 400);
       const hours = Number(body.hours ?? 720);
-      if (!Number.isInteger(hours) || hours < 1 || hours > 2160) throw new HttpError("hours must be a whole number between 1 and 2160", 400);
+      if (!Number.isInteger(hours) || hours !== 168 && hours !== 720) throw new HttpError("hours must be a whole number between 1 and 2160", 400);
       const requestId = requiredString(body.request_id, "request_id");
       if (!UUID_RE.test(requestId)) throw new HttpError("request_id must be a UUID");
       const config = await getPricingConfig(admin);
@@ -600,7 +600,7 @@ Deno.serve(async (request) => {
     if (action === "rent_inbox") {
       // Ownership is enforced: the caller passes one of THEIR activation ids and the provider rent id
       // is resolved from that row. A guessed or foreign rent id cannot be read.
-      const activationId = requiredString(body.activation_id, "activation_id");
+      const activationId = requiredString(body.activation_id ?? body.rent_id, "activation_id");
       const activation = await getOwnedActivation(admin, user.id, activationId);
       if (!activation?.provider_activation_id) throw new HttpError("Rental not found", 404);
       const inbox = await providerRequest(`user/rent/inbox/${encodeURIComponent(String(activation.provider_activation_id))}`);
