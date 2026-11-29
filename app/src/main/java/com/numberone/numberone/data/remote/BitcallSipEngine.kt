@@ -470,7 +470,7 @@ class BitcallSipEngine {
 
     private fun startRing() {
         stopRing()
-        runCatching { toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 80).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } }
+        runCatching { toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 95).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } }
     }
 
     private fun stopRing() {
@@ -548,9 +548,9 @@ class BitcallSipEngine {
                     val samples = (p.length - payloadOffset).coerceAtMost(outPcm.size)
                     for (i in 0 until samples) outPcm[i] = decode(pt, rcvBuf[payloadOffset + i])
                     track.write(outPcm, 0, samples)
-                } catch (_: java.net.SocketTimeoutException) {
-                    // Normal: no audio in this 200 ms window. Loop re-checks the session.
-                }
+                } catch (_: java.net.SocketTimeoutException) {} catch (_: java.net.SocketException) { break } catch (_: java.net.SocketException) {
+                break
+            }
             }
         } finally {
             runCatching { track.stop(); track.release() }

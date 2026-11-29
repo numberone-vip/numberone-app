@@ -163,19 +163,19 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         repository.latestActivation().onSuccess { latest -> if (latest != null && isLive(latest.status)) order = latest }
     }
 
-    LaunchedEffect(selectedCountry?.countryCode, selectedService?.code) {
+    LaunchedEffect(selectedCountry?.countryCode, selectedService?.code, rentMode, rentHours) {
         // A new country or service invalidates the quote and any idempotency key tied to it.
         pendingRequestId = null
         selectedOperator = AUTO_OPERATOR
         quote = null
         val country = selectedCountry
         val service = selectedService
-        if (country == null || service == null) {
+        if (country == null || (!rentMode && service == null)) {
             quoteLoading = false
             return@LaunchedEffect
         }
         quoteLoading = true
-        repository.quote(country.countryCode, service.code)
+        (if (rentMode) repository.rentQuote(country.countryCode, rentHours) else repository.quote(country.countryCode, service!!.code))
             .onSuccess { quote = it }
             .onFailure { say(it.message ?: tr("لا توجد تسعيرة متاحة لهذا الاختيار")) }
         quoteLoading = false
@@ -275,7 +275,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     val activeOrder = order
     val canBuy = currentQuote != null && chosenOperator != null && selectedCountry != null &&
-        selectedService != null && !quoteLoading && !actionLoading
+        (rentMode || selectedService != null) && !quoteLoading && !actionLoading
     val finalPrice = if (currentQuote != null && chosenOperator != null) {
         currentQuote.finalPrice(chosenOperator)
     } else {
@@ -325,6 +325,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(tr("📅 أرقام الاستضافة الطويلة (5SIM Hosting)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Text(tr("رقم ثابت يستقبل كل الرسائل النصية (SMS) من جميع التطبيقات طوال مدة الاستضافة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { com.numberone.numberone.core.components.ChoicePill(text = tr("7 أيام (168 ساعة)"), selected = rentHours == 168, onClick = { rentHours = 168 }, modifier = Modifier.weight(1f)); com.numberone.numberone.core.components.ChoicePill(text = tr("30 يوماً (720 ساعة)"), selected = rentHours == 720, onClick = { rentHours = 720 }, modifier = Modifier.weight(1f)) }
                                 val hostingSvc = catalog.services.firstOrNull { it.code.equals("hosting", true) || it.name.contains("hosting", true) }
                                 LaunchedEffect(hostingSvc?.code, rentMode) {
                                     if (rentMode && hostingSvc != null && selectedService?.code != hostingSvc.code) {

@@ -96,6 +96,8 @@ fun CallsTab(
     var contactQuery by remember { mutableStateOf("") }
     var calling by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
+    var didRing by remember { mutableStateOf(false) }
+    var didRing by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
     var speaker by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
@@ -106,12 +108,9 @@ fun CallsTab(
 
     LaunchedEffect(offer?.walletBalance) { if (offer != null) walletBalance = offer.walletBalance }
     LaunchedEffect(Unit) {
-        runCatching {
-            val rows = rpcJson.decodeFromString<List<WalletBalanceRow>>(
-                SupabaseClientProvider.client.postgrest["wallets"].select().data
-            )
-            rows.firstOrNull()?.let { walletBalance = it.balance }
-        }.onFailure { AppLog.warn(BILLING_TAG, "wallet balance unavailable", it) }
+        com.numberone.numberone.core.di.AppContainer.walletRepository.getWallet()
+            .onSuccess { walletBalance = it.balance }
+            .onFailure { AppLog.warn(BILLING_TAG, "wallet balance unavailable", it) }
     }
 
     fun settleAndEnd(msg: String? = null) {
@@ -119,12 +118,14 @@ fun CallsTab(
         val destNum = activeDest
         val refId = activeCallRef
         sipEngine.stopCall()
-        calling = false; connected = false; muted = false; speaker = false; elapsedSec = 0
+        val wasRinging = didRing
+        calling = false; connected = false; didRing = false; muted = false; speaker = false; elapsedSec = 0
         activeDest = ""; activeCallRef = null
         runCatching { audio.isSpeakerphoneOn = false; audio.mode = AudioManager.MODE_NORMAL }
         statusText = msg
-        if (dur > 0 && destNum.isNotBlank() && refId != null) {
-            val rate = rateForDestination(destNum)
+        val billSec = if (dur > 0) dur else if (wasRinging) 60 else 0
+        if (billSec > 0 && destNum.isNotBlank() && refId != null) {
+            val rate = if (dur > 0) rateForDestination(destNum) else 0.10
             scope.launch {
                 // charge_bitcall_call is idempotent per call_ref, so retrying cannot charge twice.
                 var billed: Double? = null
@@ -134,7 +135,7 @@ fun CallsTab(
                             "charge_bitcall_call",
                             buildJsonObject {
                                 put("p_destination", destNum)
-                                put("p_duration_sec", dur)
+                                put("p_duration_sec", billSec)
                                 put("p_rate_per_min", rate)
                                 put("p_call_ref", refId.toString())
                             }
@@ -172,7 +173,7 @@ fun CallsTab(
         val minRate = rateForDestination(clean)
         if (walletBalance < minRate) { statusText = trf("رصيدك غير كافٍ. تحتاج على الأقل {0} USDT للدقيقة", formatAmount(minRate)); return }
 
-        dial = clean; subTab = 0; calling = true; connected = false; elapsedSec = 0
+        dial = clean; subTab = 0; calling = true; connected = false; didRing = false; elapsedSec = 0
         activeDest = clean; activeCallRef = UUID.randomUUID()
         statusText = tr("جارٍ تأمين قناة الاتصال الدولية…")
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -185,7 +186,7 @@ fun CallsTab(
             sipEngine.startCall(clean, creds, scope) { st, err ->
                 when (st) {
                     BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean))
-                    BitcallSipEngine.CallState.RINGING -> statusText = trf("يرن الآن: {0}", ltr(clean))
+                    BitcallSipEngine.CallState.RINGING -> { didRing = true; statusText = trf("يرن الآن: {0}", ltr(clean)) }
                     BitcallSipEngine.CallState.CONNECTED -> { connected = true; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
                     BitcallSipEngine.CallState.ENDED -> settleAndEnd(tr("انتهت المكالمة"))
                     BitcallSipEngine.CallState.ERROR -> settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (err ?: ""))

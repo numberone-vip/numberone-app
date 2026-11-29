@@ -91,6 +91,7 @@ class FiveSimDataSource : FiveSimGateway {
         return supabase.functions.invoke(function = "fivesim-api", body = payload).body()
     }
 
+    override suspend fun rentQuote(countryCode: String, hours: Int): VirtualNumberQuote = supabase.functions.invoke(function = "fivesim-api", body = buildJsonObject { put("action", "rent_quote"); put("country_code", countryCode); put("hours", hours) }).body()
     override suspend fun buyRent(countryCode: String, hours: Int, requestId: String): VirtualNumberOrder {
         val payload = buildJsonObject {
             put("action", "buy_rent")

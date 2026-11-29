@@ -13,6 +13,7 @@ interface VirtualNumberRepository {
     suspend fun requestNextSms(activationId: String): Result<VirtualNumberOrder>
     suspend fun latestActivation(): Result<VirtualNumberOrder?>
     suspend fun cancel(activationId: String): Result<VirtualNumberOrder>
+    suspend fun rentQuote(countryCode: String, hours: Int): Result<VirtualNumberQuote>
     suspend fun purchaseRent(countryCode: String, hours: Int, requestId: String): Result<VirtualNumberOrder>
     suspend fun registerDeviceToken(token: String): Result<Unit>
 }

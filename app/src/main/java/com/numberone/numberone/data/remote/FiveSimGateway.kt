@@ -14,6 +14,7 @@ interface FiveSimGateway {
     suspend fun latestActivation(): VirtualNumberOrder?
     suspend fun requestNextSms(activationId: String): VirtualNumberOrder
     suspend fun cancel(activationId: String): VirtualNumberOrder
+    suspend fun rentQuote(countryCode: String, hours: Int): VirtualNumberQuote
     suspend fun buyRent(countryCode: String, hours: Int, requestId: String): VirtualNumberOrder
     suspend fun registerDeviceToken(token: String)
 }

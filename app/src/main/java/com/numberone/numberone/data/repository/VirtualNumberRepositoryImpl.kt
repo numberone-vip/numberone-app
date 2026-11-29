@@ -51,6 +51,7 @@ class VirtualNumberRepositoryImpl(
         source.requestNextSms(activationId)
     }
 
+    override suspend fun rentQuote(countryCode: String, hours: Int): Result<VirtualNumberQuote> = guard { source.rentQuote(countryCode, hours) }
     override suspend fun purchaseRent(countryCode: String, hours: Int, requestId: String): Result<VirtualNumberOrder> = guard { source.buyRent(countryCode, hours, requestId) }
     override suspend fun cancel(activationId: String): Result<VirtualNumberOrder> = guard {
         require(activationId.isNotBlank()) { tr("معرّف التفعيل مطلوب") }

@@ -40,6 +40,7 @@ class VirtualNumberRepositoryImplTest {
         }
         override suspend fun latestActivation(): VirtualNumberOrder? { maybeThrow(); return order }
         override suspend fun requestNextSms(activationId: String): VirtualNumberOrder { maybeThrow(); return order }
+        override suspend fun rentQuote(countryCode: String, hours: Int) = VirtualNumberQuote(countryCode = countryCode, serviceCode = "rent_${hours}h")
         override suspend fun buyRent(countryCode: String, hours: Int, requestId: String) = order
         override suspend fun cancel(activationId: String): VirtualNumberOrder { maybeThrow(); return order }
         override suspend fun registerDeviceToken(token: String) { maybeThrow() }
