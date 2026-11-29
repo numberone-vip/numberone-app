@@ -98,7 +98,7 @@ class BitcallSipEngine {
         s.job?.cancel()
         ioScope.launch {
             try {
-                if (s.answered) sendBye(s) else if (s.inviteBranch.isNotEmpty()) sendCancel(s)
+                if (s.answered) sendBye(s) else if (s.inviteBranch.isNotEmpty()) sendCancel(s); runCatching { sendCancel(s) }
             } catch (_: Exception) {
                 // The socket may already be gone; closing it below is enough.
             } finally {
