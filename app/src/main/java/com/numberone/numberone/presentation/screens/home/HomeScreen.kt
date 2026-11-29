@@ -99,10 +99,10 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = { MainBottomBar(pagerState = pagerState, onSelect = { goTo(it) }) }) { padding ->
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1) { page ->
             when (page) {
-                TAB_HOME -> DashboardTab(vm, userEmail, telnyxOffer, selectedCaller, engagementVm?.unreadCount ?: 0, { addNumberOpen = true }, { selectedCaller = it; goTo(TAB_CALLS) }, onNavigate) { vm.loadDashboard(); refreshTelnyx() }
-                TAB_CALLS -> CallsTab(telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { addNumberOpen = true }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }) { vm.loadDashboard(); refreshTelnyx() }
+                TAB_HOME -> DashboardTab(vm, userEmail, telnyxOffer, selectedCaller, engagementVm?.unreadCount ?: 0, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { selectedCaller = it; goTo(TAB_CALLS) }, onNavigate) { vm.loadDashboard(); refreshTelnyx() }
+                TAB_CALLS -> CallsTab(telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }) { vm.loadDashboard(); refreshTelnyx() }
                 TAB_MESSAGES -> MessagesTab(telnyxOffer, telnyxActivity, composeRecipient, { composeRecipient = null }, { onNavigate(AppRoutes.SMS_INBOX) }) { vm.loadDashboard(); refreshTelnyx() }
-                else -> AccountTab(vm, engagementVm, userEmail, isAdmin, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { addNumberOpen = true }, onNavigate, onLogout)
+                else -> AccountTab(vm, engagementVm, userEmail, isAdmin, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, onNavigate, onLogout)
             }
         }
     }
@@ -179,7 +179,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = onOpenAddNumber) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
-            if (myNums.isEmpty()) NOCard { Text(tr("لا تملك رقماً سحابياً نشطاً بعد. اضغط «احصل على رقم أعمال جديد» لاختيار رقمك المفضل."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل فوراً على رقم دولي من أكثر من 180 دولة لتفعيل واتساب، فيسبوك، تيليغرام، وجميع التطبيقات عبر بوابة 5SIM السريعة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else myNums.forEach { n ->
                 val isCaller = (selectedCaller.ifBlank { myNums.first().phoneNumber }) == n.phoneNumber
                 Surface(onClick = { onSelectCaller(n.phoneNumber) }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {

@@ -18,6 +18,9 @@ class BitcallSipEngine(
     private var socket: Socket? = null
     private var rtpSocket: DatagramSocket? = null
     private var job: Job? = null
+    private var toneGen: ToneGenerator? = null
+    private fun startRing() { stopRing(); runCatching { toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 80).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } } }
+    private fun stopRing() { runCatching { toneGen?.stopTone(); toneGen?.release() }; toneGen = null }
     private val running = AtomicBoolean(false)
     val muted = AtomicBoolean(false)
 
@@ -120,8 +123,11 @@ class BitcallSipEngine(
                         if (contactMatch != null) remoteContact = contactMatch.groupValues[1].trim()
 
                         when {
-                            firstLine.contains("180") || firstLine.contains("183") -> {
-                                withContext(Dispatchers.Main) { onState(CallState.RINGING, null) }
+                            resp.contains("180 ") || resp.contains("183 ") -> {
+                                val sIp = Regex("c=IN IP4 ([0-9.]+)").find(resp)?.groupValues?.get(1)
+                                val sPt = Regex("m=audio ([0-9]+)").find(resp)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                                if (!sIp.isNullOrBlank() && sPt > 0 && !mediaStarted) { mediaStarted = true; launchRtpAudio(mediaSock, InetAddress.getByName(sIp), sPt) }
+                                withContext(Dispatchers.Main) { if (!mediaStarted) startRing(); onState(CallState.RINGING, null) }
                             }
                             firstLine.contains("401") || firstLine.contains("407") -> {
                                 val isProxy = firstLine.contains("407")
@@ -137,7 +143,8 @@ class BitcallSipEngine(
                                 val auth = "$hdrName: Digest username=\"$username\", realm=\"$realm\", nonce=\"$nonce\", uri=\"$uri\", response=\"$digest\", algorithm=MD5"
                                 sendSip(invitePacket(auth))
                             }
-                            firstLine.contains("200 OK") && resp.contains("INVITE") -> {
+                            resp.contains("200 OK") && resp.contains("INVITE") -> {
+                                stopRing()
                                 val uri = remoteContact.ifBlank { "sip:$lastTarget@$domain" }
                                 val ackBranch = "z9hG4bK${Random.nextInt(1000000, 9999999)}"
                                 val toTagPart = if (remoteTag.isNotEmpty()) ";tag=$remoteTag" else ""
@@ -233,6 +240,7 @@ class BitcallSipEngine(
 
     fun stopCall() {
         running.set(false)
+        stopRing()
         runCatching { socket?.close() }
         runCatching { rtpSocket?.close() }
         socket = null; rtpSocket = null
