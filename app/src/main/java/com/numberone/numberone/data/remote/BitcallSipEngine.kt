@@ -70,6 +70,8 @@ class BitcallSipEngine {
     }
 
     /** Starts an outbound call. [onState] is invoked on the main thread. */
+        fun playKeyTone(d: String) { val t = when(d){"0"->ToneGenerator.TONE_DTMF_0;"1"->ToneGenerator.TONE_DTMF_1;"2"->ToneGenerator.TONE_DTMF_2;"3"->ToneGenerator.TONE_DTMF_3;"4"->ToneGenerator.TONE_DTMF_4;"5"->ToneGenerator.TONE_DTMF_5;"6"->ToneGenerator.TONE_DTMF_6;"7"->ToneGenerator.TONE_DTMF_7;"8"->ToneGenerator.TONE_DTMF_8;"9"->ToneGenerator.TONE_DTMF_9;"*"->ToneGenerator.TONE_DTMF_S;"#"->ToneGenerator.TONE_DTMF_P;else->return}; ioScope.launch { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 85).apply { startTone(t, 110); kotlinx.coroutines.delay(140); release() } } } }
+    fun playHangupTone() { ioScope.launch { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 95).apply { startTone(ToneGenerator.TONE_PROP_BEEP2, 260); kotlinx.coroutines.delay(300); release() } } } }
     fun startCall(
         targetNumber: String,
         creds: SipCredentials,
@@ -92,7 +94,7 @@ class BitcallSipEngine {
         val s = session ?: return
         session = null
         s.active = false
-        stopRing()
+        stopRing(); playHangupTone()
         s.job?.cancel()
         ioScope.launch {
             try {
@@ -107,7 +109,7 @@ class BitcallSipEngine {
     }
 
     /** Sends one DTMF digit in-dialog. Ignored unless the call is answered. */
-    fun sendDtmf(digit: String) {
+    fun sendDtmf(digit: String) { playKeyTone(digit);
         val s = session ?: return
         if (!s.answered || digit.length != 1 || digit !in "0123456789*#") return
         ioScope.launch {

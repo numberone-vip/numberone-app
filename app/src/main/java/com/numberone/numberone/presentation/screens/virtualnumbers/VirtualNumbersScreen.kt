@@ -313,12 +313,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 item {
                     BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
                 }
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        com.numberone.numberone.core.components.ChoicePill(text = tr("إيجار رقم دائم"), selected = rentMode, onClick = { rentMode = true }, modifier = Modifier.weight(1f))
-                        com.numberone.numberone.core.components.ChoicePill(text = tr("تفعيل فوري (مرة واحدة)"), selected = !rentMode, onClick = { rentMode = false }, modifier = Modifier.weight(1f))
-                    }
-                }
+                
                 if (rentMode) {
                     item {
                         NOCard {

@@ -19,6 +19,10 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.*
@@ -100,6 +104,7 @@ fun CallsTab(
     var muted by remember { mutableStateOf(false) }
     var speaker by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
+    var localLogs by remember { mutableStateOf(ctx.getSharedPreferences("no_calls", Context.MODE_PRIVATE).getStringSet("list", emptySet())?.toList()?.sortedDescending().orEmpty()) }
     var elapsedSec by remember { mutableIntStateOf(0) }
     var activeDest by remember { mutableStateOf("") }
     var activeCallRef by remember { mutableStateOf<UUID?>(null) }
@@ -121,7 +126,15 @@ fun CallsTab(
         calling = false; connected = false; didRing = false; muted = false; speaker = false; elapsedSec = 0
         activeDest = ""; activeCallRef = null
         runCatching { audio.isSpeakerphoneOn = false; audio.mode = AudioManager.MODE_NORMAL }
-        statusText = msg
+        statusText = msg ?: tr("تم إنهاء المكالمة ✓")
+        if (destNum.isNotBlank()) {
+            val stamp = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+            val cost = if (dur > 0) ((dur + 59) / 60) * rateForDestination(destNum) else if (wasRinging) 0.10 else 0.0
+            val entry = "$stamp|$destNum|$dur|${formatAmount(cost)}"
+            val updated = (listOf(entry) + localLogs).distinct().take(40)
+            localLogs = updated
+            ctx.getSharedPreferences("no_calls", Context.MODE_PRIVATE).edit().putStringSet("list", updated.toSet()).apply()
+        }
         val billSec = if (dur > 0) dur else if (wasRinging) 60 else 0
         if (billSec > 0 && destNum.isNotBlank() && refId != null) {
             val rate = if (dur > 0) rateForDestination(destNum) else 0.10
@@ -232,14 +245,17 @@ fun CallsTab(
                         FilledTonalIconButton(onClick = { speaker = !speaker; audio.isSpeakerphoneOn = speaker }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = if (speaker) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
                     }
                 }
+                val haptic = LocalHapticFeedback.current
                 val keys = listOf(listOf("1" to "", "2" to "ABC", "3" to "DEF"), listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"), listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"), listOf("*" to "", "0" to "+", "#" to ""))
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     keys.forEach { row ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { (digit, letters) ->
                                 Box(modifier = Modifier.size(64.dp).clip(CircleShape).clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     if (calling) sipEngine.sendDtmf(digit)
-                                    else if (dial.length < 18) dial += if (digit == "0" && dial.isEmpty()) "+" else digit
+                                    else { sipEngine.playKeyTone(digit); if (dial.length < 18) dial += if (digit == "0" && dial.isEmpty()) "+" else digit }
                                 }, contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(digit, fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -250,14 +266,33 @@ fun CallsTab(
                         }
                     }
                 }
+                }
                 Box(modifier = Modifier.padding(bottom = 8.dp).size(66.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(if (calling) dangerColor() else NumberOneColors.GoldMid).clickable { if (calling) settleAndEnd(tr("تم إنهاء المكالمة")) else startCallTo(dial) }, contentAlignment = Alignment.Center) {
                     Icon(if (calling) Icons.Filled.CallEnd else Icons.Filled.Call, null, tint = if (calling) Color.White else NumberOneColors.Obsidian, modifier = Modifier.size(28.dp))
                 }
             }
             1 -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val calls = activity?.recentCalls.orEmpty()
-                if (calls.isEmpty()) NOCard { Text(tr("لا توجد مكالمات مسجلة بعد."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                else calls.forEach { c ->
+                if (localLogs.isEmpty() && calls.isEmpty()) NOCard { Text(tr("لا توجد مكالمات مسجلة بعد."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                else {
+                    localLogs.forEach { raw ->
+                        val parts = raw.split("|")
+                        val t = parts.getOrNull(0).orEmpty()
+                        val num = parts.getOrNull(1).orEmpty()
+                        val sec = parts.getOrNull(2)?.toIntOrNull() ?: 0
+                        val cst = parts.getOrNull(3).orEmpty()
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = if (sec > 0) successColor() else dangerColor(), modifier = Modifier.size(20.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(ltr(num), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    Text("$t • ${sec}s • $cst USDT", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(onClick = { startCallTo(num) }) { Icon(Icons.Filled.Call, null, tint = MaterialTheme.colorScheme.primary) }
+                            }
+                        }
+                    }
+                    calls.forEach { c ->
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = successColor(), modifier = Modifier.size(20.dp))
@@ -267,6 +302,7 @@ fun CallsTab(
                             }
                         }
                     }
+                }
                 }
             }
             else -> Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
