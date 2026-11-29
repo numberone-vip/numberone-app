@@ -266,11 +266,40 @@ fun CallsTab(
 
 @Composable
 fun MessagesTab(offer: TelnyxOffer?, activity: TelnyxUserActivity?, initialRecipient: String?, onClearInitialRecipient: () -> Unit, onOpenLegacySmsInbox: () -> Unit, onRefreshAll: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.AutoMirrored.Filled.Message, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.height(10.dp))
-        Text(tr("صندوق الأكواد والرسائل"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = onOpenLegacySmsInbox) { Text(tr("فتح صندوق أكواد التفعيل"), fontWeight = FontWeight.Bold) }
+    val messages = activity?.recentMessages.orEmpty()
+    Box(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Text(tr("الرسائل"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Spacer(Modifier.height(14.dp))
+            if (messages.isEmpty()) {
+                Column(modifier = Modifier.fillMaxSize().padding(bottom = 64.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f), modifier = Modifier.size(54.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr("لا توجد رسائل بعد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr("ستصل الرسائل والأكواد الواردة إلى رقمك هنا."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    messages.forEach { m ->
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(m.description.ifBlank { tr("رسالة واردة") }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text(m.createdAt.take(16).replace("T", " "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        FloatingActionButton(
+            onClick = onOpenLegacySmsInbox,
+            containerColor = NumberOneColors.GoldMid,
+            contentColor = NumberOneColors.Obsidian,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)
+        ) {
+            Icon(Icons.Filled.Create, contentDescription = tr("رسالة جديدة"))
+        }
     }
 }
