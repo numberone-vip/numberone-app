@@ -23,7 +23,7 @@ fun NotificationsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
         if (vm.unreadCount > 0) {
             OutlinedButton(onClick = { vm.markAllNotificationsRead() }, enabled = !vm.loading, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                 Icon(Icons.Filled.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(tr("تحديد الكل كمقروء (${vm.unreadCount})"), fontWeight = FontWeight.Bold)
+                Text(trf("تحديد الكل كمقروء ({0})", vm.unreadCount), fontWeight = FontWeight.Bold)
             }
         }
         if (vm.notifications.isEmpty() && !vm.loading) EmptyState(tr("لا توجد إشعارات حالياً"))

@@ -91,9 +91,9 @@ fun countryBadgeCode(cc: String): String = when (cc.uppercase()) {
 }
 
 fun countryArabicTitle(cc: String): String = when (cc.uppercase()) {
-    "US" -> "الولايات المتحدة"; "CA" -> "كندا"; "GB", "UK" -> "المملكة المتحدة"; "AU" -> "أستراليا"
-    "NL" -> "هولندا"; "SE" -> "السويد"; "FI" -> "فنلندا"; "PL" -> "بولندا"; "BE" -> "بلجيكا"
-    "ES" -> "إسبانيا"; "MX" -> "المكسيك"; "BR" -> "البرازيل"; "ZA" -> "جنوب أفريقيا"; else -> cc
+    "US" -> tr("الولايات المتحدة"); "CA" -> tr("كندا"); "GB", "UK" -> tr("المملكة المتحدة"); "AU" -> tr("أستراليا")
+    "NL" -> tr("هولندا"); "SE" -> tr("السويد"); "FI" -> tr("فنلندا"); "PL" -> tr("بولندا"); "BE" -> tr("بلجيكا")
+    "ES" -> tr("إسبانيا"); "MX" -> tr("المكسيك"); "BR" -> tr("البرازيل"); "ZA" -> tr("جنوب أفريقيا"); else -> cc
 }
 
 @Composable

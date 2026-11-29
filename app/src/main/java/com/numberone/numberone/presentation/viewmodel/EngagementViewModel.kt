@@ -27,8 +27,8 @@ class EngagementViewModel : ViewModel() {
         return when {
             "already" in low && "referr" in low -> tr("تم استخدام كود إحالة على حسابك مسبقاً")
             Regex("\\b(own|self)\\b").containsMatchIn(low) -> tr("لا يمكنك استخدام كود الدعوة الخاص بحسابك الشخصي")
-            "window" in low || "older" in low || "new" in low || "hour" in low || "day" in low -> tr("انتهت المهلة المسموحة لإدخال كود الإحالة للحسابات الجديدة")
-            "invalid" in low || "not found" in low || "expired" in low -> tr("الكود غير صالح أو منتهي الصلاحية")
+            Regex("""\bwindow\b|\bwithin\b.*\b(days?|hours?)\b""").containsMatchIn(low) -> tr("انتهت المهلة المسموحة لإدخال كود الإحالة للحسابات الجديدة")
+            "invalid" in low || "not found" in low || ("expired" in low && "referr" in low) -> tr("الكود غير صالح أو منتهي الصلاحية")
             "already" in low && "review" in low -> tr("تم تقييم هذا الطلب مسبقاً")
             "not eligible" in low || "completed" in low || "subscription" in low -> tr("هذا الطلب غير مؤهل للتقييم حالياً")
             raw.isNotBlank() && !raw.contains("http") && raw.length <= 140 -> raw

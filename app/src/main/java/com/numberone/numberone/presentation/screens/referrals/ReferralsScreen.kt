@@ -3,6 +3,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,14 +15,26 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.error.AppLocale
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 
 fun buildReferralShareMessage(code: String): String =
-    "🎁 هدية خاصة لك في تطبيق Number One للأرقام الافتراضية والخاصة VIP!\n\n" +
+    if (AppLocale.isArabic) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
+
+private fun buildReferralShareMessageAr(code: String): String =
+"🎁 هدية خاصة لك في تطبيق Number One للأرقام الافتراضية والخاصة VIP!\n\n" +
     "✨ احصل على رقمك الفوري أو الخاص لتفعيل واتساب وتيليجرام وفيسبوك بأعلى جودة وأسرع وصول للأكواد.\n\n" +
     "🔑 استخدم كود الدعوة الخاص بي عند التسجيل:\n👉 $code\n\n" +
     "📲 رابط تحميل التطبيق الرسمي:\nhttps://numberone-vip.github.io/numberone-app/?ref=$code\n\n" +
     "افتح الرابط وحمّل التطبيق، ثم أدخل الكود في قسم الإحالات والمكافآت! 🚀"
+
+private fun buildReferralShareMessageEn(code: String): String =
+    "🎁 A special gift for you in the Number One app for virtual and VIP dedicated numbers!\n\n" +
+    "✨ Get an instant or dedicated number to activate WhatsApp, Telegram and Facebook, with the fastest code delivery.\n\n" +
+    "🔑 Use my invite code when you sign up:\n👉 $code\n\n" +
+    "📲 Official app download link:\nhttps://numberone-vip.github.io/numberone-app/?ref=$code\n\n" +
+    "Open the link, download the app, then enter the code in the Referrals & Rewards section! 🚀"
+
 
 @Composable
 fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
@@ -87,7 +100,7 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp), shape = RoundedCornerShape(14.dp)
                 ) {
-                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(tr("مشاركة مباشرة عبر واتساب"), fontWeight = FontWeight.Bold)
                 }

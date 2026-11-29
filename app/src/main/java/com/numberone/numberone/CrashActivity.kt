@@ -1,6 +1,7 @@
 package com.numberone.numberone
 
 import android.app.Activity
+import com.numberone.numberone.core.localization.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -16,7 +17,7 @@ class CrashActivity : Activity() {
         val err = intent.getStringExtra("err") ?: "Unknown error"
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 64, 32, 32) }
         val btn = Button(this).apply {
-            text = "نسخ نص الخطأ"
+            text = tr("نسخ نص الخطأ")
             setOnClickListener {
                 val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("Crash", err))
