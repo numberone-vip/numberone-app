@@ -73,35 +73,35 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     val scope = rememberCoroutineScope()
     var savedTab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
     val pagerState = rememberPagerState(initialPage = savedTab, pageCount = { TAB_COUNT })
-    var telnyxOffer by remember { mutableStateOf<Number OneOffer?>(null) }
-    var telnyxActivity by remember { mutableStateOf<Number OneUserActivity?>(null) }
+    var telnyxOffer by remember { mutableStateOf<TelnyxOffer?>(null) }
+    var telnyxActivity by remember { mutableStateOf<TelnyxUserActivity?>(null) }
     var selectedCaller by rememberSaveable { mutableStateOf("") }
     var addNumberOpen by remember { mutableStateOf(false) }
     var composeRecipient by remember { mutableStateOf<String?>(null) }
 
-    fun refreshNumber One() {
+    fun refreshTelnyx() {
         scope.launch {
-            runCatching { Number OneClient.getOffer() }.onSuccess {
+            runCatching { TelnyxClient.getOffer() }.onSuccess {
                 telnyxOffer = it
                 if (selectedCaller.isBlank() || it.numbers.none { n -> n.phoneNumber == selectedCaller }) selectedCaller = it.numbers.firstOrNull()?.phoneNumber.orEmpty()
             }
-            runCatching { Number OneClient.getUserActivity() }.onSuccess { telnyxActivity = it }
+            runCatching { TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         }
     }
-    LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); engagementVm?.loadMyReferralCode(); refreshNumber One() }
+    LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); engagementVm?.loadMyReferralCode(); refreshTelnyx() }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.collect { savedTab = it } }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.drop(1).collect { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
     fun goTo(page: Int) { scope.launch { pagerState.animateScrollToPage(page) } }
     BackHandler(enabled = pagerState.currentPage != TAB_HOME) { goTo(TAB_HOME) }
 
-    if (addNumberOpen) Number OneAddNumberDialog(onDismiss = { addNumberOpen = false }, onPurchased = { num -> selectedCaller = num; addNumberOpen = false; vm.loadDashboard(); refreshNumber One() })
+    if (addNumberOpen) TelnyxAddNumberDialog(onDismiss = { addNumberOpen = false }, onPurchased = { num -> selectedCaller = num; addNumberOpen = false; vm.loadDashboard(); refreshTelnyx() })
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = { MainBottomBar(pagerState = pagerState, onSelect = { goTo(it) }) }) { padding ->
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1) { page ->
             when (page) {
-                TAB_HOME -> DashboardTab(vm, userEmail, telnyxOffer, selectedCaller, engagementVm?.unreadCount ?: 0, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { selectedCaller = it; goTo(TAB_CALLS) }, onNavigate) { vm.loadDashboard(); refreshNumber One() }
-                TAB_CALLS -> CallsTab(telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }) { vm.loadDashboard(); refreshNumber One() }
-                TAB_MESSAGES -> MessagesTab(telnyxOffer, telnyxActivity, composeRecipient, { composeRecipient = null }, { onNavigate(AppRoutes.SMS_INBOX) }) { vm.loadDashboard(); refreshNumber One() }
+                TAB_HOME -> DashboardTab(vm, userEmail, telnyxOffer, selectedCaller, engagementVm?.unreadCount ?: 0, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { selectedCaller = it; goTo(TAB_CALLS) }, onNavigate) { vm.loadDashboard(); refreshTelnyx() }
+                TAB_CALLS -> CallsTab(telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }) { vm.loadDashboard(); refreshTelnyx() }
+                TAB_MESSAGES -> MessagesTab(telnyxOffer, telnyxActivity, composeRecipient, { composeRecipient = null }, { onNavigate(AppRoutes.SMS_INBOX) }) { vm.loadDashboard(); refreshTelnyx() }
                 else -> AccountTab(vm, engagementVm, userEmail, isAdmin, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, onNavigate, onLogout)
             }
         }
@@ -135,7 +135,7 @@ private fun MainBottomBar(pagerState: PagerState, onSelect: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: Number OneOffer?, selectedCaller: String, unreadNotifications: Int, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onRefresh: () -> Unit) {
+private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onRefresh: () -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
@@ -147,12 +147,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: Number One
                 Text("NUMBER ONE", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                 BadgedBox(badge = { if (unreadNotifications > 0) Badge { Text(unreadNotifications.toString()) } }) { IconButton(onClick = { onNavigate(AppRoutes.NOTIFICATIONS) }) { Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.primary) } }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("🎁 " + ltr("+1 (000) 000-0001"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)) {
-                Text(tr("هدية ترحيبية"), modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            }
-        }
+            Text(trf("مرحباً، {0}", name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -168,13 +163,49 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: Number One
                     }
                     if (vm.wallet.balance < 1.0) Text(tr("الرصيد منخفض — اشحن محفظتك لمواصلة المكالمات وشراء الأرقام"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 }
+            }
+            Surface(onClick = onOpenAddNumber, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(modifier = Modifier.size(46.dp).clip(CircleShape).background(NumberOneColors.GoldMid), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(26.dp)) }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr("احصل على رقم أعمال جديد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                        Text(tr("US • Canada • UK • Australia • مكالمات + SMS"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("VIP", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(tr("الرقم الهدية الترحيبي"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("+1 (000) 000-0001", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text(tr("مفعّل مجاناً مع حسابك الجديد"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
-            val myNums = offer?.numbers.orEmpty()
+
+        val myNums = offer?.numbers.orEmpty()
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = onOpenAddNumber) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
-            if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل فوراً على رقم دولي من أكثر من 180 دولة لتفعيل واتساب، فيسبوك، تيليغرام، وجميع التطبيقات عبر بوابة Number One السريعة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
+            if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل فوراً على رقم دولي من أكثر من 180 دولة لتفعيل واتساب، فيسبوك، تيليغرام، وجميع التطبيقات عبر بوابة 5SIM السريعة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else myNums.forEach { n ->
                 val isCaller = (selectedCaller.ifBlank { myNums.first().phoneNumber }) == n.phoneNumber
                 Surface(onClick = { onSelectCaller(n.phoneNumber) }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
@@ -188,14 +219,22 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: Number One
                     }
                 }
             }
+            Surface(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBadge(Icons.Filled.Bolt, size = 44.dp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(tr("أرقام تفعيل فورية"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+                        Text(tr("كود سريع لمرة واحدة • أكثر من 1,340 تطبيقاً ودولة"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-    
-
+    }
+}
 
 @Composable
-private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, userEmail: String?, isAdmin: Boolean, offer: Number OneOffer?, activity: Number OneUserActivity?, selectedCaller: String, onSelectCaller: (String) -> Unit, onOpenBuyNumber: () -> Unit, onNavigate: (String) -> Unit, onLogout: () -> Unit) {
+private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, userEmail: String?, isAdmin: Boolean, offer: TelnyxOffer?, activity: TelnyxUserActivity?, selectedCaller: String, onSelectCaller: (String) -> Unit, onOpenBuyNumber: () -> Unit, onNavigate: (String) -> Unit, onLogout: () -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
@@ -262,4 +301,4 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
         if (adminConfirmed) ActionRow(tr("لوحة الإدارة"), tr("إدارة نسب الربح والطلبات والإيداعات"), Icons.Filled.AdminPanelSettings, { onNavigate(AppRoutes.ADMIN) }, highlighted = true)
         TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text(tr("تسجيل الخروج"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
     }
-
+}
