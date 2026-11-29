@@ -36,72 +36,18 @@ fun InAppUpdateDialog() {
             runCatching {
                 val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
-                val conn = (URL("https://numberone-vip.github.io/numberone-app/version.json" + System.currentTimeMillis()).openConnection() as HttpURLConnection).apply {
+                val conn = (URL("https://github.io" + System.currentTimeMillis()).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 6000; readTimeout = 6000
                 }
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 val remoteCode = json.optLong("latestVersionCode", currentCode)
                 if (remoteCode > currentCode) {
                     val rawUrl = json.optString("downloadUrl", "").trim()
-                    val safeUrl = if (rawUrl.endsWith(".apk")) rawUrl else "https://numberone-vip.github.io/numberone-app/version.json"
+                    val safeUrl = if (rawUrl.endsWith(".apk")) rawUrl else "https://github.io"
                     RemoteVersionInfo(remoteCode, json.optString("latestVersionName", ""), json.optBoolean("forceUpdate", false), safeUrl, json.optString("notesAr", ""))
                 } else null
             }.getOrNull()
         }
         if (info != null) update = info
-    }
-
-    fun startInAppDownload(apkUrl: String) {
-        if (downloading) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            errorMsg = tr("اسمح بتثبيت التحديثات من التطبيق أولاً ثم اضغط تحديث الآن.")
-            return
-        }
-        downloading = true; progress = 0; errorMsg = null
-        scope.launch(Dispatchers.IO) {
-            val res = runCatching {
-                val apkFile = File(File(context.cacheDir, "updates").apply { mkdirs() }, "NumberOne-update.apk")
-                val conn = (URL("$apkUrl?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply { instanceFollowRedirects = true; connectTimeout = 12000; readTimeout = 30000 }
-                val total = conn.contentLengthLong
-                conn.inputStream.use { inp -> apkFile.outputStream().use { out ->
-                    val buf = ByteArray(16384); var copied = 0L
-                    while (true) {
-                        val r = inp.read(buf); if (r <= 0) break; out.write(buf, 0, r); copied += r
-                        if (total > 0) { val pct = ((copied * 100) / total).toInt().coerceIn(0, 100); withContext(Dispatchers.Main) { progress = pct } }
-                    }
-                } }
-                apkFile
-            }
-            withContext(Dispatchers.Main) {
-                downloading = false
-                res.onSuccess { file ->
-                    runCatching {
-                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                        context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }.onFailure { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }.onFailure { errorMsg = tr("تعذّر تنزيل التحديث، تأكد من الإنترنت وحاول مجدداً.") }
-            }
-        }
-    }
-
-    val info = update
-    if (info != null && (!dismissed || info.force)) {
-        AlertDialog(
-            onDismissRequest = { if (!info.force && !downloading) dismissed = true },
-            title = { Text(if (info.name.isNotBlank()) tr("تحديث جديد متوفر") + " (v${info.name})" else tr("تحديث جديد متوفر"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(info.notes.ifBlank { tr("يتوفر إصدار أحدث من التطبيق. حدّث الآن للحصول على آخر الميزات والتحسينات.") })
-                    if (downloading) {
-                        LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
-                        Text(tr("جارٍ تنزيل التحديث داخل التطبيق...") + " $progress%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                    }
-                    errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                }
-            },
-            confirmButton = { Button(enabled = !downloading, onClick = { startInAppDownload(info.url) }) { Text(if (downloading) "$progress%" else tr("تحديث الآن"), fontWeight = FontWeight.Bold) } },
-            dismissButton = if (info.force || downloading) null else ({ TextButton(onClick = { dismissed = true }) { Text(tr("لاحقاً")) } })
-        )
     }
 }
