@@ -166,6 +166,7 @@ fun CallsTab(
         } else onRefreshAll()
     }
 
+    LaunchedEffect(calling, statusText) { if (!calling && statusText.isNotBlank()) { delay(300L); statusText = ""; subTab = 0 } }
     DisposableEffect(Unit) { onDispose { sipEngine.stopCall() } }
     LaunchedEffect(hasContacts) { if (hasContacts) contacts = loadDeviceContacts(ctx) }
     LaunchedEffect(connected) {
@@ -173,7 +174,6 @@ fun CallsTab(
         val rate = rateForDestination(activeDest)
         val maxSec = if (rate > 0.0) ((walletBalance / rate) * 60.0).toInt().coerceAtLeast(10) else 3600
         while (connected) { delay(1000L); elapsedSec += 1; if (elapsedSec >= maxSec) { settleAndEnd(tr("انتهى الرصيد المتاح للمكالمة")); break } }
-    LaunchedEffect(calling, statusText) { if (!calling && statusText.isNotBlank()) { delay(300L); statusText = ""; subTab = 0 } }
     }
 
     fun startCallTo(target: String) {
