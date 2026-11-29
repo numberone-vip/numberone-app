@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 37,
-  "latestVersionName": "1.6.0",
+  "latestVersionCode": 38,
+  "latestVersionName": "1.6.1",
   "forceUpdate": false,
   "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "تحديث v1.6.0: عرض كود المرجع التلقائي في طلبات شام كاش لإضافة الرصيد فوراً بدون انتظار.",
-  "releaseNotesAr": "تحديث v1.6.0: عرض كود المرجع التلقائي في طلبات شام كاش لإضافة الرصيد فوراً بدون انتظار."
+  "notesAr": "تحديث v1.6.1: إضافة قسم استئجار الأرقام الدائمة (أسبوعي / شهري) عبر بوابة 5SIM.",
+  "releaseNotesAr": "تحديث v1.6.1: إضافة قسم استئجار الأرقام الدائمة (أسبوعي / شهري) عبر بوابة 5SIM."
 }

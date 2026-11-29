@@ -87,4 +87,16 @@ class FiveSimDataSource : FiveSimGateway {
         }
         return supabase.functions.invoke(function = "fivesim-api", body = payload).body()
     }
+
+    suspend fun buyRent(countryCode: String, hours: Int, requestId: String): VirtualNumberOrder {
+        val payload = buildJsonObject {
+            put("action", "buy_rent")
+            put("country", countryCode)
+            put("operator", "any")
+            put("hours", hours)
+            put("request_id", requestId)
+        }
+        return supabase.functions.invoke(function = "fivesim-api", body = payload).body()
+    }
+
 }

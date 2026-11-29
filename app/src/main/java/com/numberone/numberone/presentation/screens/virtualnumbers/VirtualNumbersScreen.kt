@@ -114,6 +114,8 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var selectedService by remember { mutableStateOf<VirtualNumberService?>(null) }
     var selectedOperator by remember { mutableStateOf(AUTO_OPERATOR) }
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
+    var rentMode by remember { mutableStateOf(true) }
+    var rentHours by remember { mutableStateOf(720) }
     var countrySheetOpen by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
     var serviceSheetOpen by remember { mutableStateOf(false) }
@@ -298,6 +300,44 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
                 item {
                     BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
+                }
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        com.numberone.numberone.core.components.ChoicePill(text = tr("إيجار رقم دائم"), selected = rentMode, onClick = { rentMode = true }, modifier = Modifier.weight(1f))
+                        com.numberone.numberone.core.components.ChoicePill(text = tr("تفعيل فوري (مرة واحدة)"), selected = !rentMode, onClick = { rentMode = false }, modifier = Modifier.weight(1f))
+                    }
+                }
+                if (rentMode) {
+                    item {
+                        NOCard {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(tr("📅 استئجار رقم دولي ثابت (أسبوعي / شهري)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(tr("اختر الدولة ومدة الإيجار، واحصل على رقم دولي ثابت يستقبل كل الرسائل والأكواد طوال المدة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            com.numberone.numberone.core.components.ChoicePill(text = tr("7 أيام (أسبوع)"), selected = rentHours == 168, onClick = { rentHours = 168 }, modifier = Modifier.weight(1f))
+                            com.numberone.numberone.core.components.ChoicePill(text = tr("30 يوماً (شهر)"), selected = rentHours == 720, onClick = { rentHours = 720 }, modifier = Modifier.weight(1f))
+                        }
+                    }
+                    item {
+                        NOButton(
+                            text = tr("استئجار الرقم الدائم الآن"),
+                            enabled = selectedCountry != null && !actionLoading,
+                            onClick = {
+                                val c = selectedCountry ?: return@NOButton
+                                val reqId = pendingRequestId ?: UUID.randomUUID().toString().also { pendingRequestId = it }
+                                runAction(
+                                    action = { runCatching { com.numberone.numberone.data.remote.FiveSimDataSource().buyRent(c.countryCode, rentHours, reqId) } },
+                                    successMessage = tr("تم استئجار الرقم الدائم بنجاح!"),
+                                    afterSuccess = { pendingRequestId = null }
+                                )
+                            }
+                        )
+                    }
                 }
                 item {
                     NOCard {
