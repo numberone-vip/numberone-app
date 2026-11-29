@@ -485,6 +485,46 @@ Deno.serve(async (request) => {
       return json({ ok: true });
     }
 
+    if (action === "rent_catalog") {
+      const [rawRent, config] = await Promise.all([
+        providerRequest("guest/rent/countries", false),
+        getPricingConfig(admin),
+      ]);
+      return json({ catalog: rawRent, pricing: config });
+    }
+
+    if (action === "buy_rent") {
+      const country = requiredString(body.country, "country").toLowerCase();
+      const operator = String(body.operator ?? "any").trim().toLowerCase();
+      const hours = Number(body.hours ?? 720);
+      const requestId = requiredString(body.request_id, "request_id");
+      const config = await getPricingConfig(admin);
+      const rawRent = await providerRequest("guest/rent/countries", false);
+      const countryInfo = rawRent?.[country];
+      const baseCostRub = Number(countryInfo?.cost ?? countryInfo?.price ?? 0);
+      if (!(baseCostRub > 0)) throw new HttpError("Rent unavailable for this country", 400);
+      const scale = hours <= 168 ? 0.35 : 1.0;
+      const basePrice = roundMoney(baseCostRub * scale * config.provider_to_wallet_rate);
+      const finalPrice = calculatePrice(basePrice, config);
+      await reserveWallet(admin, user.id, requestId, country, `rent_${hours}h`, operator, basePrice, finalPrice);
+      try {
+        const providerOrder = await providerRequest(`user/rent/create/${encodeURIComponent(country)}/${encodeURIComponent(operator)}?hours=${hours}`) as ProviderOrder;
+        const saved = await commitPurchase(admin, user.id, requestId, providerOrder, country, basePrice, config, config.margin_percent);
+        return json(saved);
+      } catch (err: any) {
+        if (err instanceof HttpError && err.status >= 400 && err.status < 500) {
+          await rpc(admin, "virtual_numbers_refund_wallet", { p_user_id: user.id, p_request_id: requestId, p_reason: err.message });
+        }
+        throw err;
+      }
+    }
+
+    if (action === "rent_inbox") {
+      const rentId = requiredString(body.rent_id, "rent_id");
+      const inbox = await providerRequest(`user/rent/inbox/${encodeURIComponent(rentId)}`);
+      return json({ data: inbox });
+    }
+
     throw new HttpError("Unsupported action", 400);
   } catch (error) {
     const status = error instanceof HttpError ? error.status : 500;
