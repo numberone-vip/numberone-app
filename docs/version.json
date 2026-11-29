@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 41,
-  "latestVersionName": "1.6.4",
+  "latestVersionCode": 42,
+  "latestVersionName": "1.6.5",
   "forceUpdate": false,
   "downloadUrl": "https://github.ioNumberOne.apk",
-  "notesAr": "تحديث v1.6.4: تفعيل الاستضافة الطويلة الحقيقية (5SIM Hosting) وصندوق الرسائل الدائم.",
-  "releaseNotesAr": "تحديث v1.6.4: تفعيل الاستضافة الطويلة الحقيقية (5SIM Hosting) وصندوق الرسائل الدائم."
+  "notesAr": "تحديث v1.6.5: عرض الدول المتوفرة فعلياً للاستضافة الطويلة تلقائياً من الخادم.",
+  "releaseNotesAr": "تحديث v1.6.5: عرض الدول المتوفرة فعلياً للاستضافة الطويلة تلقائياً من الخادم."
 }

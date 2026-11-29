@@ -7,6 +7,7 @@ import com.numberone.numberone.domain.model.VirtualNumberQuote
 /** Boundary between the repository and the Edge Function client. Fakeable in tests. */
 interface FiveSimGateway {
     suspend fun catalog(): VirtualNumberCatalog
+    suspend fun rentCountries(): List<String>
     suspend fun quote(countryCode: String, serviceCode: String): VirtualNumberQuote
     suspend fun purchase(countryCode: String, serviceCode: String, operator: String, requestId: String): VirtualNumberOrder
     suspend fun poll(activationId: String): VirtualNumberOrder

@@ -108,6 +108,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var catalog by remember { mutableStateOf(VirtualNumberCatalog()) }
+    var allowedRentCountries by remember { mutableStateOf<Set<String>>(emptySet()) }
     var quote by remember { mutableStateOf<VirtualNumberQuote?>(null) }
     var order by remember { mutableStateOf<VirtualNumberOrder?>(null) }
     var selectedCountry by remember { mutableStateOf<VirtualNumberCountry?>(null) }
@@ -157,6 +158,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             }
             .onFailure { say(it.message ?: tr("تعذر تحميل كتالوج الأرقام")) }
         catalogLoading = false
+        repository.rentCountries().onSuccess { list -> allowedRentCountries = list.map { it.lowercase() }.toSet() }
         // Recover the latest activation after navigating away or reopening the screen.
         repository.latestActivation().onSuccess { latest -> if (latest != null && isLive(latest.status)) order = latest }
     }
@@ -236,8 +238,18 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     }
 
     val query = countrySearch.trim()
-    val filteredCountries = remember(catalog, query) {
-        catalog.countries.filter { country ->
+    val baseCountries = remember(catalog, rentMode, allowedRentCountries) {
+        if (rentMode && allowedRentCountries.isNotEmpty()) {
+            catalog.countries.filter { it.countryCode.lowercase() in allowedRentCountries || it.iso.lowercase() in allowedRentCountries }
+        } else catalog.countries
+    }
+    LaunchedEffect(rentMode, baseCountries) {
+        if (rentMode && baseCountries.isNotEmpty() && selectedCountry?.countryCode !in baseCountries.map { it.countryCode }) {
+            selectedCountry = baseCountries.first()
+        }
+    }
+    val filteredCountries = remember(baseCountries, query) {
+        baseCountries.filter { country ->
             query.isEmpty() ||
                 country.name.contains(query, ignoreCase = true) ||
                 country.dialCode.contains(query) ||

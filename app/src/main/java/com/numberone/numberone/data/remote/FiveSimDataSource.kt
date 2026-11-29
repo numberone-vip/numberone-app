@@ -35,6 +35,9 @@ class FiveSimDataSource : FiveSimGateway {
 
     override suspend fun catalog(): VirtualNumberCatalog = invoke(Request(action = "catalog"))
 
+    @Serializable private data class RentCountriesResponse(val countries: List<String> = emptyList())
+    override suspend fun rentCountries(): List<String> = invoke<RentCountriesResponse>(Request(action = "rent_countries")).countries
+
     override suspend fun quote(countryCode: String, serviceCode: String): VirtualNumberQuote = invoke(
         Request(action = "quote", countryCode = countryCode, serviceCode = serviceCode)
     )

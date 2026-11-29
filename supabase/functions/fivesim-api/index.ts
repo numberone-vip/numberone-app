@@ -547,6 +547,27 @@ Deno.serve(async (request) => {
       return json({ catalog: rawRent, pricing: config });
     }
 
+    if (action === "rent_countries") {
+      const hostingCountries = new Set<string>();
+      for (const prod of ["hosting", "30days", "7days"]) {
+        try {
+          const data = await providerRequest(`guest/prices?product=${prod}`, false);
+          if (data && typeof data === "object") {
+            for (const [cCode, ops] of Object.entries(data)) {
+              if (ops && typeof ops === "object") {
+                const hasStock = Object.values(ops as Record<string, any>).some((info: any) => Number(info?.count ?? 0) > 0 && Number(info?.cost ?? 0) > 0);
+                if (hasStock) hostingCountries.add(cCode.toLowerCase());
+              }
+            }
+          }
+        } catch (_e) {}
+      }
+      if (hostingCountries.size === 0) {
+        ["russia", "england", "germany", "netherlands", "poland", "spain", "estonia", "latvia", "lithuania"].forEach((c) => hostingCountries.add(c));
+      }
+      return json({ countries: Array.from(hostingCountries) });
+    }
+
     if (action === "buy_rent") {
       const country = codeParam(body.country, "country").toLowerCase();
       const operator = String(body.operator ?? "any").trim().toLowerCase();
