@@ -166,7 +166,7 @@ fun CallsTab(
         } else onRefreshAll()
     }
 
-    LaunchedEffect(calling, statusText) { if (!calling && statusText.isNotBlank()) { delay(300L); statusText = ""; subTab = 0 } }
+    LaunchedEffect(calling, statusText) { if (!calling && !statusText.isNullOrBlank()) { delay(300L); statusText = ""; subTab = 0 } }
     DisposableEffect(Unit) { onDispose { sipEngine.stopCall() } }
     LaunchedEffect(hasContacts) { if (hasContacts) contacts = loadDeviceContacts(ctx) }
     LaunchedEffect(connected) {
