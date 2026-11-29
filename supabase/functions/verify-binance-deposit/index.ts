@@ -54,9 +54,10 @@ Deno.serve(async (req) => {
     const { data: userData, error: userError } = await userClient.auth.getUser(accessToken);
     if (userError || !userData.user) return reply({ error: "Invalid user session" }, 401);
 
-    const body = await req.json();
+    let body: any;
+    try { body = await req.json(); } catch { return reply({ error: "Invalid JSON body" }, 400); }
     const requestId = String(body.request_id ?? "");
-    if (!/^[0-9a-f-]{36}$/i.test(requestId)) {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) {
       return reply({ error: "Invalid request_id" }, 400);
     }
 
@@ -107,7 +108,7 @@ Deno.serve(async (req) => {
     const signature = await sign(query, apiSecret);
     const binanceResponse = await fetch(
       `https://api.binance.com/sapi/v1/capital/deposit/hisrec?${query}&signature=${signature}`,
-      { headers: { "X-MBX-APIKEY": apiKey } },
+      { headers: { "X-MBX-APIKEY": apiKey }, signal: AbortSignal.timeout(15000) },
     );
     if (!binanceResponse.ok) {
       console.error("Binance API error", binanceResponse.status, (await binanceResponse.text()).slice(0, 500));

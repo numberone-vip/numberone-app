@@ -1,7 +1,17 @@
+# Supabase Edge Function settings for Number One.
+# fivesim-api: called by the signed-in app; Supabase verifies the user JWT, and the function re-checks it.
 [functions.fivesim-api]
 verify_jwt = true
 
+# verify-binance-deposit: called by the signed-in app; the function also verifies the user session.
+[functions.verify-binance-deposit]
+verify_jwt = true
+
+# five-sim-push: scheduler; authenticates with FIVE_SIM_PUSH_CRON_SECRET itself.
 [functions.five-sim-push]
-# The function verifies FIVE_SIM_PUSH_CRON_SECRET itself. Supabase JWT verification is disabled
-# so a scheduler can call it with that secret instead of a user session token.
+verify_jwt = false
+
+# sham-auto-webhook: called by the notification forwarder with no user session; it authenticates
+# with SHAM_WEBHOOK_SECRET. Without verify_jwt = false, the platform rejects the forwarder.
+[functions.sham-auto-webhook]
 verify_jwt = false

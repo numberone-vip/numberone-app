@@ -51,6 +51,39 @@ function requiredString(value: unknown, label: string): string {
   return value.trim();
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function codeParam(value: unknown, label: string): string {
+  const v = requiredString(value, label);
+  if (!/^[a-z0-9_-]{1,40}$/i.test(v)) throw new HttpError(`${label} is invalid`, 400);
+  return v;
+}
+
+// Links the 5SIM order to the reservation. The number is already bought at this point, so a
+// failed link is retried and never refunded.
+async function attachProviderOrder(admin: SupabaseClient, userId: string, requestId: string, order: ProviderOrder) {
+  let lastError: unknown = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await rpc(admin, "virtual_numbers_attach_provider_activation", {
+        p_user_id: userId,
+        p_request_id: requestId,
+        p_provider_activation_id: order.id,
+        p_provider_price: Number(order.price ?? 0),
+        p_phone: order.phone,
+        p_status: order.status,
+        p_expires_at: order.expires ?? null,
+      });
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 300 * attempt));
+    }
+  }
+  console.error("CRITICAL: 5SIM order not linked", JSON.stringify({ requestId, providerOrderId: order.id, phone: order.phone, error: String(lastError) }));
+  throw new HttpError("5SIM issued the number but linking it to your request failed. Contact support with this request ID; the wallet reservation is retained.", 503);
+}
+
 function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 10000) / 10000;
 }
@@ -74,9 +107,14 @@ async function providerRequest(path: string, authenticated = true): Promise<any>
   try { payload = raw ? JSON.parse(raw) : {}; } catch { /* keep provider text */ }
   if (!response.ok) {
     const detail = typeof payload === "string" ? payload : JSON.stringify(payload);
-    // Preserve provider status: a definitive 4xx can be released/refunded; a 5xx is
-    // ambiguous because the provider may have processed the purchase before failing.
-    throw new HttpError(`5SIM request failed (${response.status}): ${detail.slice(0, 350)}`, response.status);
+    console.error("5SIM request failed", path.split("/")[0], response.status, detail.slice(0, 350));
+    // A provider 401/403 means OUR key or account is misconfigured. Never return it to the app:
+    // the Android client treats 401 as an expired session and signs the user out.
+    if (response.status === 401 || response.status === 403) {
+      throw new HttpError("Virtual number service is temporarily unavailable", 503);
+    }
+    // Keep the status for refund decisions (definitive 4xx vs ambiguous 5xx).
+    throw new HttpError(`Virtual number provider rejected the request (${response.status})`, response.status);
   }
   return payload;
 }
@@ -143,7 +181,11 @@ async function quoteFor(admin: SupabaseClient, countryCode: string, serviceCode:
 
 async function rpc(admin: SupabaseClient, name: string, args: Record<string, unknown>) {
   const { data, error } = await admin.rpc(name, args);
-  if (error) throw new HttpError(`${name} failed: ${error.message}`, 500);
+  if (error) {
+    console.error("RPC failed", name, error.message);
+    // Database raises user-facing messages (e.g. insufficient balance); pass only that text.
+    throw new HttpError(error.message || "Service temporarily unavailable", 500);
+  }
   return data;
 }
 
@@ -345,18 +387,18 @@ Deno.serve(async (request) => {
     }
 
     if (action === "quote") {
-      const countryCode = requiredString(body.country_code, "country_code");
-      const serviceCode = requiredString(body.service_code, "service_code");
+      const countryCode = codeParam(body.country_code, "country_code");
+      const serviceCode = codeParam(body.service_code, "service_code");
       const { quote } = await quoteFor(admin, countryCode, serviceCode);
       return json(quote);
     }
 
     if (action === "purchase") {
-      const countryCode = requiredString(body.country_code, "country_code");
-      const serviceCode = requiredString(body.service_code, "service_code");
+      const countryCode = codeParam(body.country_code, "country_code");
+      const serviceCode = codeParam(body.service_code, "service_code");
       const requestId = requiredString(body.request_id, "request_id");
       const requestedOperator = requiredString(body.operator, "operator");
-      if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new HttpError("request_id must be a UUID");
+      if (!UUID_RE.test(requestId)) throw new HttpError("request_id must be a UUID");
 
       const { quote, config } = await quoteFor(admin, countryCode, serviceCode);
       const available = quote.operators as Array<any>;
@@ -408,15 +450,7 @@ Deno.serve(async (request) => {
             503,
           );
         }
-        await rpc(admin, "virtual_numbers_attach_provider_activation", {
-          p_user_id: user.id,
-          p_request_id: requestId,
-          p_provider_activation_id: providerOrder.id,
-          p_provider_price: Number(providerOrder.price ?? 0),
-          p_phone: providerOrder.phone,
-          p_status: providerOrder.status,
-          p_expires_at: providerOrder.expires ?? null,
-        });
+        await attachProviderOrder(admin, user.id, requestId, providerOrder);
       }
       // If this DB commit fails after provider success, keep the reservation pending. Refunding
       // here would give away a number already purchased from 5SIM; the request UUID is retryable.
@@ -496,7 +530,7 @@ Deno.serve(async (request) => {
 
     if (action === "register_device_token") {
       const token = requiredString(body.fcm_token, "fcm_token");
-      const platform = String(body.platform ?? "android");
+      const platform = "android";
       await rpc(admin, "virtual_numbers_register_fcm_token", {
         p_user_id: user.id,
         p_fcm_token: token,
@@ -514,10 +548,13 @@ Deno.serve(async (request) => {
     }
 
     if (action === "buy_rent") {
-      const country = requiredString(body.country, "country").toLowerCase();
+      const country = codeParam(body.country, "country").toLowerCase();
       const operator = String(body.operator ?? "any").trim().toLowerCase();
+      if (!/^[a-z0-9_-]{1,40}$/.test(operator)) throw new HttpError("operator is invalid", 400);
       const hours = Number(body.hours ?? 720);
+      if (!Number.isInteger(hours) || hours < 1 || hours > 2160) throw new HttpError("hours must be a whole number between 1 and 2160", 400);
       const requestId = requiredString(body.request_id, "request_id");
+      if (!UUID_RE.test(requestId)) throw new HttpError("request_id must be a UUID");
       const config = await getPricingConfig(admin);
       const rawRent = await providerRequest("guest/rent/countries", false);
       const countryInfo = rawRent?.[country];
@@ -526,238 +563,54 @@ Deno.serve(async (request) => {
       const scale = hours <= 168 ? 0.35 : 1.0;
       const basePrice = roundMoney(baseCostRub * scale * config.provider_to_wallet_rate);
       const finalPrice = calculatePrice(basePrice, config);
-      await reserveWallet(admin, user.id, requestId, country, `rent_${hours}h`, operator, basePrice, finalPrice);
-      try {
-        const providerOrder = await providerRequest(`user/rent/create/${encodeURIComponent(country)}/${encodeURIComponent(operator)}?hours=${hours}`) as ProviderOrder;
-        const saved = await commitPurchase(admin, user.id, requestId, providerOrder, country, basePrice, config, config.margin_percent);
-        return json(saved);
-      } catch (err: any) {
-        if (err instanceof HttpError && err.status >= 400 && err.status < 500) {
-          await rpc(admin, "virtual_numbers_refund_wallet", { p_user_id: user.id, p_request_id: requestId, p_reason: err.message });
-        }
-        throw err;
-      }
-    }
 
-    if (action === "rent_inbox") {
-      const rentId = requiredString(body.rent_id, "rent_id");
-      const inbox = await providerRequest(`user/rent/inbox/${encodeURIComponent(rentId)}`);
-      return json({ data: inbox });
-    }
-
-    throw new HttpError("Unsupported action", 400);
-  } catch (error) {
-    const status = error instanceof HttpError ? error.status : 500;
-    return json({ error: error instanceof Error ? error.message : "Unexpected error" }, status);
-  }
-});const rawAll=await providerRequest("guest/products/any/any",false).catch(()=>({}));const m=new Map();for(const [k,v] of [["whatsapp","WhatsApp"],["telegram","Telegram"],["facebook","Facebook"],["instagram","Instagram"],["tiktok","TikTok"],["google","Google"],["snapchat","Snapchat"],["twitter","X (Twitter)"],["openai","OpenAI"],["paypal","PayPal"],["hosting","Hosting (استضافة طويلة)"]])m.set(k,{code:k,name:v});if(rawAll&&typeof rawAll==="object")for(const k of Object.keys(rawAll)){const l=k.toLowerCase();if(!m.has(l))m.set(l,{code:l,name:l[0].toUpperCase()+l.slice(1)});}const products=[...m.values()];
-      return json({ countries, services: products });
-    }
-
-    if (action === "quote") {
-      const countryCode = requiredString(body.country_code, "country_code");
-      const serviceCode = requiredString(body.service_code, "service_code");
-      const { quote } = await quoteFor(admin, countryCode, serviceCode);
-      return json(quote);
-    }
-
-    if (action === "purchase") {
-      const countryCode = requiredString(body.country_code, "country_code");
-      const serviceCode = requiredString(body.service_code, "service_code");
-      const requestId = requiredString(body.request_id, "request_id");
-      const requestedOperator = requiredString(body.operator, "operator");
-      if (!/^[0-9a-f-]{36}$/i.test(requestId)) throw new HttpError("request_id must be a UUID");
-
-      const { quote, config } = await quoteFor(admin, countryCode, serviceCode);
-      const available = quote.operators as Array<any>;
-      const chosen = requestedOperator === "auto"
-        ? [...available].sort((a, b) => Number(b.success_rate) - Number(a.success_rate))[0]
-        : available.find((item) => item.name === requestedOperator);
-      if (!chosen) throw new HttpError("No stock for that country, service and operator", 409);
-      const finalPrice = calculatePrice(Number(chosen.base_price), config);
-
-      const reservation = await reserveWallet(
-        admin, user.id, requestId, countryCode, serviceCode, chosen.name,
-        Number(chosen.base_price), finalPrice,
-      );
+      const reservation = await reserveWallet(admin, user.id, requestId, country, `rent_${hours}h`, operator, basePrice, finalPrice);
       if (reservation?.activation) return json(reservation.activation);
 
       let providerOrder: ProviderOrder;
       if (reservation?.provider_order?.id) {
-        // A previous attempt reached 5SIM and stored the provider order before its final DB commit.
         providerOrder = reservation.provider_order as ProviderOrder;
       } else {
         if (reservation?.should_call_provider !== true) {
-          throw new HttpError(
-            "This wallet request is already reserved but has no saved 5SIM order. It was not purchased again; reconcile the pending request before retrying.",
-            503,
-          );
+          throw new HttpError("This rental request is already reserved. It was not purchased again; reconcile it before retrying.", 503);
         }
         try {
-          providerOrder = await providerRequest(
-            `user/buy/activation/${encodeURIComponent(countryCode)}/${encodeURIComponent(chosen.name)}/${encodeURIComponent(serviceCode)}`
-          ) as ProviderOrder;
+          providerOrder = await providerRequest(`user/rent/create/${encodeURIComponent(country)}/${encodeURIComponent(operator)}?hours=${hours}`) as ProviderOrder;
           if (!providerOrder?.id || !providerOrder?.phone) {
-            // A malformed 2xx response is ambiguous: do not refund and do not retry
-            // a provider purchase automatically, because 5SIM may have issued a number.
-            throw new HttpError("5SIM returned an incomplete activation; reservation retained for reconciliation", 503);
+            throw new HttpError("5SIM returned an incomplete rental; reservation retained for reconciliation", 503);
           }
         } catch (error) {
-          // Refund only on a definitive provider 4xx/no-number response. A network error
-          // or provider 5xx has an unknown outcome: the number may already have been issued.
+          // Refund only on a definitive provider 4xx. Anything else may already have produced a rental.
           if (error instanceof HttpError && error.status >= 400 && error.status < 500 && ![408, 425].includes(error.status)) {
-            await rpc(admin, "virtual_numbers_refund_wallet", {
-              p_user_id: user.id,
-              p_request_id: requestId,
-              p_reason: error.message.slice(0, 300),
-            });
+            await rpc(admin, "virtual_numbers_refund_wallet", { p_user_id: user.id, p_request_id: requestId, p_reason: error.message.slice(0, 300) });
             throw error;
           }
-          throw new HttpError(
-            "5SIM purchase outcome is not confirmed. Wallet reservation retained to prevent a duplicate purchase; reconcile this request before retrying.",
-            503,
-          );
+          throw new HttpError("Rental outcome is not confirmed. Wallet reservation retained to prevent a duplicate; reconcile this request before retrying.", 503);
         }
-        await rpc(admin, "virtual_numbers_attach_provider_activation", {
-          p_user_id: user.id,
-          p_request_id: requestId,
-          p_provider_activation_id: providerOrder.id,
-          p_provider_price: Number(providerOrder.price ?? 0),
-          p_phone: providerOrder.phone,
-          p_status: providerOrder.status,
-          p_expires_at: providerOrder.expires ?? null,
-        });
+        await attachProviderOrder(admin, user.id, requestId, providerOrder);
       }
-      // If this DB commit fails after provider success, keep the reservation pending. Refunding
-      // here would give away a number already purchased from 5SIM; the request UUID is retryable.
       try {
-        const reservedMarginPercent = Number(
-          reservation?.margin_percent ??
-          reservation?.provider_order?.margin_percent ??
-          config.margin_percent
-        );
-        const normalized = await commitPurchase(
-          admin, user.id, requestId, providerOrder, countryCode,
-          Number(chosen.base_price), config, reservedMarginPercent,
-        );
-        return json(normalized);
-      } catch (_commitError) {
-        throw new HttpError("5SIM issued the number but activation persistence is pending. Retry this request or contact support; the wallet reservation has been retained.", 503);
-      }
-    }
-
-    if (action === "poll" || action === "request_next_sms") {
-      const activationId = requiredString(body.activation_id, "activation_id");
-      const activation = await getOwnedActivation(admin, user.id, activationId);
-      if (!activation) throw new HttpError("Activation not found", 404);
-      const providerOrder = await providerRequest(`user/check/${encodeURIComponent(String(activation.provider_activation_id))}`) as ProviderOrder;
-      const sms = latestSms(providerOrder);
-      const providerStatus = String(providerOrder.status ?? "").toUpperCase();
-      if (["CANCELED", "CANCELLED", "TIMEOUT"].includes(providerStatus) && !(providerOrder.sms?.length)) {
-        // 5SIM confirms that no SMS was received and the activation has been canceled/timed out.
-        // Credit the retail reservation exactly once through the same wallet ledger.
-        await rpc(admin, "virtual_numbers_refund_wallet", {
-          p_user_id: user.id,
-          p_request_id: activation.request_id,
-          p_reason: `5SIM activation ${providerStatus.toLowerCase()} without SMS`,
-        });
-      }
-      const saved = await rpc(admin, "virtual_numbers_sync_activation", {
-        p_user_id: user.id,
-        p_activation_id: activationId,
-        p_status: providerOrder.status,
-        p_sms_code: sms.code,
-        p_sms_text: sms.text,
-        p_expires_at: providerOrder.expires ?? null,
-      });
-      return json(normalizeOrder(saved, providerOrder));
-    }
-
-    if (action === "cancel") {
-      const activationId = requiredString(body.activation_id, "activation_id");
-      const activation = await getOwnedActivation(admin, user.id, activationId);
-      if (!activation) throw new HttpError("Activation not found", 404);
-      const providerOrder = await providerRequest(`user/cancel/${encodeURIComponent(String(activation.provider_activation_id))}`) as ProviderOrder;
-      const status = String(providerOrder.status ?? "").toUpperCase();
-      const hasSms = Array.isArray(providerOrder.sms) && providerOrder.sms.length > 0;
-      if ((status === "CANCELED" || status === "CANCELLED") && !hasSms) {
-        await rpc(admin, "virtual_numbers_refund_wallet", {
-          p_user_id: user.id,
-          p_request_id: activation.request_id,
-          p_reason: "Activation canceled at 5SIM",
-        });
-      }
-      const sms = latestSms(providerOrder);
-      const saved = await rpc(admin, "virtual_numbers_sync_activation", {
-        p_user_id: user.id,
-        p_activation_id: activationId,
-        p_status: providerOrder.status,
-        p_sms_code: sms.code,
-        p_sms_text: sms.text,
-        p_expires_at: providerOrder.expires ?? null,
-      });
-      return json(normalizeOrder(saved, providerOrder));
-    }
-
-    if (action === "latest_activation") {
-      const activation = await rpc(admin, "virtual_numbers_get_my_latest_activation", { p_user_id: user.id });
-      return json({ activation: activation ? normalizeOrder(activation) : null });
-    }
-
-    if (action === "register_device_token") {
-      const token = requiredString(body.fcm_token, "fcm_token");
-      const platform = String(body.platform ?? "android");
-      await rpc(admin, "virtual_numbers_register_fcm_token", {
-        p_user_id: user.id,
-        p_fcm_token: token,
-        p_platform: platform,
-      });
-      return json({ ok: true });
-    }
-
-    if (action === "rent_catalog") {
-      const [rawRent, config] = await Promise.all([
-        providerRequest("guest/rent/countries", false),
-        getPricingConfig(admin),
-      ]);
-      return json({ catalog: rawRent, pricing: config });
-    }
-
-    if (action === "buy_rent") {
-      const country = requiredString(body.country, "country").toLowerCase();
-      const operator = String(body.operator ?? "any").trim().toLowerCase();
-      const hours = Number(body.hours ?? 720);
-      const requestId = requiredString(body.request_id, "request_id");
-      const config = await getPricingConfig(admin);
-      const rawRent = await providerRequest("guest/rent/countries", false);
-      const countryInfo = rawRent?.[country];
-      const baseCostRub = Number(countryInfo?.cost ?? countryInfo?.price ?? 0);
-      if (!(baseCostRub > 0)) throw new HttpError("Rent unavailable for this country", 400);
-      const scale = hours <= 168 ? 0.35 : 1.0;
-      const basePrice = roundMoney(baseCostRub * scale * config.provider_to_wallet_rate);
-      const finalPrice = calculatePrice(basePrice, config);
-      await reserveWallet(admin, user.id, requestId, country, `rent_${hours}h`, operator, basePrice, finalPrice);
-      try {
-        const providerOrder = await providerRequest(`user/rent/create/${encodeURIComponent(country)}/${encodeURIComponent(operator)}?hours=${hours}`) as ProviderOrder;
         const saved = await commitPurchase(admin, user.id, requestId, providerOrder, country, basePrice, config, config.margin_percent);
         return json(saved);
-      } catch (err: any) {
-        if (err instanceof HttpError && err.status >= 400 && err.status < 500) {
-          await rpc(admin, "virtual_numbers_refund_wallet", { p_user_id: user.id, p_request_id: requestId, p_reason: err.message });
-        }
-        throw err;
+      } catch (_commitError) {
+        throw new HttpError("The rental was issued but saving it is pending. Retry this request or contact support; the wallet reservation has been retained.", 503);
       }
     }
 
     if (action === "rent_inbox") {
-      const rentId = requiredString(body.rent_id, "rent_id");
-      const inbox = await providerRequest(`user/rent/inbox/${encodeURIComponent(rentId)}`);
+      // Ownership is enforced: the caller passes one of THEIR activation ids and the provider rent id
+      // is resolved from that row. A guessed or foreign rent id cannot be read.
+      const activationId = requiredString(body.activation_id, "activation_id");
+      const activation = await getOwnedActivation(admin, user.id, activationId);
+      if (!activation?.provider_activation_id) throw new HttpError("Rental not found", 404);
+      const inbox = await providerRequest(`user/rent/inbox/${encodeURIComponent(String(activation.provider_activation_id))}`);
       return json({ data: inbox });
     }
 
     throw new HttpError("Unsupported action", 400);
   } catch (error) {
-    const status = error instanceof HttpError ? error.status : 500;
-    return json({ error: error instanceof Error ? error.message : "Unexpected error" }, status);
+    if (error instanceof HttpError) return json({ error: error.message }, error.status);
+    console.error("fivesim-api unexpected error", error);
+    return json({ error: "Unexpected error. Please try again." }, 500);
   }
 });

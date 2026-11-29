@@ -5,7 +5,7 @@ import { importPKCS8, SignJWT } from "npm:jose@5.9.6";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-let runtimeFiveSimApiKey = Deno.env.get("FIVESIM_API_KEY") ?? "";
+const runtimeFiveSimApiKey = Deno.env.get("FIVESIM_API_KEY") ?? "";
 const CRON_SECRET = Deno.env.get("FIVE_SIM_PUSH_CRON_SECRET") ?? "";
 const SERVICE_ACCOUNT_JSON = Deno.env.get("FCM_SERVICE_ACCOUNT_JSON") ?? "";
 const BASE = "https://5sim.net/v1";
@@ -33,9 +33,18 @@ async function getFcmAccessToken(account: any): Promise<string> {
   return payload.access_token as string;
 }
 
+// Constant-time comparison so the cron secret cannot be recovered through timing differences.
+function safeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const x = enc.encode(a), y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
+
 Deno.serve(async (request) => {
   if (request.method !== "POST") return new Response("POST required", { status: 405 });
-  if (!CRON_SECRET || request.headers.get("Authorization") !== `Bearer ${CRON_SECRET}`) {
+  if (!CRON_SECRET || !safeEqual(request.headers.get("Authorization") ?? "", `Bearer ${CRON_SECRET}`)) {
     return new Response("Unauthorized", { status: 401 });
   }
   if (!SUPABASE_URL || !SERVICE_ROLE || !SERVICE_ACCOUNT_JSON) {
@@ -96,7 +105,7 @@ Deno.serve(async (request) => {
             token,
             data: {
               title: "وصل رمز تفعيل جديد",
-              body: `A new SMS arrived for ${row.phone}. Open Number One to view it.`,
+              body: "وصل رمز جديد / A new code arrived. Open Number One to view it.",
               phone: String(row.phone),
               activation_id: String(row.activation_id),
             },
@@ -107,13 +116,16 @@ Deno.serve(async (request) => {
           method: "POST",
           headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
           body: JSON.stringify(message),
+          signal: AbortSignal.timeout(10000),
         });
         if (sent.ok) notificationsSent++;
+        else console.error("FCM send failed", sent.status);
       }
     }
 
     return Response.json({ ok: true, notifications_sent: notificationsSent });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Push poll failed" }, { status: 500 });
+    console.error("five-sim-push failed", error);
+    return Response.json({ error: "Push poll failed" }, { status: 500 });
   }
 });
