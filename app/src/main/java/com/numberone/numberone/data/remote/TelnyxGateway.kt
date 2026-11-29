@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.remote
 
+import com.numberone.numberone.core.localization.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
