@@ -17,7 +17,8 @@ data class ShamCashTopUp(
     @SerialName("created_at") val createdAt: String? = null,
     @SerialName("submitted_at") val submittedAt: String? = null,
     @SerialName("credited_at") val creditedAt: String? = null,
-    @SerialName("reviewed_at") val reviewedAt: String? = null
+    @SerialName("reviewed_at") val reviewedAt: String? = null,
+    @SerialName("reference_code") val referenceCode: String? = null
 )
 
 /** Matches admin_list_sham_cash_topups(). */

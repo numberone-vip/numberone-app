@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 36,
-  "latestVersionName": "1.5.9",
+  "latestVersionCode": 37,
+  "latestVersionName": "1.6.0",
   "forceUpdate": false,
   "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "تحديث v1.5.9: شاشة الرسائل المباشرة بالعربية، ربط أرقام 5SIM، ونغمة الرنين الصوتية في المكالمات.",
-  "releaseNotesAr": "تحديث v1.5.9: شاشة الرسائل المباشرة بالعربية، ربط أرقام 5SIM، ونغمة الرنين الصوتية في المكالمات."
+  "notesAr": "تحديث v1.6.0: عرض كود المرجع التلقائي في طلبات شام كاش لإضافة الرصيد فوراً بدون انتظار.",
+  "releaseNotesAr": "تحديث v1.6.0: عرض كود المرجع التلقائي في طلبات شام كاش لإضافة الرصيد فوراً بدون انتظار."
 }

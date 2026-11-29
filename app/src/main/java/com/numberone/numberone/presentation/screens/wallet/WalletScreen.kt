@@ -665,6 +665,10 @@ private fun ActiveShamRequest(
             val sAcc = shamCfg.shamAccount ?: PaymentConfig.SHAM_CASH_ACCOUNT
             if (sName.isNotBlank()) { TicketRow(label = tr("اسم صاحب الحساب"), value = sName, copyValue = sName) }
             if (sAcc.isNotBlank()) { TicketRow(label = tr("حساب شام كاش"), value = sAcc, copyValue = sAcc, monospace = true) }
+            val refCode = topUp.referenceCode?.takeIf { it.isNotBlank() }
+            if (refCode != null) {
+                TicketRow(label = tr("كود التحقق (ضعه في ملاحظة التحويل)"), value = refCode, copyValue = refCode, monospace = true)
+            }
             TicketRow(label = tr("رقم الطلب"), value = "#" + topUp.id.take(8), copyValue = topUp.id, monospace = true)
         }
     }
