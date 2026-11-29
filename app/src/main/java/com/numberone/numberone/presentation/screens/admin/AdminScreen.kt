@@ -162,7 +162,7 @@ fun AdminScreen(onBack: () -> Unit) {
                         onReject = { rejectSham = it }
                     )
                     TAB_SERVICES -> {
-                        item(key = "admin-telnyx-card") { com.numberone.numberone.data.remote.Number OneAdminCard() }
+                        item(key = "admin-telnyx-card") { com.numberone.numberone.data.remote.TelnyxAdminCard() }
                         serviceItems(
                             vm = vm,
                             onAdd = { serviceEditor = null; serviceEditorOpen = true },
