@@ -97,7 +97,6 @@ fun CallsTab(
     var calling by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var didRing by remember { mutableStateOf(false) }
-    var didRing by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
     var speaker by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
@@ -108,7 +107,7 @@ fun CallsTab(
 
     LaunchedEffect(offer?.walletBalance) { if (offer != null) walletBalance = offer.walletBalance }
     LaunchedEffect(Unit) {
-        com.numberone.numberone.core.di.AppContainer.walletRepository.getWallet()
+        com.numberone.numberone.core.AppContainer.walletRepository.getWallet()
             .onSuccess { walletBalance = it.balance }
             .onFailure { AppLog.warn(BILLING_TAG, "wallet balance unavailable", it) }
     }
