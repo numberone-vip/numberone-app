@@ -13,6 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.localization.trf
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 
 @Composable
