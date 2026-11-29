@@ -40,7 +40,7 @@ import kotlin.random.Random
  * - RTP payload type (PCMU/PCMA) is taken from the negotiated answer, not assumed.
  * - Every call has its own session object, so audio threads from an old call cannot run into a new one.
  */
-class TelnyxSipEngine {
+class BitcallSipEngine {
 
     enum class CallState { IDLE, DIALING, RINGING, CONNECTED, ENDED, ERROR }
 
