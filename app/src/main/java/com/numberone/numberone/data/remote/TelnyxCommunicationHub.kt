@@ -40,8 +40,6 @@ import java.util.UUID
 private const val BILLING_TAG = "BitcallBilling"
 
 @Serializable
-private data class WalletBalanceRow(val balance: Double = 0.0)
-
 private fun rateForDestination(number: String): Double {
     val clean = number.replace(Regex("[^+0-9]"), "")
     return when {
@@ -135,9 +133,8 @@ fun CallsTab(
             localLogs = updated
             ctx.getSharedPreferences("no_calls", Context.MODE_PRIVATE).edit().putStringSet("list", updated.toSet()).apply()
         }
-        val billSec = if (dur > 0) dur else 0
-        if (billSec > 0 && destNum.isNotBlank() && refId != null) {
-            val rate = if (dur > 0) rateForDestination(destNum) else 0.10
+        if (dur > 0 && destNum.isNotBlank() && refId != null) {
+            val rate = rateForDestination(destNum)
             scope.launch {
                 // charge_bitcall_call is idempotent per call_ref, so retrying cannot charge twice.
                 var billed: Double? = null
@@ -147,7 +144,7 @@ fun CallsTab(
                             "charge_bitcall_call",
                             buildJsonObject {
                                 put("p_destination", destNum)
-                                put("p_duration_sec", billSec)
+                                put("p_duration_sec", dur)
                                 put("p_rate_per_min", rate)
                                 put("p_call_ref", refId.toString())
                             }
@@ -200,7 +197,7 @@ fun CallsTab(
                 when (st) {
                     BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean))
                     BitcallSipEngine.CallState.RINGING -> { didRing = true; statusText = trf("يرن الآن: {0}", ltr(clean)) }
-                    BitcallSipEngine.CallState.CONNECTED -> { connected = true; if (elapsedSec < 1) elapsedSec = 1; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
+                    BitcallSipEngine.CallState.CONNECTED -> { connected = true; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
                     BitcallSipEngine.CallState.ENDED -> settleAndEnd(tr("انتهت المكالمة"))
                     BitcallSipEngine.CallState.ERROR -> settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (err ?: ""))
                     else -> Unit

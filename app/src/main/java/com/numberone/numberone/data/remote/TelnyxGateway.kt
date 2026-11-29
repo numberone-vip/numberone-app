@@ -40,7 +40,6 @@ import java.util.UUID
 @Serializable data class TelnyxAvailableNumber(@SerialName("phone_number") val phoneNumber: String = "", @SerialName("country_code") val countryCode: String = "US", val region: String = "", @SerialName("provider_cost") val providerCost: Double = 0.0, @SerialName("customer_price") val customerPrice: Double = 0.0, val features: List<String> = emptyList())
 @Serializable data class TelnyxSearchRes(val ok: Boolean = false, @SerialName("markup_percent") val markupPercent: Double = 100.0, val numbers: List<TelnyxAvailableNumber> = emptyList(), val errors: List<String> = emptyList(), @SerialName("unavailable_countries") val unavailableCountries: Map<String, String> = emptyMap())
 @Serializable data class TelnyxOrderResult(val ok: Boolean = false, @SerialName("purchase_id") val purchaseId: String? = null, @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("amount_charged") val amountCharged: Double? = null, val state: String? = null, val error: String? = null)
-@Serializable data class TelnyxSendSmsRes(val ok: Boolean = false, @SerialName("message_id") val messageId: String? = null, val charged: Double? = null, val error: String? = null)
 @Serializable data class TelnyxCallLogItem(val id: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "", val description: String = "", @SerialName("created_at") val createdAt: String = "")
 @Serializable data class TelnyxMessageItem(val id: String = "", val direction: String = "in", val counterparty: String = "", val text: String = "", val status: String = "", val amount: Double = 0.0, @SerialName("created_at") val createdAt: String = "")
 @Serializable data class TelnyxActivityTx(val id: String = "", @SerialName("transaction_type") val transactionType: String = "", val direction: String = "", val amount: Double = 0.0, @SerialName("balance_after") val balanceAfter: Double? = null, @SerialName("reference_type") val referenceType: String? = null, val description: String = "", @SerialName("created_at") val createdAt: String = "")
@@ -70,10 +69,6 @@ object TelnyxClient {
             put("p_country_code", cc)
             if (!phone.isNullOrBlank()) put("p_phone_number", phone)
             put("p_idempotency_key", key)
-        }).body()
-    suspend fun sendSms(from: String, to: String, text: String, key: String): TelnyxSendSmsRes =
-        sb.functions.invoke("telnyx-send-sms", buildJsonObject {
-            put("from_number", from); put("to_number", to); put("text", text); put("idempotency_key", key)
         }).body()
     suspend fun getUserActivity(): TelnyxUserActivity {
         val raw = sb.postgrest.rpc("get_user_telnyx_activity").data.trim()
