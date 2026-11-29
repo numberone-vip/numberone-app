@@ -323,9 +323,9 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         }
                     }
                 }
-                if (catalog.services.isNotEmpty()) { item { Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("whatsapp" to "واتساب","telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال","hosting" to "استضافة طويلة").forEach { (c, l) -> catalog.services.firstOrNull { it.code.equals(c, true) || c in it.name.lowercase() }?.let { m -> FilterChip(selected = selectedService?.code == m.code, onClick = { selectedService = m }, label = { Text(tr(l), fontWeight = FontWeight.Bold) }) } } } } }
+                if (!rentMode && catalog.services.isNotEmpty()) { item { Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("whatsapp" to "واتساب","telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال","hosting" to "استضافة طويلة").forEach { (c, l) -> catalog.services.firstOrNull { it.code.equals(c, true) || c in it.name.lowercase() }?.let { m -> FilterChip(selected = selectedService?.code == m.code, onClick = { selectedService = m }, label = { Text(tr(l), fontWeight = FontWeight.Bold) }) } } } } }
                 item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) }
-                item { ServicePicker(service = selectedService, totalCount = catalog.services.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
+                if (!rentMode) item { ServicePicker(service = selectedService, totalCount = catalog.services.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
 
                 item {
                     OperatorPicker(
@@ -371,7 +371,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
                 item {
                     NOButton(
-                        text = tr("شراء رقم الآن"),
+                        text = if (rentMode) tr("استئجار رقم دائم الآن") else tr("شراء رقم الآن"),
                         onClick = {
                             val country = selectedCountry
                             val service = selectedService
@@ -381,12 +381,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                                     action = {
                                         val requestId = pendingRequestId
                                             ?: UUID.randomUUID().toString().also { pendingRequestId = it }
-                                        repository.purchase(
-                                            countryCode = country.countryCode,
-                                            serviceCode = service.code,
-                                            operator = if (selectedOperator == AUTO_OPERATOR) AUTO_OPERATOR else operator.name,
-                                            requestId = requestId
-                                        )
+                                        if (rentMode) repository.purchaseRent(country.countryCode, rentHours, requestId) else repository.purchase(country.countryCode, service.code, if (selectedOperator == AUTO_OPERATOR) AUTO_OPERATOR else operator.name, requestId)
                                     },
                                     successMessage = tr("تم شراء الرقم وخصم المبلغ من المحفظة"),
                                     afterSuccess = { pendingRequestId = null }

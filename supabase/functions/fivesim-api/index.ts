@@ -556,9 +556,8 @@ Deno.serve(async (request) => {
       const requestId = requiredString(body.request_id, "request_id");
       if (!UUID_RE.test(requestId)) throw new HttpError("request_id must be a UUID");
       const config = await getPricingConfig(admin);
-      const rawRent = await providerRequest("guest/rent/countries", false);
-      const countryInfo = rawRent?.[country];
-      const baseCostRub = Number(countryInfo?.cost ?? countryInfo?.price ?? 0);
+      const rawRent = await providerRequest(`guest/prices?country=${encodeURIComponent(country)}`, false);
+      const cNode = rawRent?.[country] ?? {}; const hProd = cNode["30days"] ? "30days" : (cNode["hosting"] ? "hosting" : (cNode["7days"] ? "7days" : "")); const opObj = hProd ? (cNode[hProd][operator] ?? Object.values(cNode[hProd])[0]) : null; const baseCostRub = Number((opObj as any)?.cost ?? 0);
       if (!(baseCostRub > 0)) throw new HttpError("Rent unavailable for this country", 400);
       const scale = hours <= 168 ? 0.35 : 1.0;
       const basePrice = roundMoney(baseCostRub * scale * config.provider_to_wallet_rate);
@@ -575,7 +574,7 @@ Deno.serve(async (request) => {
           throw new HttpError("This rental request is already reserved. It was not purchased again; reconcile it before retrying.", 503);
         }
         try {
-          providerOrder = await providerRequest(`user/rent/create/${encodeURIComponent(country)}/${encodeURIComponent(operator)}?hours=${hours}`) as ProviderOrder;
+          providerOrder = await providerRequest(`user/buy/hosting/${encodeURIComponent(country)}/${encodeURIComponent(operator)}/${hProd || "hosting"}`) as ProviderOrder;
           if (!providerOrder?.id || !providerOrder?.phone) {
             throw new HttpError("5SIM returned an incomplete rental; reservation retained for reconciliation", 503);
           }
@@ -603,7 +602,7 @@ Deno.serve(async (request) => {
       const activationId = requiredString(body.activation_id ?? body.rent_id, "activation_id");
       const activation = await getOwnedActivation(admin, user.id, activationId);
       if (!activation?.provider_activation_id) throw new HttpError("Rental not found", 404);
-      const inbox = await providerRequest(`user/rent/inbox/${encodeURIComponent(String(activation.provider_activation_id))}`);
+      const inbox = await providerRequest(`user/check/${encodeURIComponent(String(activation.provider_activation_id))}`);
       return json({ data: inbox });
     }
 
