@@ -114,7 +114,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var selectedService by remember { mutableStateOf<VirtualNumberService?>(null) }
     var selectedOperator by remember { mutableStateOf(AUTO_OPERATOR) }
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
-    var rentMode by remember { mutableStateOf(true) }
+    var rentMode by remember { mutableStateOf(false) }
     var rentHours by remember { mutableStateOf(720) }
     var countrySheetOpen by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
@@ -219,7 +219,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         vm.loadWallet()
                         say(successMessage)
                     }
-                    .onFailure { say(it.message ?: tr("تعذر تنفيذ العملية")) }
+                    .onFailure { val raw = it.message.orEmpty(); val clean = if (raw.contains("403") || raw.contains("html", true)) tr("هذه الباقة غير متاحة حالياً لهذه الدولة. جرّب دولة أخرى.") else raw.lineSequence().firstOrNull().orEmpty().take(90).ifBlank { tr("تعذر تنفيذ العملية") }; say(clean) }
             } finally {
                 actionLoading = false
             }
@@ -311,49 +311,21 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                     item {
                         NOCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(tr("📅 استئجار رقم دولي ثابت (أسبوعي / شهري)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                Text(tr("اختر الدولة ومدة الإيجار، واحصل على رقم دولي ثابت يستقبل كل الرسائل والأكواد طوال المدة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                    item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) }
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            com.numberone.numberone.core.components.ChoicePill(text = tr("7 أيام (أسبوع)"), selected = rentHours == 168, onClick = { rentHours = 168 }, modifier = Modifier.weight(1f))
-                            com.numberone.numberone.core.components.ChoicePill(text = tr("30 يوماً (شهر)"), selected = rentHours == 720, onClick = { rentHours = 720 }, modifier = Modifier.weight(1f))
-                        }
-                    }
-                    item {
-                        NOButton(
-                            text = tr("استئجار الرقم الدائم الآن"),
-                            enabled = selectedCountry != null && !actionLoading,
-                            onClick = {
-                                val c = selectedCountry ?: return@NOButton
-                                val reqId = pendingRequestId ?: UUID.randomUUID().toString().also { pendingRequestId = it }
-                                runAction(
-                                    action = { runCatching { com.numberone.numberone.data.remote.FiveSimDataSource().buyRent(c.countryCode, rentHours, reqId) } },
-                                    successMessage = tr("تم استئجار الرقم الدائم بنجاح!"),
-                                    afterSuccess = { pendingRequestId = null }
-                                )
-                            }
-                        )
-                    }
-                }
-                item {
-                    NOCard {
-                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                                Text(tr("🛡️ ضمان الاسترداد التلقائي خلال 15 دقيقة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                Text(tr("في حال عدم وصول كود التحقق خلال 15 دقيقة، يُردّ مبلغ الرقم كاملاً إلى رصيد محفظتك تلقائياً بدون أي خصم."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                                Text(tr("👑 تنبيه مهم لمستخدمي واتساب (WhatsApp)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text(tr("نظراً لسياسات واتساب الصارمة، نوصي باختيار «أرقام خاصة (VIP)» لضمان أعلى نسبة قبول واستمرار الرقم معك."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr("📅 أرقام الاستضافة الطويلة (5SIM Hosting)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(tr("رقم ثابت يستقبل كل الرسائل النصية (SMS) من جميع التطبيقات طوال مدة الاستضافة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val hostingSvc = catalog.services.firstOrNull { it.code.equals("hosting", true) || it.name.contains("hosting", true) }
+                                LaunchedEffect(hostingSvc?.code, rentMode) {
+                                    if (rentMode && hostingSvc != null && selectedService?.code != hostingSvc.code) {
+                                        selectedService = hostingSvc
+                                    }
+                                }
+                                if (hostingSvc == null && !catalogLoading) {
+                                    Text(tr("اختر «تفعيل فوري» أعلاه، أو ابحث عن خدمة Hosting في قائمة الخدمات لاختيار المدة المتاحة للدولة."), style = MaterialTheme.typography.bodySmall, color = warningColor())
+                                }
                             }
                         }
                     }
                 }
-
                 if (catalog.services.isNotEmpty()) { item { Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("telegram" to "تيليجرام","facebook" to "فيسبوك","google" to "غوغل","tiktok" to "تيك توك").forEach { (c, l) -> catalog.services.firstOrNull { it.code.equals(c, true) || c in it.name.lowercase() }?.let { m -> FilterChip(selected = selectedService?.code == m.code, onClick = { selectedService = m }, label = { Text(tr(l), fontWeight = FontWeight.Bold) }) } } } } }
                 item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) }
                 item { ServicePicker(service = selectedService, totalCount = catalog.services.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
