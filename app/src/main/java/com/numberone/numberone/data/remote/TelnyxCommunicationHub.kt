@@ -180,7 +180,7 @@ fun CallsTab(
             }
         }
         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
-            val subTabs = listOf(tr("لوحة الأرقام"), tr("السجل"), tr("جهات الاتصال"))
+            val subTabs = listOf(tr("لوحة المفاتيح"), tr("سجل"), tr("جهات الاتصال"))
             Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 subTabs.forEachIndexed { idx, label ->
                     val sel = subTab == idx
@@ -207,7 +207,7 @@ fun CallsTab(
                         FilledTonalIconButton(onClick = { speaker = !speaker; audio.isSpeakerphoneOn = speaker }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = if (speaker) MaterialTheme.colorScheme.primary else LocalContentColor.current) }
                     }
                 }
-                val keys = listOf(listOf("1" to "", "2" to "ABC", "3" to "DEF"), listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"), listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"), listOf("*" to "", "0" to "+", "#" to ""))
+                val keys = listOf(listOf("1" to "مه", "2" to "ABC • ب ت ث", "3" to "DEF • ا ء"), listOf("4" to "GHI • س ش ص", "5" to "JKL • د ذ ر", "6" to "MNO • ج ح خ"), listOf("7" to "PQRS • ن ه و", "8" to "TUV • ف ق ك", "9" to "WXYZ • ط ظ ع"), listOf("*" to "", "0" to "+", "#" to ""))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     keys.forEach { row ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
