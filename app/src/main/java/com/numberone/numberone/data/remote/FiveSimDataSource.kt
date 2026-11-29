@@ -10,8 +10,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * Calls one authenticated Supabase Edge Function. The 5SIM bearer token is never shipped
- * to Android; the Edge Function calls 5SIM and delegates all wallet mutations to DB RPCs.
+ * Calls one authenticated Supabase Edge Function. The Number One bearer token is never shipped
+ * to Android; the Edge Function calls Number One and delegates all wallet mutations to DB RPCs.
  */
 class FiveSimDataSource : FiveSimGateway {
     private val supabase = SupabaseClientProvider.client

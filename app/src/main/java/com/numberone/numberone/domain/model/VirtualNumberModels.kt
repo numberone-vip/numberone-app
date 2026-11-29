@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class VirtualNumberCountry(
     val name: String,
-    /** 5SIM path segment, e.g. "canada" or "england". */
+    /** Number One path segment, e.g. "canada" or "england". */
     @SerialName("country_code") val countryCode: String,
     val iso: String = "",
     @SerialName("dial_code") val dialCode: String = ""

@@ -35,29 +35,29 @@ import kotlinx.serialization.*
 import kotlinx.serialization.json.*
 import java.util.UUID
 
-@Serializable data class TelnyxNumberItem(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, @SerialName("phone_number") val phoneNumber: String = "", val status: String = "", @SerialName("monthly_price") val monthlyPrice: Double = 0.0, @SerialName("expires_at") val expiresAt: String? = null, @SerialName("subscription_id") val subscriptionId: String? = null)
-@Serializable data class TelnyxOffer(val enabled: Boolean = false, @SerialName("monthly_price") val monthlyPrice: Double = 0.0, @SerialName("markup_percent") val markupPercent: Double = 100.0, @SerialName("voice_rate_per_min") val voiceRatePerMin: Double = 0.05, @SerialName("wallet_balance") val walletBalance: Double = 0.0, val numbers: List<TelnyxNumberItem> = emptyList())
-@Serializable data class TelnyxAvailableNumber(@SerialName("phone_number") val phoneNumber: String = "", @SerialName("country_code") val countryCode: String = "US", val region: String = "", @SerialName("provider_cost") val providerCost: Double = 0.0, @SerialName("customer_price") val customerPrice: Double = 0.0, val features: List<String> = emptyList())
-@Serializable data class TelnyxSearchRes(val ok: Boolean = false, @SerialName("markup_percent") val markupPercent: Double = 100.0, val numbers: List<TelnyxAvailableNumber> = emptyList(), val errors: List<String> = emptyList(), @SerialName("unavailable_countries") val unavailableCountries: Map<String, String> = emptyMap())
-@Serializable data class TelnyxOrderResult(val ok: Boolean = false, @SerialName("purchase_id") val purchaseId: String? = null, @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("amount_charged") val amountCharged: Double? = null, val state: String? = null, val error: String? = null)
-@Serializable data class TelnyxSendSmsRes(val ok: Boolean = false, @SerialName("message_id") val messageId: String? = null, val charged: Double? = null, val error: String? = null)
-@Serializable data class TelnyxCallLogItem(val id: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "", val description: String = "", @SerialName("created_at") val createdAt: String = "")
-@Serializable data class TelnyxMessageItem(val id: String = "", val direction: String = "in", val counterparty: String = "", val text: String = "", val status: String = "", val amount: Double = 0.0, @SerialName("created_at") val createdAt: String = "")
-@Serializable data class TelnyxActivityTx(val id: String = "", @SerialName("transaction_type") val transactionType: String = "", val direction: String = "", val amount: Double = 0.0, @SerialName("balance_after") val balanceAfter: Double? = null, @SerialName("reference_type") val referenceType: String? = null, val description: String = "", @SerialName("created_at") val createdAt: String = "")
-@Serializable data class TelnyxUserActivity(@SerialName("recent_calls") val recentCalls: List<TelnyxCallLogItem> = emptyList(), val messages: List<TelnyxMessageItem> = emptyList(), val transactions: List<TelnyxActivityTx> = emptyList())
-@Serializable data class TelnyxAdminPurchase(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, val amount: Double = 0.0, val state: String = "", @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("failure_detail") val failureDetail: String? = null)
-@Serializable data class TelnyxAdminBilling(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, @SerialName("billing_reference") val billingReference: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "")
-@Serializable data class TelnyxAdminOverview(val numbers: List<TelnyxNumberItem> = emptyList(), val purchases: List<TelnyxAdminPurchase> = emptyList(), @SerialName("billing_records") val billingRecords: List<TelnyxAdminBilling> = emptyList())
+@Serializable data class Number OneNumberItem(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, @SerialName("phone_number") val phoneNumber: String = "", val status: String = "", @SerialName("monthly_price") val monthlyPrice: Double = 0.0, @SerialName("expires_at") val expiresAt: String? = null, @SerialName("subscription_id") val subscriptionId: String? = null)
+@Serializable data class Number OneOffer(val enabled: Boolean = false, @SerialName("monthly_price") val monthlyPrice: Double = 0.0, @SerialName("markup_percent") val markupPercent: Double = 100.0, @SerialName("voice_rate_per_min") val voiceRatePerMin: Double = 0.05, @SerialName("wallet_balance") val walletBalance: Double = 0.0, val numbers: List<Number OneNumberItem> = emptyList())
+@Serializable data class Number OneAvailableNumber(@SerialName("phone_number") val phoneNumber: String = "", @SerialName("country_code") val countryCode: String = "US", val region: String = "", @SerialName("provider_cost") val providerCost: Double = 0.0, @SerialName("customer_price") val customerPrice: Double = 0.0, val features: List<String> = emptyList())
+@Serializable data class Number OneSearchRes(val ok: Boolean = false, @SerialName("markup_percent") val markupPercent: Double = 100.0, val numbers: List<Number OneAvailableNumber> = emptyList(), val errors: List<String> = emptyList(), @SerialName("unavailable_countries") val unavailableCountries: Map<String, String> = emptyMap())
+@Serializable data class Number OneOrderResult(val ok: Boolean = false, @SerialName("purchase_id") val purchaseId: String? = null, @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("amount_charged") val amountCharged: Double? = null, val state: String? = null, val error: String? = null)
+@Serializable data class Number OneSendSmsRes(val ok: Boolean = false, @SerialName("message_id") val messageId: String? = null, val charged: Double? = null, val error: String? = null)
+@Serializable data class Number OneCallLogItem(val id: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "", val description: String = "", @SerialName("created_at") val createdAt: String = "")
+@Serializable data class Number OneMessageItem(val id: String = "", val direction: String = "in", val counterparty: String = "", val text: String = "", val status: String = "", val amount: Double = 0.0, @SerialName("created_at") val createdAt: String = "")
+@Serializable data class Number OneActivityTx(val id: String = "", @SerialName("transaction_type") val transactionType: String = "", val direction: String = "", val amount: Double = 0.0, @SerialName("balance_after") val balanceAfter: Double? = null, @SerialName("reference_type") val referenceType: String? = null, val description: String = "", @SerialName("created_at") val createdAt: String = "")
+@Serializable data class Number OneUserActivity(@SerialName("recent_calls") val recentCalls: List<Number OneCallLogItem> = emptyList(), val messages: List<Number OneMessageItem> = emptyList(), val transactions: List<Number OneActivityTx> = emptyList())
+@Serializable data class Number OneAdminPurchase(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, val amount: Double = 0.0, val state: String = "", @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("failure_detail") val failureDetail: String? = null)
+@Serializable data class Number OneAdminBilling(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, @SerialName("billing_reference") val billingReference: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "")
+@Serializable data class Number OneAdminOverview(val numbers: List<Number OneNumberItem> = emptyList(), val purchases: List<Number OneAdminPurchase> = emptyList(), @SerialName("billing_records") val billingRecords: List<Number OneAdminBilling> = emptyList())
 
-object TelnyxClient {
+object Number OneClient {
     private val sb = SupabaseClientProvider.client
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
-    suspend fun getOffer(): TelnyxOffer {
+    suspend fun getOffer(): Number OneOffer {
         val raw = sb.postgrest.rpc("get_telnyx_offer").data.trim()
-        return if (raw.startsWith("[")) json.decodeFromString<List<TelnyxOffer>>(raw).firstOrNull() ?: TelnyxOffer()
-        else json.decodeFromString<TelnyxOffer>(raw)
+        return if (raw.startsWith("[")) json.decodeFromString<List<Number OneOffer>>(raw).firstOrNull() ?: Number OneOffer()
+        else json.decodeFromString<Number OneOffer>(raw)
     }
-    suspend fun searchNumbers(cc: String, limit: Int = 20, areaCode: String = "", contains: String = "", numberType: String = ""): TelnyxSearchRes =
+    suspend fun searchNumbers(cc: String, limit: Int = 20, areaCode: String = "", contains: String = "", numberType: String = ""): Number OneSearchRes =
         sb.functions.invoke("telnyx-search-numbers", buildJsonObject {
             put("country_code", cc)
             put("limit", limit)
@@ -65,27 +65,27 @@ object TelnyxClient {
             if (contains.isNotBlank()) put("contains", contains)
             if (numberType.isNotBlank()) put("number_type", numberType)
         }).body()
-    suspend fun orderNumber(cc: String, phone: String?, key: String): TelnyxOrderResult =
+    suspend fun orderNumber(cc: String, phone: String?, key: String): Number OneOrderResult =
         sb.functions.invoke("telnyx-order", buildJsonObject {
             put("p_country_code", cc)
             if (!phone.isNullOrBlank()) put("p_phone_number", phone)
             put("p_idempotency_key", key)
         }).body()
-    suspend fun sendSms(from: String, to: String, text: String, key: String): TelnyxSendSmsRes =
+    suspend fun sendSms(from: String, to: String, text: String, key: String): Number OneSendSmsRes =
         sb.functions.invoke("telnyx-send-sms", buildJsonObject {
             put("from_number", from); put("to_number", to); put("text", text); put("idempotency_key", key)
         }).body()
-    suspend fun getUserActivity(): TelnyxUserActivity {
+    suspend fun getUserActivity(): Number OneUserActivity {
         val raw = sb.postgrest.rpc("get_user_telnyx_activity").data.trim()
-        return if (raw.startsWith("[")) json.decodeFromString<List<TelnyxUserActivity>>(raw).firstOrNull() ?: TelnyxUserActivity()
-        else json.decodeFromString<TelnyxUserActivity>(raw)
+        return if (raw.startsWith("[")) json.decodeFromString<List<Number OneUserActivity>>(raw).firstOrNull() ?: Number OneUserActivity()
+        else json.decodeFromString<Number OneUserActivity>(raw)
     }
     suspend fun adminUpdate(en: Boolean, pr: Double, rate: Double, markup: Double) {
         sb.postgrest.rpcRaw("admin_update_telnyx_config", buildJsonObject {
             put("p_enabled", en); put("p_monthly_price", pr); put("p_voice_rate_per_min", rate); put("p_markup_percent", markup)
         })
     }
-    suspend fun adminOverview(): TelnyxAdminOverview = json.decodeFromString(sb.postgrest.rpc("admin_list_telnyx_overview").data)
+    suspend fun adminOverview(): Number OneAdminOverview = json.decodeFromString(sb.postgrest.rpc("admin_list_telnyx_overview").data)
 }
 
 fun countryBadgeCode(cc: String): String = when (cc.uppercase()) {
@@ -99,23 +99,23 @@ fun countryArabicTitle(cc: String): String = when (cc.uppercase()) {
 }
 
 @Composable
-fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) {
+fun Number OneAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     var filter by remember { mutableStateOf("US") }
     var areaCode by remember { mutableStateOf("") }
     var contains by remember { mutableStateOf("") }
     var numType by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
-    var items by remember { mutableStateOf<List<TelnyxAvailableNumber>>(emptyList()) }
+    var items by remember { mutableStateOf<List<Number OneAvailableNumber>>(emptyList()) }
     var errMsg by remember { mutableStateOf<String?>(null) }
-    var selected by remember { mutableStateOf<TelnyxAvailableNumber?>(null) }
+    var selected by remember { mutableStateOf<Number OneAvailableNumber?>(null) }
     var buying by remember { mutableStateOf(false) }
     var buyErr by remember { mutableStateOf<String?>(null) }
 
     fun load(code: String) {
         scope.launch {
             loading = true; errMsg = null
-            runCatching { TelnyxClient.searchNumbers(code, 20, areaCode.trim(), contains.trim(), numType) }
+            runCatching { Number OneClient.searchNumbers(code, 20, areaCode.trim(), contains.trim(), numType) }
                 .onSuccess { res ->
                     items = res.numbers
                     if (res.numbers.isEmpty()) errMsg = res.unavailableCountries[code] ?: res.errors.firstOrNull()
@@ -143,7 +143,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                     if (buying) return@Button
                     buying = true; buyErr = null
                     scope.launch {
-                        runCatching { TelnyxClient.orderNumber(item.countryCode, item.phoneNumber, "telnyx-${UUID.randomUUID()}") }
+                        runCatching { Number OneClient.orderNumber(item.countryCode, item.phoneNumber, "telnyx-${UUID.randomUUID()}") }
                             .onSuccess { r -> if (r.ok && !r.phoneNumber.isNullOrBlank()) { selected = null; buying = false; onPurchased(r.phoneNumber) } else { buyErr = r.error ?: tr("تعذّر إتمام الشراء حالياً"); buying = false } }
                             .onFailure { buyErr = ErrorMapper.toUserMessage(it); buying = false }
                     }
@@ -225,20 +225,20 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
 }
 
 @Composable
-fun TelnyxAdminCard() {
+fun Number OneAdminCard() {
     val scope = rememberCoroutineScope()
     var en by remember { mutableStateOf(false) }
     var pr by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("") }
     var markup by remember { mutableStateOf("100") }
-    var ov by remember { mutableStateOf<TelnyxAdminOverview?>(null) }
+    var ov by remember { mutableStateOf<Number OneAdminOverview?>(null) }
     var busy by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var err by remember { mutableStateOf(false) }
-    fun loadAll() { scope.launch { runCatching { TelnyxClient.getOffer() }.onSuccess { en = it.enabled; pr = if (it.monthlyPrice > 0.0) formatAmount(it.monthlyPrice) else "10"; rate = formatAmount(it.voiceRatePerMin); markup = formatAmount(it.markupPercent) }.onFailure { msg = ErrorMapper.toUserMessage(it); err = true }; runCatching { TelnyxClient.adminOverview() }.onSuccess { ov = it } } }
+    fun loadAll() { scope.launch { runCatching { Number OneClient.getOffer() }.onSuccess { en = it.enabled; pr = if (it.monthlyPrice > 0.0) formatAmount(it.monthlyPrice) else "10"; rate = formatAmount(it.voiceRatePerMin); markup = formatAmount(it.markupPercent) }.onFailure { msg = ErrorMapper.toUserMessage(it); err = true }; runCatching { Number OneClient.adminOverview() }.onSuccess { ov = it } } }
     LaunchedEffect(Unit) { loadAll() }
     NOCard {
-        Text(tr("إدارة أرقام الأعمال السحابية (Telnyx)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+        Text(tr("إدارة أرقام الأعمال السحابية (Number One)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) { Text(tr("تفعيل البيع للعملاء"), Modifier.weight(1f)); Switch(checked = en, onCheckedChange = { en = it }) }
         OutlinedTextField(value = markup, onValueChange = { markup = normalizeDigits(it).replace('،', '.').replace(',', '.'); msg = null }, label = { Text(tr("نسبة الربح المئوية على أسعار المزود (%)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = rate, onValueChange = { rate = normalizeDigits(it).replace('،', '.').replace(',', '.'); msg = null }, label = { Text(tr("سعر الدقيقة الصوتية (USDT)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
@@ -247,8 +247,8 @@ fun TelnyxAdminCard() {
             val v = pr.trim().toDoubleOrNull() ?: 10.0; val r = rate.trim().toDoubleOrNull(); val m = markup.trim().toDoubleOrNull()
             if (!v.isFinite() || v < 0.0 || r == null || !r.isFinite() || r < 0.0 || m == null || !m.isFinite() || m < 0.0) { msg = tr("أدخل قيماً صحيحة"); err = true; return@Button }
             busy = true; msg = null
-            scope.launch { runCatching { TelnyxClient.adminUpdate(en, v, r, m) }.onSuccess { msg = tr("تم الحفظ بنجاح"); err = false; loadAll() }.onFailure { msg = ErrorMapper.toUserMessage(it); err = true }; busy = false }
-        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tr("حفظ إعدادات Telnyx"), fontWeight = FontWeight.Bold) }
+            scope.launch { runCatching { Number OneClient.adminUpdate(en, v, r, m) }.onSuccess { msg = tr("تم الحفظ بنجاح"); err = false; loadAll() }.onFailure { msg = ErrorMapper.toUserMessage(it); err = true }; busy = false }
+        }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(tr("حفظ إعدادات Number One"), fontWeight = FontWeight.Bold) }
         msg?.let { Text(it, color = if (err) dangerColor() else successColor(), style = MaterialTheme.typography.bodySmall) }
         ov?.let { o ->
             HorizontalDivider()

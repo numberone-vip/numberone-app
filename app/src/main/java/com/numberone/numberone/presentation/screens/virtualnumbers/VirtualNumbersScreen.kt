@@ -133,7 +133,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         scope.launch { snackbar.showSnackbar(message) }
     }
 
-    // Stop polling 5SIM while the app is in the background; resume when it returns.
+    // Stop polling Number One while the app is in the background; resume when it returns.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -181,7 +181,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         quoteLoading = false
     }
 
-    // Foreground polling of the live activation. 5SIM has no push; FCM covers the background.
+    // Foreground polling of the live activation. Number One has no push; FCM covers the background.
     val activeId = order?.activationId
     val activeStatus = order?.status
     LaunchedEffect(activeId, activeStatus, isResumed) {
@@ -318,7 +318,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                     item {
                         NOCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(tr("📅 أرقام الاستضافة الطويلة (5SIM Hosting)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                Text(tr("📅 أرقام الاستضافة الطويلة (الاستضافة السحابية)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Text(tr("رقم ثابت يستقبل كل الرسائل النصية (SMS) من جميع التطبيقات طوال مدة الاستضافة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { com.numberone.numberone.core.components.ChoicePill(text = tr("7 أيام (168 ساعة)"), selected = rentHours == 168, onClick = { rentHours = 168 }, modifier = Modifier.weight(1f)); com.numberone.numberone.core.components.ChoicePill(text = tr("30 يوماً (720 ساعة)"), selected = rentHours == 720, onClick = { rentHours = 720 }, modifier = Modifier.weight(1f)) }
                                 val hostingSvc = catalog.services.firstOrNull { it.code.equals("hosting", true) || it.name.contains("hosting", true) }

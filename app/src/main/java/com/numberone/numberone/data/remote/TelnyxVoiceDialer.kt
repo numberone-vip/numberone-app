@@ -26,7 +26,7 @@ import androidx.lifecycle.Observer
 import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.localization.*
-import com.telnyx.webrtc.sdk.TelnyxClient
+import com.telnyx.webrtc.sdk.Number OneClient
 import com.telnyx.webrtc.sdk.TokenConfig
 import com.telnyx.webrtc.sdk.model.LogLevel
 import com.telnyx.webrtc.sdk.model.SocketMethod
@@ -41,19 +41,19 @@ import kotlinx.serialization.*
 import kotlinx.serialization.json.buildJsonObject
 import java.util.UUID
 
-@Serializable data class TelnyxVoiceTokenRes(val ok: Boolean = false, val token: String = "", @SerialName("phone_number") val phoneNumber: String = "", @SerialName("voice_rate_per_min") val voiceRatePerMin: Double = 0.05, @SerialName("wallet_balance") val walletBalance: Double = 0.0, val error: String? = null, val message: String? = null)
+@Serializable data class Number OneVoiceTokenRes(val ok: Boolean = false, val token: String = "", @SerialName("phone_number") val phoneNumber: String = "", @SerialName("voice_rate_per_min") val voiceRatePerMin: Double = 0.05, @SerialName("wallet_balance") val walletBalance: Double = 0.0, val error: String? = null, val message: String? = null)
 
-@Composable fun TelnyxVoiceDialerDialog(callerNumber: String, voiceRatePerMin: Double = 0.05, walletBalance: Double = 0.0, onDismiss: () -> Unit) {
+@Composable fun Number OneVoiceDialerDialog(callerNumber: String, voiceRatePerMin: Double = 0.05, walletBalance: Double = 0.0, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val audio = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val client = remember { TelnyxClient(ctx.applicationContext) }
+    val client = remember { Number OneClient(ctx.applicationContext) }
     var hasMic by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val micPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasMic = it }
     var dial by remember { mutableStateOf("+1") }
     var rate by remember { mutableDoubleStateOf(voiceRatePerMin) }
     var balance by remember { mutableDoubleStateOf(walletBalance) }
-    var status by remember { mutableStateOf(tr("جاهز للاتصال الصوتي عبر Telnyx")) }
+    var status by remember { mutableStateOf(tr("جاهز للاتصال الصوتي عبر Number One")) }
     var calling by remember { mutableStateOf(false) }
     var connected by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
@@ -139,7 +139,7 @@ import java.util.UUID
                             if (rate > 0.0 && balance < rate) { status = trf("رصيدك غير كافٍ. تحتاج على الأقل {0} USDT", formatAmount(rate)); return@Button }
                             calling = true; status = tr("جارٍ تأمين قناة الاتصال…")
                             scope.launch {
-                                runCatching { SupabaseClientProvider.client.functions.invoke("telnyx-voice-token", buildJsonObject {}).body<TelnyxVoiceTokenRes>() }
+                                runCatching { SupabaseClientProvider.client.functions.invoke("telnyx-voice-token", buildJsonObject {}).body<Number OneVoiceTokenRes>() }
                                     .onSuccess { r ->
                                         rate = r.voiceRatePerMin; balance = r.walletBalance
                                         if (r.token.isNotBlank()) { dest = dial; client.tokenLogin(TokenConfig(r.token, "Number One", callerNumber, null, null, null, LogLevel.NONE, false)) }
