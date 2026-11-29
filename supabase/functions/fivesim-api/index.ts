@@ -307,19 +307,39 @@ Deno.serve(async (request) => {
 
       // One-time activation products requested in the screen's shortcuts.
       // Additional products can be added here or returned from the app's product config RPC.
-      const popularProducts = [
+      const [allProductsRaw, { data: configuredProducts }] = await Promise.all([
+        providerRequest("guest/products/any/any", false).catch(() => ({})),
+        admin.rpc("virtual_numbers_get_enabled_services"),
+      ]);
+      const pinned = [
         { code: "whatsapp", name: "WhatsApp" },
         { code: "telegram", name: "Telegram" },
         { code: "facebook", name: "Facebook" },
+        { code: "instagram", name: "Instagram" },
+        { code: "tiktok", name: "TikTok" },
         { code: "google", name: "Google" },
+        { code: "snapchat", name: "Snapchat" },
+        { code: "twitter", name: "X (Twitter)" },
+        { code: "openai", name: "OpenAI / ChatGPT" },
+        { code: "paypal", name: "PayPal" },
+        { code: "hosting", name: "Hosting (أرقام استضافة طويلة)" },
       ];
-      const { data: configuredProducts, error: productError } = await admin.rpc("virtual_numbers_get_enabled_services");
-      if (productError) throw new HttpError(`virtual_numbers_get_enabled_services failed: ${productError.message}`, 503);
-      const configured = Array.isArray(configuredProducts)
-        ? configuredProducts.map((item: any) => ({ code: String(item.code), name: String(item.name ?? item.code) }))
-        : [];
       const productsByCode = new Map<string, { code: string; name: string }>();
-      for (const item of [...popularProducts, ...configured]) productsByCode.set(item.code.toLowerCase(), item);
+      for (const item of pinned) productsByCode.set(item.code.toLowerCase(), item);
+      if (Array.isArray(configuredProducts)) {
+        for (const item of configuredProducts) {
+          const code = String(item.code ?? "").trim().toLowerCase();
+          if (code) productsByCode.set(code, { code, name: String(item.name ?? code) });
+        }
+      }
+      if (allProductsRaw && typeof allProductsRaw === "object") {
+        for (const key of Object.keys(allProductsRaw as Record<string, any>)) {
+          const code = key.trim().toLowerCase();
+          if (!code || productsByCode.has(code)) continue;
+          const pretty = code.charAt(0).toUpperCase() + code.slice(1);
+          productsByCode.set(code, { code, name: pretty });
+        }
+      }
       const products = [...productsByCode.values()];
       return json({ countries, services: products });
     }
