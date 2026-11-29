@@ -135,7 +135,7 @@ fun CallsTab(
             localLogs = updated
             ctx.getSharedPreferences("no_calls", Context.MODE_PRIVATE).edit().putStringSet("list", updated.toSet()).apply()
         }
-        val billSec = if (dur > 0) dur else if (wasRinging) 60 else 0
+        val billSec = if (dur > 0) dur else 0
         if (billSec > 0 && destNum.isNotBlank() && refId != null) {
             val rate = if (dur > 0) rateForDestination(destNum) else 0.10
             scope.launch {
@@ -200,7 +200,7 @@ fun CallsTab(
                 when (st) {
                     BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean))
                     BitcallSipEngine.CallState.RINGING -> { didRing = true; statusText = trf("يرن الآن: {0}", ltr(clean)) }
-                    BitcallSipEngine.CallState.CONNECTED -> { connected = true; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
+                    BitcallSipEngine.CallState.CONNECTED -> { connected = true; if (elapsedSec < 1) elapsedSec = 1; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
                     BitcallSipEngine.CallState.ENDED -> settleAndEnd(tr("انتهت المكالمة"))
                     BitcallSipEngine.CallState.ERROR -> settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (err ?: ""))
                     else -> Unit
