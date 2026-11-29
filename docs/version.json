@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 49,
-  "latestVersionName": "1.7.1",
+  "latestVersionCode": 50,
+  "latestVersionName": "1.7.2",
   "forceUpdate": false,
   "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "تحديث v1.7.1: إضافة باركود الدفع السريع لشام كاش وتبسيط شاشة التحويل.",
-  "releaseNotesAr": "تحديث v1.7.1: إضافة باركود الدفع السريع لشام كاش وتبسيط شاشة التحويل."
+  "notesAr": "تحديث v1.7.2: احتساب دقيق 100% لجميع المكالمات المجاب عليها مع عدم خصم أي رصيد عند عدم الرد + باركود شام كاش.",
+  "releaseNotesAr": "تحديث v1.7.2: احتساب دقيق 100% لجميع المكالمات المجاب عليها مع عدم خصم أي رصيد عند عدم الرد + باركود شام كاش."
 }
