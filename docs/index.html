@@ -1,37 +1,76 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Number One — أرقام افتراضية وسحابية فورية</title>
-  <meta property="og:title" content="Number One — متجر الأرقام الافتراضية والسحابية" />
-  <meta property="og:description" content="احصل على أرقام افتراضية وسحابية فورية مع استقبال SMS ومكالمات صوتية." />
-  <meta property="og:image" content="./og-banner.png" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Number One | تطبيق المكالمات الدولية والأرقام الفورية</title>
   <style>
-    body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:#090d16;color:#f8fafc;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px}
-    .card{max-width:440px;width:100%;background:#111827;border:1px solid #1f2937;border-radius:24px;padding:24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.5)}
-    img{width:100%;border-radius:16px;margin-bottom:18px;border:1px solid #1f2937}
-    h1{margin:0 0 8px;font-size:26px;font-weight:900}
-    p{margin:0 0 18px;color:#9ca3af;font-size:14px;line-height:1.6}
-    .badge{display:inline-block;background:rgba(16,185,129,.15);color:#34d399;padding:6px 14px;border-radius:999px;font-size:13px;font-weight:700;margin-bottom:16px}
-    .btn{display:block;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;text-decoration:none;padding:15px 20px;border-radius:14px;font-weight:800;font-size:16px;box-shadow:0 10px 25px rgba(37,99,235,.4)}
-    .notes{margin-top:16px;padding:12px;background:#0b1120;border-radius:12px;font-size:12px;color:#cbd5e1;text-align:right}
+    :root { --bg: #08090c; --card: #111319; --gold: #d4af37; --gold2: #f3d266; --text: #f5f5f7; --muted: #a1a6b4; --border: rgba(212,175,55,0.24); }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { background: radial-gradient(circle at top, #17150e 0%, var(--bg) 55%); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 28px 16px 48px; }
+    .wrap { width: 100%; max-width: 540px; }
+    .badge { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgba(212,175,55,0.12); border: 1px solid var(--border); color: var(--gold2); font-size: 13px; font-weight: 700; margin-bottom: 14px; }
+    .hero { text-align: center; padding: 28px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.55); }
+    h1 { font-size: 32px; font-weight: 900; background: linear-gradient(135deg, var(--gold2), var(--gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; }
+    .sub { color: var(--muted); font-size: 15px; line-height: 1.7; margin-bottom: 22px; }
+    .btn-dl { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 16px 20px; border-radius: 16px; background: linear-gradient(135deg, var(--gold2), var(--gold)); color: #0a0b0e; font-size: 18px; font-weight: 900; text-decoration: none; box-shadow: 0 10px 25px rgba(212,175,55,0.28); transition: transform .15s; }
+    .btn-dl:active { transform: scale(0.98); }
+    .ver { margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .promo { margin-top: 18px; padding: 14px 16px; border-radius: 16px; background: rgba(212,175,55,0.08); border: 1px dashed var(--gold); color: var(--gold2); font-size: 14px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+    .feat { background: var(--card); border: 1px solid rgba(255,255,255,0.06); border-radius: 18px; padding: 16px 14px; }
+    .feat h3 { color: var(--gold2); font-size: 15px; margin-bottom: 6px; }
+    .feat p { color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .support { margin-top: 22px; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 18px; text-align: center; }
+    .support h2 { font-size: 17px; color: var(--text); margin-bottom: 6px; }
+    .support p { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+    .s-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .s-btn { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 12px; border-radius: 14px; text-decoration: none; font-weight: 800; font-size: 14px; }
+    .tg { background: #1d9bf0; color: #fff; }
+    .wa { background: #22c55e; color: #06210f; }
+    footer { margin-top: 26px; text-align: center; color: var(--muted); font-size: 12px; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <img src="./og-banner.png" alt="Number One" />
-    <div class="badge" id="ver">الإصدار الرسمي جاهز</div>
-    <h1>تطبيق Number One</h1>
-    <p>منصة متكاملة للأرقام الافتراضية المؤقتة وأرقام الأعمال السحابية (SMS + مكالمات صوتية) بشحن فوري.</p>
-    <a class="btn" id="dl" href="./NumberOne.apk">تحميل التطبيق للأندرويد (APK)</a>
-    <div class="notes" id="notes">جارٍ جلب تفاصيل آخر إصدار…</div>
+  <div class="wrap">
+    <div class="hero">
+      <span class="badge">✨ الإصدار الرسمي v1.9.0 • لأجهزة أندرويد</span>
+      <h1>NUMBER ONE</h1>
+      <p class="sub">تواصل مع عائلتك في سوريا والعالم بصوت نقي فائق الجودة، مع تفعيل فوري للأرقام الافتراضية وشحن سريع عبر شام كاش و USDT.</p>
+      <a class="btn-dl" href="./NumberOne.apk" download>⬇️ تحميل التطبيق الرسمي (APK)</a>
+      <div class="ver">الإصدار 1.9.0 • حجم خفيف وسريع التحميل</div>
+      <div class="promo">🎁 <strong>عرض الترحيب:</strong> شارك التطبيق مع صديقك واحصل على <strong>مكالمة تجريبية مجانية (10 ثوانٍ)</strong> فوراً، واربح <strong>0.50$</strong> لك ولصديقك عند أول شحن ≥ 5$!</div>
+    </div>
+
+    <div class="grid">
+      <div class="feat">
+        <h3>📞 مكالمات دولية نقية</h3>
+        <p>اتصال مباشر إلى سوريا وجميع دول العالم مع حماية كاملة: أول محاولة بدون رد مجانية تماماً.</p>
+      </div>
+      <div class="feat">
+        <h3>💳 شحن شام كاش و USDT</h3>
+        <p>إيداع سريع بالليرة السورية عبر شام كاش أو بعملة USDT (BEP20) مع إضافة فورية للرصيد.</p>
+      </div>
+      <div class="feat">
+        <h3>📱 أرقام فورية ودائمة</h3>
+        <p>تفعيل واتساب وتيليجرام وجميع التطبيقات في ثوانٍ، بالإضافة لأرقام أمريكية وكندية دائمة.</p>
+      </div>
+      <div class="feat">
+        <h3>💸 إهداء رصيد للأهل</h3>
+        <p>حوّل الرصيد بين حسابات التطبيق في أي مكان بضغطة زر واحدة لمساعدة عائلتك على الاتصال.</p>
+      </div>
+    </div>
+
+    <div class="support">
+      <h2>خدمة العملاء والدعم الفني المباشر</h2>
+      <p>فريقنا متواجد لمساعدتك في الشحن والاستفسارات على مدار الساعة</p>
+      <div class="s-btns">
+        <a class="s-btn tg" href="https://t.me" target="_blank">✈️ تيليجرام الدعم</a>
+        <a class="s-btn wa" href="https://wa.me" target="_blank">💬 واتساب الدعم</a>
+      </div>
+    </div>
+
+    <footer>© 2026 Number One VIP — جميع الحقوق محفوظة</footer>
   </div>
-  <script>
-    fetch('./version.json?t=' + Date.now()).then(r => r.json()).then(d => {
-      if (d.latestVersionName) document.getElementById('ver').textContent = 'الإصدار ' + d.latestVersionName;
-      if (d.notesAr) document.getElementById('notes').textContent = d.notesAr;
-    }).catch(() => { document.getElementById('notes').style.display = 'none'; });
-  </script>
 </body>
 </html>
