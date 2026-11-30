@@ -159,7 +159,6 @@ class BitcallSipEngine {
             emitState(s, onState, CallState.DIALING)
             send(s, buildInvite(s, sdp, null))
             // Ringback starts at once, not only when the network sends 180/183.
-            scope.launch(Dispatchers.Main) { if (s.active && !s.answered) startRing() }
             // Watchdog: a silent network must not leave the screen ringing forever.
             scope.launch {
                 delay(INVITE_TIMEOUT_MS)
