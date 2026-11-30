@@ -78,8 +78,8 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var selectedCaller by rememberSaveable { mutableStateOf("") }
     var addNumberOpen by remember { mutableStateOf(false) }
     var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.WelcomeGift?>(null) }
-    var trialReason by remember { mutableStateOf("") }
     val rootCtx = androidx.compose.ui.platform.LocalContext.current
+    var trialReason by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val device = com.numberone.numberone.core.util.DeviceId.get(rootCtx)
         trialReason = runCatching { com.numberone.numberone.data.remote.BitcallBilling.trialReason(device) }.getOrDefault("")
@@ -95,9 +95,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
             runCatching { TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         }
     }
-    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); engagementVm?.loadMyReferralCode(); refreshTelnyx() }
-    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.remote.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.collect { savedTab = it } }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.drop(1).collect { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
@@ -178,7 +176,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             }
             if (trialReason == "share_required") {
                 TrialShareCard(
-                    deviceId = com.numberone.numberone.core.util.DeviceId.get(rootCtx),
+                    deviceId = com.numberone.numberone.core.util.DeviceId.get(androidx.compose.ui.platform.LocalContext.current),
                     onUnlocked = onTrialUnlocked
                 )
             }
@@ -237,7 +235,6 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
     val caller = selectedCaller.ifBlank { numbers.firstOrNull()?.phoneNumber.orEmpty() }
     var txDialogOpen by remember { mutableStateOf(false) }
     var adminConfirmed by remember(isAdmin) { mutableStateOf(isAdmin) }
-    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { if (!adminConfirmed) runCatching { SupabaseClientProvider.client.postgrest.rpcDecode<Boolean>("is_admin") }.onSuccess { if (it) adminConfirmed = true } }
 
     if (txDialogOpen) AlertDialog(
