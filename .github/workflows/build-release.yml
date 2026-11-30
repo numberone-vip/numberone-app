@@ -52,7 +52,7 @@ jobs:
           gradle = Path("app/build.gradle.kts").read_text()
 
           code = re.search(r'^\s*versionCode\s*=\s*(\d+)', gradle, re.M)
-          name = re.search(r'^\s*versionName\\s*=\\s*"([^"]+)"', gradle, re.M)
+          name = re.search(r"^\s*versionName\s*=\s*\"([^\"]+)\"", gradle, re.M)
 
           if not code or not name:
               raise SystemExit("Could not read versionCode/versionName")
