@@ -42,6 +42,38 @@ jobs:
       - name: Build Signed Release APK
         run: ./gradlew assembleRelease
 
+      - name: Sync version metadata
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          gradle = Path("app/build.gradle.kts").read_text()
+
+          code = re.search(r'^\s*versionCode\s*=\s*(\d+)', gradle, re.M)
+          name = re.search(r'^\s*versionName\\s*=\\s*"([^"]+)"', gradle, re.M)
+
+          if not code or not name:
+              raise SystemExit("Could not read versionCode/versionName")
+
+          path = Path("docs/version.json")
+          data = json.loads(path.read_text()) if path.exists() else {}
+
+          data.update({
+              "latestVersionCode": int(code.group(1)),
+              "latestVersionName": name.group(1),
+              "forceUpdate": False,
+              "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
+              "notesAr": "يتوفر الآن الإصدار " + name.group(1) + " من تطبيق Number One."
+          })
+
+          data.setdefault("releaseNotesAr", "تحديثات وتحسينات تطبيق Number One.")
+
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+          print("Updated version.json:", code.group(1), name.group(1))
+          PY
+
       - name: Upload Signed APK
         uses: actions/upload-artifact@v4
         with:
@@ -55,4 +87,4 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk docs/NumberOne.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main && git reset --soft origin/main && git add -f docs/NumberOne.apk && git commit -m "chore: publish updated NumberOne.apk [skip ci]" && git push
+          git fetch origin main && git reset --soft origin/main && git add -f docs/NumberOne.apk docs/version.json && git commit -m "chore: publish updated NumberOne.apk [skip ci]" && git push
