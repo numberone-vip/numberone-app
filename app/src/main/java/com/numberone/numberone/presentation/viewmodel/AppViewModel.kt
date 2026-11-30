@@ -81,7 +81,9 @@ class AppViewModel : ViewModel() {
                 withTimeout(20_000) { task() }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) { }
+            } catch (e: Exception) {
+                com.numberone.numberone.core.log.AppLog.warn("AppViewModel", "runQuiet task failed", e)
+            }
         }
     }
 
