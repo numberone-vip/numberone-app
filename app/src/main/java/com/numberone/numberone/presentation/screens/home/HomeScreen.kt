@@ -196,10 +196,9 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(modifier = Modifier.size(46.dp).clip(CircleShape).background(NumberOneColors.GoldMid), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(26.dp)) }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(tr("احصل على رقم أعمال جديد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                        Text("رقم عمل خاص بك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                         Text(tr("US • Canada • UK • Australia • مكالمات + SMS"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             val myNums = offer?.numbers.orEmpty()
