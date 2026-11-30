@@ -42,8 +42,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import com.numberone.numberone.R
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -684,16 +682,19 @@ private fun ActiveShamRequest(
             val sAcc = shamCfg.shamAccount ?: PaymentConfig.SHAM_CASH_ACCOUNT
             if (sName.isNotBlank()) { TicketRow(label = tr("اسم صاحب الحساب"), value = sName, copyValue = sName) }
             if (sAcc.isNotBlank()) { TicketRow(label = tr("حساب شام كاش"), value = sAcc, copyValue = sAcc, monospace = true) }
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = androidx.compose.ui.graphics.Color.White,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.sham_cash_qr),
-                    contentDescription = "Sham Cash QR",
-                    modifier = Modifier.size(190.dp).padding(10.dp)
-                )
+            val shamQr = remember(sAcc) { if (sAcc.isBlank()) null else com.numberone.numberone.core.util.QrCode.generate(sAcc) }
+            if (shamQr != null) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp)
+                ) {
+                    Image(
+                        bitmap = shamQr,
+                        contentDescription = "Sham Cash QR",
+                        modifier = Modifier.size(190.dp).padding(10.dp)
+                    )
+                }
             }
         }
     }

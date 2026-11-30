@@ -197,6 +197,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
 
+    // QR code generation (ZXing core, no camera/scanner)
+    implementation("com.google.zxing:core:3.5.3")
+
     // Coil
     implementation(libs.coil.compose)
     implementation(libs.coil.network.ktor3)
