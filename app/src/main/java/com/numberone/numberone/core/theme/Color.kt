@@ -58,4 +58,30 @@ object NumberOneColors {
     val LightMutedText = Color(0xFF6B655A)
     val LightError = Color(0xFFB3261E)
     val LightSuccess = EmeraldDeep
+
+    // ==========================================
+    // STATUS TONES (same values as before; now named tokens)
+    // ==========================================
+
+    val SuccessOnDark = Color(0xFF34D399)
+    val SuccessOnLight = Color(0xFF047857)
+    val WarningOnDark = Color(0xFFFBBF24)
+    val WarningOnLight = Color(0xFFB45309)
+    val DangerOnDark = Color(0xFFF87171)
+    val DangerOnLight = Color(0xFFB91C1C)
+    val InkOnGold = Color(0xFF1F190C)
+
+    // Service brand badge (VIP / WA / TG tags in checkout), same values as before
+    val ServiceBadgeGold = Color(0xFFD4AF37)
+    val ServiceBadgeInk = Color(0xFF171510)
+
+    // Material 3 scheme roles (same values as before)
+    val SchemeDarkPrimaryContainer = Color(0xFF2B2310)
+    val SchemeDarkOutline = Color(0xFF4A4740)
+    val SchemeLightPrimaryContainer = Color(0xFFF3E6C4)
+    val SchemeLightOnPrimaryContainer = Color(0xFF3D2E0C)
+    val SchemeLightSecondary = Color(0xFF6B5420)
+    val SchemeLightSecondaryContainer = Color(0xFFF5ECD6)
+    val SchemeLightOnSecondaryContainer = Color(0xFF2E2409)
+    val SchemeLightOutline = Color(0xFFB9AE95)
 }

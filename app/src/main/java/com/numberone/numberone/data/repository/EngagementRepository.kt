@@ -4,8 +4,12 @@ import com.numberone.numberone.data.remote.*
 import com.numberone.numberone.domain.model.*
 import io.github.jan.supabase.auth.auth
 
+import com.numberone.numberone.data.remote.ReferralStats
+import com.numberone.numberone.data.remote.ReferralStatsRemote
+
 class EngagementRepository(private val source: SupabaseEngagementDataSource = SupabaseEngagementDataSource()) {
     private fun requireAuth() { check(SupabaseClientProvider.client.auth.currentUserOrNull() != null) { tr("يرجى تسجيل الدخول أولاً") } }
+    suspend fun getReferralStats(): Result<ReferralStats> = runCatching { requireAuth(); ReferralStatsRemote.fetch() }
     suspend fun countUnreadNotifications() = runCatching { requireAuth(); source.countUnreadNotifications() }
     suspend fun getMyNotifications(limit: Int = 50) = runCatching { requireAuth(); source.getMyNotifications(limit) }
     suspend fun markNotificationRead(id: String) = runCatching { requireAuth(); require(id.isNotBlank()) { tr("معرّف الإشعار غير صالح") }; source.markNotificationRead(id) }

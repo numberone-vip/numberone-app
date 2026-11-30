@@ -150,6 +150,7 @@ internal fun LazyListScope.overviewItems(
         }
     }
 
+    item { FinanceSummaryCard() }
     item { StaleOrdersCard(vm = vm, onGo = onGo) }
     item { FinanceReportCard(vm = vm) }
     item { WalletLedgerCard(vm = vm) }

@@ -137,7 +137,7 @@ fun LoginScreen(
         header = {
             Text(
                 text = "Number One",
-                color = Color(0xFFE0E7FF),
+                color = NumberOneColors.GoldLight,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = 1.sp,
@@ -425,7 +425,7 @@ private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else Color(0xFFC7D2FE),
+            color = if (selected) Color.White else NumberOneColors.DarkMutedText,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
         )

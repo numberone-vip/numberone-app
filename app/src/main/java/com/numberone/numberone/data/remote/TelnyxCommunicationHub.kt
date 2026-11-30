@@ -1,5 +1,6 @@
 package com.numberone.numberone.data.remote
 
+import com.numberone.numberone.presentation.screens.home.TrialShareCard
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -40,15 +41,6 @@ import java.util.UUID
 private const val BILLING_TAG = "BitcallBilling"
 
 
-private fun rateForDestination(number: String): Double {
-    val clean = number.replace(Regex("[^+0-9]"), "")
-    return when {
-        clean.startsWith("+963") || clean.startsWith("00963") || clean.startsWith("963") -> 0.70
-        clean.startsWith("+1") || clean.startsWith("+44") || clean.startsWith("+49") || clean.startsWith("+31") -> 0.05
-        else -> 0.12
-    }
-}
-
 data class PhoneContactItem(val name: String, val phone: String)
 
 suspend fun loadDeviceContacts(ctx: Context): List<PhoneContactItem> = withContext(Dispatchers.IO) {
@@ -81,6 +73,7 @@ fun CallsTab(
     onSelectCaller: (String) -> Unit,
     onOpenBuyNumber: () -> Unit,
     onOpenMessageTo: (String) -> Unit,
+    onOpenWallet: () -> Unit,
     onRefreshAll: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -106,6 +99,18 @@ fun CallsTab(
     var elapsedSec by remember { mutableIntStateOf(0) }
     var activeDest by remember { mutableStateOf("") }
     var activeCallRef by remember { mutableStateOf<UUID?>(null) }
+    var maxSecServer by remember { mutableIntStateOf(0) }
+    var trialEligible by remember { mutableStateOf(false) }
+    var activeIsTrial by remember { mutableStateOf(false) }
+    var trialEnded by remember { mutableStateOf(false) }
+    var trialReason by remember { mutableStateOf("") }
+    LaunchedEffect(calling) {
+        if (!calling) {
+            trialReason = runCatching { BitcallBilling.trialReason(com.numberone.numberone.core.util.DeviceId.get(ctx)) }.getOrDefault("")
+            trialEligible = trialReason == "ok"
+        }
+    }
+    var rateQuote by remember { mutableStateOf<Double?>(null) }
     var walletBalance by remember { mutableDoubleStateOf(offer?.walletBalance ?: 0.0) }
 
     LaunchedEffect(offer?.walletBalance) { if (offer != null) walletBalance = offer.walletBalance }
@@ -119,48 +124,41 @@ fun CallsTab(
         val dur = elapsedSec
         val destNum = activeDest
         val refId = activeCallRef
+        val balanceBefore = walletBalance
         sipEngine.stopCall()
-        val wasRinging = didRing
-        calling = false; connected = false; didRing = false; muted = false; speaker = false; elapsedSec = 0
-        activeDest = ""; activeCallRef = null
+        com.numberone.numberone.calls.CallForegroundService.stop(ctx)
+        calling = false; connected = false; didRing = false; muted = false; speaker = false; elapsedSec = 0; maxSecServer = 0
+        activeDest = ""; activeCallRef = null; activeIsTrial = false
         runCatching { audio.isSpeakerphoneOn = false; audio.mode = AudioManager.MODE_NORMAL }
         statusText = msg ?: tr("تم إنهاء المكالمة ✓")
-        if (destNum.isNotBlank()) {
-            val stamp = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
-            val cost = if (dur > 0) ((dur + 59) / 60) * rateForDestination(destNum) else 0.0
-            val entry = "$stamp|$destNum|$dur|${formatAmount(cost)}"
-            val updated = (listOf(entry) + localLogs).distinct().take(40)
-            localLogs = updated
-            ctx.getSharedPreferences("no_calls", Context.MODE_PRIVATE).edit().putStringSet("list", updated.toSet()).apply()
-        }
-        if (dur > 0 && destNum.isNotBlank() && refId != null) {
-            val rate = rateForDestination(destNum)
-            scope.launch {
-                // charge_bitcall_call is idempotent per call_ref, so retrying cannot charge twice.
-                var billed: Double? = null
-                for (attempt in 1..3) {
-                    val result = runCatching {
-                        SupabaseClientProvider.client.postgrest.rpcRaw(
-                            "charge_bitcall_call",
-                            buildJsonObject {
-                                put("p_destination", destNum)
-                                put("p_duration_sec", dur)
-                                put("p_rate_per_min", rate)
-                                put("p_call_ref", refId.toString())
-                            }
-                        ).trim().trim('"').toDoubleOrNull()
-                    }
-                    billed = result.getOrNull()
-                    if (billed != null) break
-                    AppLog.warn(BILLING_TAG, "call settlement attempt $attempt failed", result.exceptionOrNull())
-                    delay(1500L * attempt)
-                }
-                val settled = billed
-                if (settled != null) walletBalance = settled
-                else AppLog.error(BILLING_TAG, "call $refId was not settled; needs reconciliation")
-                onRefreshAll()
+        if (refId == null) { onRefreshAll(); return }
+        scope.launch {
+            // The server computes the charge. An unanswered call settles at 0.00 USDT.
+            var newBalance: Double? = null
+            for (attempt in 1..3) {
+                val result = runCatching { BitcallBilling.settle(refId) }
+                newBalance = result.getOrNull()
+                if (newBalance != null) break
+                AppLog.warn(BILLING_TAG, "call settlement attempt $attempt failed", result.exceptionOrNull())
+                delay(1500L * attempt)
             }
-        } else onRefreshAll()
+            val settled = newBalance
+            if (settled != null) {
+                val charged = (balanceBefore - settled).coerceAtLeast(0.0)
+                walletBalance = settled
+                if (destNum.isNotBlank()) {
+                    val stamp = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.US).format(java.util.Date())
+                    val entry = "$stamp|$destNum|$dur|${formatAmount(charged)}"
+                    val updated = (listOf(entry) + localLogs).distinct().take(40)
+                    localLogs = updated
+                    ctx.getSharedPreferences("no_calls", Context.MODE_PRIVATE).edit().putStringSet("list", updated.toSet()).apply()
+                }
+            } else {
+                // Not lost: the server finalizes this session automatically on the next call.
+                AppLog.error(BILLING_TAG, "call $refId not settled; server will finalize it")
+            }
+            onRefreshAll()
+        }
     }
 
     LaunchedEffect(calling, statusText) { if (!calling && !statusText.isNullOrBlank()) { delay(300L); statusText = ""; subTab = 0 } }
@@ -168,9 +166,24 @@ fun CallsTab(
     LaunchedEffect(hasContacts) { if (hasContacts) contacts = loadDeviceContacts(ctx) }
     LaunchedEffect(connected) {
         if (!connected) return@LaunchedEffect
-        val rate = rateForDestination(activeDest)
-        val maxSec = if (rate > 0.0) ((walletBalance / rate) * 60.0).toInt().coerceAtLeast(10) else 3600
-        while (connected) { delay(1000L); elapsedSec += 1; if (elapsedSec >= maxSec) { settleAndEnd(tr("انتهى الرصيد المتاح للمكالمة")); break } }
+        // Heartbeat keeps the server session alive. If beats stop, the server bills up to the last one.
+        launch {
+            while (connected) {
+                delay(30_000L)
+                val ref = activeCallRef ?: break
+                runCatching { BitcallBilling.heartbeat(ref) }
+            }
+        }
+        while (connected) {
+            delay(1000L)
+            elapsedSec += 1
+            if (maxSecServer > 0 && elapsedSec >= maxSecServer) {
+                val wasTrial = activeIsTrial
+                settleAndEnd(if (wasTrial) tr("انتهت مكالمتك التجريبية المجانية") else tr("انتهى الرصيد المتاح للمكالمة"))
+                if (wasTrial) trialEnded = true
+                break
+            }
+        }
     }
 
     fun startCallTo(target: String) {
@@ -180,33 +193,71 @@ fun CallsTab(
         if (!clean.startsWith("+")) clean = "+$clean"
         if (!hasMic) { micPerm.launch(Manifest.permission.RECORD_AUDIO); return }
         if (clean.length < 8) { statusText = tr("أدخل الرقم كاملاً مع رمز الدولة مثل +9639..."); return }
-        val minRate = rateForDestination(clean)
-        if (walletBalance < minRate) { statusText = trf("رصيدك غير كافٍ. تحتاج على الأقل {0} USDT للدقيقة", formatAmount(minRate)); return }
 
-        dial = clean; subTab = 0; calling = true; connected = false; didRing = false; elapsedSec = 0
-        activeDest = clean; activeCallRef = UUID.randomUUID()
+        dial = clean; subTab = 0; calling = true; connected = false; didRing = false; elapsedSec = 0; maxSecServer = 0
+        activeDest = clean
         statusText = tr("جارٍ تأمين قناة الاتصال الدولية…")
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
 
         scope.launch {
+            // 1) The server checks the balance and opens the session before anything is dialed.
+            val callRef = UUID.randomUUID()
+            val useTrial = trialEligible
+            val started = runCatching {
+                if (useTrial) BitcallBilling.startTrial(clean, callRef, com.numberone.numberone.core.util.DeviceId.get(ctx))
+                else BitcallBilling.start(clean, callRef)
+            }
+            activeIsTrial = useTrial && started.isSuccess
+            if (started.isFailure) {
+                settleAndEnd(BitcallBilling.friendly(started.exceptionOrNull()))
+                return@launch
+            }
+            activeCallRef = callRef
+            com.numberone.numberone.calls.CallForegroundService.start(ctx, clean)
+            // Shown before ringing: what this attempt costs if the callee does not answer.
+            val feeNotice = started.getOrNull()?.let { info ->
+                if (info.noAnswerFee > 0.0) trf("إن لم يُرد الطرف: رسم {0} USDT (المحاولة {1} اليوم)", formatAmount(info.noAnswerFee), info.attemptNo)
+                else tr("المحاولة الأولى لهذا الرقم اليوم مجانية إن لم يُرد")
+            }.orEmpty()
+
             val creds = sipCreds.fetch().getOrElse { e ->
                 settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (e.message ?: ""))
                 return@launch
             }
             sipEngine.startCall(clean, creds, scope) { st, err ->
                 when (st) {
-                    BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean))
+                    BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean)) + if (feeNotice.isNotEmpty()) " • $feeNotice" else ""
                     BitcallSipEngine.CallState.RINGING -> { didRing = true; statusText = trf("يرن الآن: {0}", ltr(clean)) }
-                    BitcallSipEngine.CallState.CONNECTED -> { connected = true; elapsedSec = 0; statusText = trf("مكالمة نشطة • {0}", ltr(clean)) }
+                    BitcallSipEngine.CallState.CONNECTED -> scope.launch {
+                        // 2) The server fixes the talk-time limit at the moment of answer.
+                        val limit = runCatching { BitcallBilling.answer(callRef) }
+                        val seconds = limit.getOrNull()
+                        // The call may have ended while the answer request was in flight.
+                        if (!calling || activeCallRef != callRef) return@launch
+                        if (seconds == null) {
+                            settleAndEnd(BitcallBilling.friendly(limit.exceptionOrNull()))
+                        } else {
+                            maxSecServer = seconds
+                            elapsedSec = 0
+                            connected = true
+                            statusText = trf("مكالمة نشطة • {0}", ltr(clean))
+                        }
+                    }
                     BitcallSipEngine.CallState.ENDED -> settleAndEnd(tr("انتهت المكالمة"))
-                    BitcallSipEngine.CallState.ERROR -> settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (err ?: ""))
+                    BitcallSipEngine.CallState.ERROR -> settleAndEnd(if (err == "no answer") tr("لم يرد الطرف الآخر") else tr("تعذّر إتمام المكالمة: ") + (err ?: ""))
                     else -> Unit
                 }
             }
         }
     }
 
-    val currentRate = rateForDestination(dial)
+    // Display only: the server quote, refreshed as the dialed number changes.
+    LaunchedEffect(dial) {
+        rateQuote = null
+        delay(350L)
+        rateQuote = BitcallBilling.quote(dial)
+    }
+
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(tr("المكالمات الدولية"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
@@ -230,11 +281,27 @@ fun CallsTab(
             0 -> Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)) {
-                        Text(trf("الرصيد: {0} USDT • الدقيقة: {1} USDT", formatAmount(walletBalance), formatAmount(currentRate)), modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        Text(trf("الرصيد: {0} USDT • الدقيقة: {1} USDT", formatAmount(walletBalance), rateQuote?.let { formatAmount(it) } ?: "—"), modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(ltr(dial.ifBlank { "+" }), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                        if (!calling && dial.isNotEmpty()) IconButton(onClick = { dial = dial.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Backspace, null) }
+if (trialReason == "share_required" && !calling && !trialEnded) TrialShareCard(
+    deviceId = com.numberone.numberone.core.util.DeviceId.get(ctx),
+    onUnlocked = { scope.launch { trialReason = BitcallBilling.trialReason(com.numberone.numberone.core.util.DeviceId.get(ctx)); trialEligible = trialReason == "ok" } }
+)
+if (trialEligible && !calling && !trialEnded) Text(tr("مكالمتك الأولى مجانية (10 ثوانٍ) لتجربة جودة الصوت"), style = MaterialTheme.typography.labelMedium, color = NumberOneColors.GoldLight, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = NumberOneColors.GoldMid.copy(alpha = 0.12f), border = BorderStroke(1.dp, NumberOneColors.GoldMid), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(tr("انتهت مكالمتك التجريبية المجانية (10 ثوانٍ) — اشحن رصيدك الآن وتابع حديثك بلا حدود"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+        Button(onClick = { trialEnded = false; onOpenWallet() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(tr("شحن الرصيد"), fontWeight = FontWeight.Black) }
+    }
+}
+                    Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)) {
+                            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(ltr(dial.ifBlank { "+" }), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                if (dial.isBlank()) Text(tr("أدخل الرقم مع رمز الدولة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (!calling && dial.isNotEmpty()) IconButton(onClick = { dial = dial.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Backspace, null, tint = NumberOneColors.GoldMid) }
+                        }
                     }
                     val timer = if (connected) " (${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')})" else ""
                     statusText?.let { Text(it + timer, style = MaterialTheme.typography.bodySmall, color = if (connected) successColor() else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
@@ -250,7 +317,7 @@ fun CallsTab(
                     keys.forEach { row ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { (digit, letters) ->
-                                Box(modifier = Modifier.size(64.dp).clip(CircleShape).clickable {
+                                Box(modifier = Modifier.size(68.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape).clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     if (calling) sipEngine.sendDtmf(digit)
                                     else { sipEngine.playKeyTone(digit); if (dial.length < 18) dial += if (digit == "0" && dial.isEmpty()) "+" else digit }

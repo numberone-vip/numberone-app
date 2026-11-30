@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.numberone.numberone.R
 import com.numberone.numberone.core.theme.NumberOneColors
+import com.numberone.numberone.core.components.warningColor
 import com.numberone.numberone.core.util.SupportContacts
 
 // ---------------------------------------------------------------------------
@@ -102,27 +103,27 @@ internal fun authPalette(): AuthPalette {
     return if (dark) {
         AuthPalette(
             background = NumberOneColors.Obsidian,
-            card = Color(0xFF151B33),
-            onCard = Color(0xFFF1F3FF),
-            muted = Color(0xFF9AA3C7),
-            fieldBg = Color(0xFF1B2240),
-            fieldBorder = Color(0xFF2A3358),
+            card = NumberOneColors.Onyx,
+            onCard = NumberOneColors.DarkText,
+            muted = NumberOneColors.DarkMutedText,
+            fieldBg = NumberOneColors.DarkSurfaceHighest,
+            fieldBorder = NumberOneColors.DarkBorder,
             accent = NumberOneColors.Champagne,
             accentSoft = NumberOneColors.Champagne.copy(alpha = 0.12f),
-            danger = Color(0xFFFCA5A5),
+            danger = NumberOneColors.DangerOnDark,
             success = NumberOneColors.Emerald
         )
     } else {
         AuthPalette(
-            background = Color(0xFFF3F4FB),
+            background = NumberOneColors.LightBackground,
             card = Color.White,
-            onCard = Color(0xFF0F1330),
-            muted = Color(0xFF5B6385),
-            fieldBg = Color(0xFFF5F6FC),
-            fieldBorder = Color(0xFFD6DAEE),
+            onCard = NumberOneColors.LightInk,
+            muted = NumberOneColors.LightMutedText,
+            fieldBg = NumberOneColors.LightSurfaceLow,
+            fieldBorder = NumberOneColors.LightBorder,
             accent = NumberOneColors.GoldMid,
             accentSoft = NumberOneColors.GoldMid.copy(alpha = 0.09f),
-            danger = Color(0xFFB3261E),
+            danger = NumberOneColors.LightError,
             success = NumberOneColors.EmeraldDeep
         )
     }
@@ -544,11 +545,12 @@ internal fun AuthNotice(palette: AuthPalette, text: String, isError: Boolean) {
 @Composable
 internal fun PasswordStrengthBar(palette: AuthPalette, password: String) {
     val strength = remember(password) { evaluatePasswordStrength(password) }
+    val warning = warningColor()
     val activeColor by animateColorAsState(
         targetValue = when (strength) {
             PasswordStrength.NONE -> palette.fieldBorder
             PasswordStrength.WEAK -> palette.danger
-            PasswordStrength.FAIR -> Color(0xFFE0A030)
+            PasswordStrength.FAIR -> warning
             PasswordStrength.GOOD -> NumberOneColors.Champagne
             PasswordStrength.STRONG -> palette.success
         },

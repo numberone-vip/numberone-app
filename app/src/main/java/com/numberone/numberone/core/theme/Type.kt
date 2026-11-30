@@ -2,25 +2,29 @@ package com.numberone.numberone.core.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import com.numberone.numberone.R
 
 /**
  * Number One - Typography System
  *
- * To ship the brand fonts, add Cairo and Inter to res/font and replace the
- * defaults below, for example:
- *   val CairoFontFamily = FontFamily(
- *       Font(R.font.cairo_regular, FontWeight.Normal),
- *       Font(R.font.cairo_semibold, FontWeight.SemiBold),
- *       Font(R.font.cairo_bold, FontWeight.Bold),
- *       Font(R.font.cairo_extrabold, FontWeight.ExtraBold)
- *   )
+ * Latin (English UI): Inter, bundled in res/font (SIL Open Font License).
+ * Arabic: the system Arabic typeface. Cairo is not bundled yet; when its
+ * .ttf files are added to res/font, replace ArabicFontFamily with them.
  */
-val CairoFontFamily: FontFamily = FontFamily.Default
-val InterFontFamily: FontFamily = FontFamily.Default
+val InterFontFamily: FontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+    Font(R.font.inter_extrabold, FontWeight.ExtraBold)
+)
+
+val ArabicFontFamily: FontFamily = FontFamily.Default
 
 private fun createNumberOneTypography(fontFamily: FontFamily, headingTracking: TextUnit): Typography {
     return Typography(
@@ -95,12 +99,12 @@ private fun createNumberOneTypography(fontFamily: FontFamily, headingTracking: T
 }
 
 /** Arabic has no tracking; Latin headings get a slight negative tracking for a tighter, premium look. */
-private val CairoTypography = createNumberOneTypography(CairoFontFamily, headingTracking = 0.sp)
+private val ArabicTypography = createNumberOneTypography(ArabicFontFamily, headingTracking = 0.sp)
 private val InterTypography = createNumberOneTypography(InterFontFamily, headingTracking = (-0.3).sp)
 
 /**
  * Select typography according to app language.
  */
 fun getNumberOneTypography(isArabic: Boolean): Typography {
-    return if (isArabic) CairoTypography else InterTypography
+    return if (isArabic) ArabicTypography else InterTypography
 }

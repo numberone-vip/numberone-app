@@ -10,6 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class EngagementViewModel : ViewModel() {
+    var referralStats by mutableStateOf<com.numberone.numberone.data.remote.ReferralStats?>(null)
+        private set
+    fun loadReferralStats() { viewModelScope.launch { referralStats = repo.getReferralStats().getOrNull() } }
     private val repo = AppContainer.engagementRepository
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set

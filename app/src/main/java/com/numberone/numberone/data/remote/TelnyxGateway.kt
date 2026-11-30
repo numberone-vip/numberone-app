@@ -161,7 +161,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                     states.forEach { (stCode, label) ->
                         val active = areaCode == stCode && filter == "US"
                         Surface(onClick = { filter = "US"; areaCode = stCode; load("US") }, shape = RoundedCornerShape(12.dp), color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)) {
-                            Text(label, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (active) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface)
+                            Text(tr(label), modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (active) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

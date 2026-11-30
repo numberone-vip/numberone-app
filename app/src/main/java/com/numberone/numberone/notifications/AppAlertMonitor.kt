@@ -11,6 +11,27 @@ import kotlinx.coroutines.withContext
 
 object AppAlertMonitor {
     private const val PREFS = "numberone_seen_alerts"
+    private const val ACTIVE_PREFS = "numberone_active_alerts"
+    /** A verification-code notification is useless after its code window closes. */
+    private const val SMS_CODE_NOTIFICATION_TIMEOUT_MS = 20L * 60L * 1000L
+
+    private fun markActive(context: Context, key: String, id: Int) {
+        context.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE).edit().putInt(key, id).apply()
+    }
+
+    /** Removes admin alerts whose item is no longer open (approved, rejected, or handled elsewhere). */
+    private fun pruneInactive(context: Context, open: Set<String>, checkedPrefixes: Set<String>) {
+        val sp = context.getSharedPreferences(ACTIVE_PREFS, Context.MODE_PRIVATE)
+        val edit = sp.edit()
+        sp.all.forEach { (key, value) ->
+            val checked = checkedPrefixes.any { key.startsWith(it) }
+            if (checked && key !in open && value is Int) {
+                SmsNotifications.cancel(context, value)
+                edit.remove(key)
+            }
+        }
+        edit.apply()
+    }
 
     private fun isNew(context: Context, key: String): Boolean {
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -48,56 +69,83 @@ object AppAlertMonitor {
                         context = appCtx,
                         id = SmsNotifications.notifyId(latest.activationId),
                         title = tr("وصل رمز تحقق SMS جديد"),
-                        body = trf("الرقم {0} • افتح التطبيق لقراءة الرمز.", latest.phone)
+                        body = trf("الرقم {0} • افتح التطبيق لقراءة الرمز.", latest.phone),
+                        timeoutMs = SMS_CODE_NOTIFICATION_TIMEOUT_MS
                     )
                 }
             }
         }
 
-        // 2. Admin alerts (new number orders, Sham Cash receipts, USDT deposits)
+        // 2. Admin alerts. Each alert closes once its item is no longer open.
         val isAdmin = runCatching { AppContainer.userRepository.isAdmin().getOrDefault(false) }.getOrDefault(false)
         if (isAdmin) {
+            val open = mutableSetOf<String>()
+            val checked = mutableSetOf<String>()
+
             runCatching {
-                val orders = AppContainer.adminRepository.listOrders().getOrNull().orEmpty()
-                orders.filter { it.needsAdminAction() }.forEach { o ->
-                    if (isNew(appCtx, "adm_order_${o.id}")) {
-                        SmsNotifications.show(
-                            context = appCtx,
-                            id = ("adm_order_" + o.id).hashCode(),
-                            title = tr("👑 طلب رقم جديد يحتاج قرارك"),
-                            body = trf("الخدمة: {0} • المبلغ: {1} USDT", o.serviceName.ifBlank { tr("رقم خاص") }, o.price)
-                        )
+                val orders = AppContainer.adminRepository.listOrders().getOrNull()
+                if (orders != null) {
+                    checked += "adm_order_"
+                    orders.filter { it.needsAdminAction() }.forEach { o ->
+                        val key = "adm_order_${o.id}"
+                        val nid = ("adm_order_" + o.id).hashCode()
+                        open += key
+                        if (isNew(appCtx, key)) {
+                            SmsNotifications.show(
+                                context = appCtx,
+                                id = nid,
+                                title = tr("👑 طلب رقم جديد يحتاج قرارك"),
+                                body = trf("الخدمة: {0} • المبلغ: {1} USDT", o.serviceName.ifBlank { tr("رقم خاص") }, o.price)
+                            )
+                            markActive(appCtx, key, nid)
+                        }
                     }
                 }
             }
 
             runCatching {
-                val shams = AppContainer.adminRepository.listShamCashTopUps().getOrNull().orEmpty()
-                shams.filter { isOpenStatus(it.status) && !it.receiptPath.isNullOrBlank() }.forEach { s ->
-                    if (isNew(appCtx, "adm_sham_${s.id}")) {
-                        SmsNotifications.show(
-                            context = appCtx,
-                            id = ("adm_sham_" + s.id).hashCode(),
-                            title = tr("💳 إيصال شام كاش جديد"),
-                            body = trf("طلب شحن بقيمة {0} بانتظار المراجعة.", s.paidAmount)
-                        )
+                val shams = AppContainer.adminRepository.listShamCashTopUps().getOrNull()
+                if (shams != null) {
+                    checked += "adm_sham_"
+                    shams.filter { isOpenStatus(it.status) && !it.receiptPath.isNullOrBlank() }.forEach { s ->
+                        val key = "adm_sham_${s.id}"
+                        val nid = ("adm_sham_" + s.id).hashCode()
+                        open += key
+                        if (isNew(appCtx, key)) {
+                            SmsNotifications.show(
+                                context = appCtx,
+                                id = nid,
+                                title = tr("💳 إيصال شام كاش جديد"),
+                                body = trf("طلب شحن بقيمة {0} بانتظار المراجعة.", s.paidAmount)
+                            )
+                            markActive(appCtx, key, nid)
+                        }
                     }
                 }
             }
 
             runCatching {
-                val deps = AppContainer.adminRepository.listDeposits().getOrNull().orEmpty()
-                deps.filter { isOpenStatus(it.status) && it.requestedAmount > 0.0 }.forEach { d ->
-                    if (isNew(appCtx, "adm_dep_${d.id}")) {
-                        SmsNotifications.show(
-                            context = appCtx,
-                            id = ("adm_dep_" + d.id).hashCode(),
-                            title = tr("💰 طلب إيداع USDT جديد"),
-                            body = trf("مبلغ {0} USDT بانتظار التحقق.", d.requestedAmount)
-                        )
+                val deps = AppContainer.adminRepository.listDeposits().getOrNull()
+                if (deps != null) {
+                    checked += "adm_dep_"
+                    deps.filter { isOpenStatus(it.status) && it.requestedAmount > 0.0 }.forEach { d ->
+                        val key = "adm_dep_${d.id}"
+                        val nid = ("adm_dep_" + d.id).hashCode()
+                        open += key
+                        if (isNew(appCtx, key)) {
+                            SmsNotifications.show(
+                                context = appCtx,
+                                id = nid,
+                                title = tr("💰 طلب إيداع USDT جديد"),
+                                body = trf("مبلغ {0} USDT بانتظار التحقق.", d.requestedAmount)
+                            )
+                            markActive(appCtx, key, nid)
+                        }
                     }
                 }
             }
+
+            pruneInactive(appCtx, open, checked)
         }
     }
 }

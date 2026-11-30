@@ -1,5 +1,6 @@
 package com.numberone.numberone.presentation.screens.referrals
 import android.content.Intent
+import com.numberone.numberone.core.components.formatAmount
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,15 +23,15 @@ fun buildReferralShareMessage(code: String): String =
     if (!java.util.Locale.getDefault().language.equals("en", ignoreCase = true)) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
 
 private fun buildReferralShareMessageAr(code: String): String =
-"🎁 هدية خاصة لك في تطبيق Number One للأرقام الافتراضية والخاصة VIP!\n\n" +
-    "✨ احصل على رقمك الفوري أو الخاص لتفعيل واتساب وتيليجرام وفيسبوك بأعلى جودة وأسرع وصول للأكواد.\n\n" +
+"🎁 ربح مزدوج لكلينا في تطبيق Number One!\n\n" +
+    "💰 عند إيداعك 5 USDT أو أكثر تربح أنت وصديقك 0.50 USDT فوراً، لكلٍ منكما.\n\n" +
     "🔑 استخدم كود الدعوة الخاص بي عند التسجيل:\n👉 $code\n\n" +
     "📲 رابط تحميل التطبيق الرسمي:\nhttps://numberone-vip.github.io/numberone-app/?ref=$code\n\n" +
     "افتح الرابط وحمّل التطبيق، ثم أدخل الكود في قسم الإحالات والمكافآت! 🚀"
 
 private fun buildReferralShareMessageEn(code: String): String =
-    "🎁 A special gift for you in the Number One app for virtual and VIP dedicated numbers!\n\n" +
-    "✨ Get an instant or dedicated number to activate WhatsApp, Telegram and Facebook, with the fastest code delivery.\n\n" +
+    "🎁 A double win for both of us in the Number One app!\n\n" +
+    "💰 When you deposit 5 USDT or more, you and your friend each get 0.50 USDT instantly.\n\n" +
     "🔑 Use my invite code when you sign up:\n👉 $code\n\n" +
     "📲 Official app download link:\nhttps://numberone-vip.github.io/numberone-app/?ref=$code\n\n" +
     "Open the link, download the app, then enter the code in the Referrals & Rewards section! 🚀"
@@ -41,7 +42,7 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val ltrStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
     var inputCode by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { vm.clearFeedback(); vm.loadMyReferralCode() }
+    LaunchedEffect(Unit) { vm.clearFeedback(); vm.loadMyReferralCode(); vm.loadReferralStats() }
     NOScaffold(title = tr("الإحالات والمكافآت"), onBack = onBack) {
         FeedbackBanner(loading = vm.loading, error = vm.error, message = vm.message)
         NOCard {
@@ -54,15 +55,24 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
             }
         }
         NOCard {
+            SectionTitle(tr("إحصائيات الدعوة"), tr("نتائج دعواتك"))
+            val st = vm.referralStats
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ReferralStatItem(tr("المدعوون"), (st?.invited ?: 0).toString())
+                ReferralStatItem(tr("المفعّلون"), (st?.activated ?: 0).toString())
+                ReferralStatItem(tr("إجمالي الأرباح"), "${formatAmount(st?.totalEarned ?: 0.0)} USDT")
+            }
+        }
+        NOCard {
             SectionTitle(tr("قيمة المكافأة والخصم"), tr("مزايا الدعوة لك ولصديقك"))
-            Text(tr("• مكافأة الداعي: رصيد مكافأة إضافي يُضاف لمحفظتك بعد تسجيل صديقك بكودك وإتمام أول عملية شحن أو شراء."), style = MaterialTheme.typography.bodySmall)
-            Text(tr("• ميزة الصديق المدعو: تفعيل الكود يؤهّلك للعروض الترويجية وأكواد الخصم على باقات VIP والأرقام الفورية."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("• مكافأة الداعي: 0.50 USDT تُضاف لمحفظتك فور أول إيداع مؤكد لصديقك بقيمة 5 USDT أو أكثر."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("• مكافأة الصديق: 0.50 USDT تُضاف لمحفظته في الوقت نفسه، ليربح كلاكما."), style = MaterialTheme.typography.bodySmall)
         }
         NOCard {
             SectionTitle(tr("شروط وأحكام الإحالة"), tr("قواعد احتساب المكافأة"))
             Text(tr("1. يُستخدم كود إحالة واحد فقط لكل حساب جديد."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("2. لا يُسمح باستخدام كود الدعوة الخاص بحسابك الشخصي."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(tr("3. تُحتسب المكافأة بعد إتمام الصديق أول عملية شحن أو شراء ناجحة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("3. تُحتسب المكافأة مرة واحدة فقط لكل صديق، عند أول إيداع مؤكد بقيمة 5 USDT أو أكثر."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("4. الحسابات الوهمية أو المتكررة تُلغي المكافأة تلقائياً."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         NOCard {
@@ -115,5 +125,13 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
                 Text(tr("تفعيل كود الإحالة"), fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+@Composable
+private fun ReferralStatItem(label: String, value: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = com.numberone.numberone.core.theme.NumberOneColors.GoldLight)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

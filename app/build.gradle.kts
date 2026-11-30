@@ -53,8 +53,8 @@ android {
         applicationId = "com.numberone.numberone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 52
-        versionName = "1.7.4"
+        versionCode = 62
+        versionName = "1.9.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -192,7 +192,6 @@ dependencies {
     implementation(libs.ktor.client.websockets)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)
-    implementation(libs.ktor.client.logging)
 
     // Firebase Cloud Messaging (google-services.json is supplied per Firebase project)
     implementation(platform(libs.firebase.bom))

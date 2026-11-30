@@ -121,9 +121,9 @@ fun statusLabel(status: String?): String = when (status.orEmpty().trim().lowerca
 @Composable
 private fun isDarkTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-@Composable fun successColor(): Color = if (isDarkTheme()) Color(0xFF34D399) else Color(0xFF047857)
-@Composable fun warningColor(): Color = if (isDarkTheme()) Color(0xFFFBBF24) else Color(0xFFB45309)
-@Composable fun dangerColor(): Color = if (isDarkTheme()) Color(0xFFF87171) else Color(0xFFB91C1C)
+@Composable fun successColor(): Color = if (isDarkTheme()) NumberOneColors.SuccessOnDark else NumberOneColors.SuccessOnLight
+@Composable fun warningColor(): Color = if (isDarkTheme()) NumberOneColors.WarningOnDark else NumberOneColors.WarningOnLight
+@Composable fun dangerColor(): Color = if (isDarkTheme()) NumberOneColors.DangerOnDark else NumberOneColors.DangerOnLight
 
 @Composable
 private fun toneColor(tone: StatusTone): Color = when (tone) {
@@ -316,7 +316,7 @@ fun ToneButton(
 private val BrandGradient = listOf(
     NumberOneColors.Obsidian,
     NumberOneColors.WarmBlack,
-    Color(0xFF1F190C),
+    NumberOneColors.InkOnGold,
     NumberOneColors.GoldDeep
 )
 

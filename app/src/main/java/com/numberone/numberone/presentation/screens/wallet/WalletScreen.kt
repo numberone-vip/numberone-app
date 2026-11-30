@@ -120,6 +120,7 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
     var receiptTargetId by remember { mutableStateOf<String?>(null) }
     var pendingReceipt by remember { mutableStateOf<ReceiptFile?>(null) }
     var showAllTx by remember { mutableStateOf(false) }
+    var showTransfer by remember { mutableStateOf(false) }
     var txFilter by rememberSaveable { mutableIntStateOf(TX_ALL) }
 
     val pickReceipt = rememberReceiptPicker(
@@ -158,6 +159,22 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
         )
+
+        androidx.compose.material3.Button(
+            onClick = { showTransfer = true },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = com.numberone.numberone.core.theme.NumberOneColors.GoldMid,
+                contentColor = com.numberone.numberone.core.theme.NumberOneColors.InkOnGold
+            )
+        ) { Text(tr("تحويل رصيد لصديق"), fontWeight = FontWeight.Black) }
+        if (showTransfer) {
+            TransferDialog(
+                onDismiss = { showTransfer = false },
+                onDone = { showTransfer = false; vm.loadWallet() }
+            )
+        }
 
         FeedbackBanner(loading = vm.loading, error = vm.error, message = vm.message)
 

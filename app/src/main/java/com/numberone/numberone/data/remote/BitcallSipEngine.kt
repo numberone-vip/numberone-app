@@ -8,6 +8,7 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.ToneGenerator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +44,9 @@ import kotlin.random.Random
 class BitcallSipEngine {
 
     enum class CallState { IDLE, DIALING, RINGING, CONNECTED, ENDED, ERROR }
+
+    /** Give up if the callee never answers and the network sends no final response. */
+    private const val INVITE_TIMEOUT_MS = 45_000L
 
     val muted = AtomicBoolean(false)
 
@@ -154,6 +158,19 @@ class BitcallSipEngine {
             s.inviteBranch = "z9hG4bK${branchSuffix()}"
             emitState(s, onState, CallState.DIALING)
             send(s, buildInvite(s, sdp, null))
+            // Ringback starts at once, not only when the network sends 180/183.
+            scope.launch(Dispatchers.Main) { if (s.active && !s.answered) startRing() }
+            // Watchdog: a silent network must not leave the screen ringing forever.
+            scope.launch {
+                delay(INVITE_TIMEOUT_MS)
+                if (s.active && !s.answered) {
+                    s.active = false
+                    stopRing()
+                    runCatching { sendCancel(s) }
+                    runCatching { s.sock?.close() }
+                    emitState(s, onState, CallState.ERROR, "no answer")
+                }
+            }
 
             val input = BufferedInputStream(sock.getInputStream())
             while (s.active) {
@@ -203,7 +220,7 @@ class BitcallSipEngine {
                     if (remote != null && !s.mediaStarted) {
                         startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
                     }
-                    withContext(Dispatchers.Main) { if (!s.mediaStarted) startRing() }
+                    withContext(Dispatchers.Main) { if (s.mediaStarted) stopRing() else startRing() }
                     emitState(s, onState, CallState.RINGING)
                 }
             }

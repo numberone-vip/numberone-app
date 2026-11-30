@@ -50,7 +50,7 @@ object SmsNotifications {
     }
 
     @SuppressLint("MissingPermission")
-    fun show(context: Context, id: Int, title: String, body: String) {
+    fun show(context: Context, id: Int, title: String, body: String, timeoutMs: Long? = null) {
         ensureChannel(context)
         if (!canPost(context)) return
 
@@ -81,8 +81,14 @@ object SmsNotifications {
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
             .setContentIntent(contentIntent)
+            .apply { if (timeoutMs != null && timeoutMs > 0) setTimeoutAfter(timeoutMs) }
             .build()
 
         NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    /** Removes a notification whose underlying process has ended. */
+    fun cancel(context: Context, id: Int) {
+        NotificationManagerCompat.from(context).cancel(id)
     }
 }
