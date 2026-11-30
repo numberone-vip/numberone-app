@@ -79,8 +79,9 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var addNumberOpen by remember { mutableStateOf(false) }
     var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.WelcomeGift?>(null) }
     var trialReason by remember { mutableStateOf("") }
+    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        val device = com.numberone.numberone.core.util.DeviceId.get(androidx.compose.ui.platform.LocalContext.current)
+        val device = com.numberone.numberone.core.util.DeviceId.get(rootCtx)
         trialReason = runCatching { com.numberone.numberone.data.remote.BitcallBilling.trialReason(device) }.getOrDefault("")
     }
     var composeRecipient by remember { mutableStateOf<String?>(null) }
@@ -94,7 +95,9 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
             runCatching { TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         }
     }
+    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); engagementVm?.loadMyReferralCode(); refreshTelnyx() }
+    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.remote.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.collect { savedTab = it } }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.drop(1).collect { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
@@ -142,7 +145,7 @@ private fun MainBottomBar(pagerState: PagerState, onSelect: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onRefresh: () -> Unit) {
+private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: com.numberone.numberone.data.remote.WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onRefresh: () -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
@@ -175,8 +178,8 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             }
             if (trialReason == "share_required") {
                 TrialShareCard(
-                    deviceId = com.numberone.numberone.core.util.DeviceId.get(androidx.compose.ui.platform.LocalContext.current),
-                    onUnlocked = { trialReason = "ok" }
+                    deviceId = com.numberone.numberone.core.util.DeviceId.get(rootCtx),
+                    onUnlocked = onTrialUnlocked
                 )
             }
             Surface(
@@ -234,6 +237,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
     val caller = selectedCaller.ifBlank { numbers.firstOrNull()?.phoneNumber.orEmpty() }
     var txDialogOpen by remember { mutableStateOf(false) }
     var adminConfirmed by remember(isAdmin) { mutableStateOf(isAdmin) }
+    val rootCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) { if (!adminConfirmed) runCatching { SupabaseClientProvider.client.postgrest.rpcDecode<Boolean>("is_admin") }.onSuccess { if (it) adminConfirmed = true } }
 
     if (txDialogOpen) AlertDialog(
