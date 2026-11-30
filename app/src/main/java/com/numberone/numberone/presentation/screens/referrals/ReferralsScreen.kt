@@ -23,11 +23,7 @@ fun buildReferralShareMessage(code: String): String =
     if (!java.util.Locale.getDefault().language.equals("en", ignoreCase = true)) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
 
 private fun buildReferralShareMessageAr(code: String): String =
-"🎁 ربح مزدوج لكلينا في تطبيق Number One!\n\n" +
-    "💰 عند إيداعك 5 USDT أو أكثر تربح أنت وصديقك 0.50 USDT فوراً، لكلٍ منكما.\n\n" +
-    "🔑 استخدم كود الدعوة الخاص بي عند التسجيل:\n👉 $code\n\n" +
-    "📲 رابط تحميل التطبيق الرسمي:\nhttps://numberone-vip.github.io/numberone-app/?ref=$code\n\n" +
-    "افتح الرابط وحمّل التطبيق، ثم أدخل الكود في قسم الإحالات والمكافآت! 🚀"
+"🖤✨ NUMBER ONE | بوابتك لعالم التواصل\n\nبوابة واحدة… ورصيدك جاهز لتبقى على تواصل! 🌍\n\nمع تطبيق Number One يمكنك:\n\n💳 شحن رصيدك بكل سهولة.\n📞 الاتصال بالخط الأرضي، وشبكتَي MTN وسيرياتيل، وجميع أنحاء العالم مباشرةً عبر خطنا الدولي: \u202A+41111000111\u202C\n🌐 البقاء على تواصل أينما كنت.\n\nكل ما تحتاجه لتعبئة رصيدك وإجراء مكالماتك، بتجربة سهلة وبسيطة من مكان واحد.\n\n🚀 حمّل Number One الآن وابدأ التواصل!\n\n💛 NUMBER ONE\nرصيدك… ومكالماتك… كلها بمكان واحد.\n\n📢 قناتنا الرسمية والتحديثات:\nhttps://t.me\n\n💬 خدمة العملاء والدعم الفني:\nhttps://t.me\n\n📲 رابط التحميل الرسمي:\nhttps://github.io?ref=$code"
 
 private fun buildReferralShareMessageEn(code: String): String =
     "🎁 A double win for both of us in the Number One app!\n\n" +
