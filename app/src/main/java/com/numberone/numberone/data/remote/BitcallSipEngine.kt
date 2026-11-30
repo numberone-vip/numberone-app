@@ -46,7 +46,7 @@ class BitcallSipEngine {
     enum class CallState { IDLE, DIALING, RINGING, CONNECTED, ENDED, ERROR }
 
     /** Give up if the callee never answers and the network sends no final response. */
-    private const val INVITE_TIMEOUT_MS = 45_000L
+    private val INVITE_TIMEOUT_MS = 45_000L
 
     val muted = AtomicBoolean(false)
 
