@@ -210,6 +210,8 @@ class BitcallSipEngine {
         val code = msg.statusCode ?: return
         val method = msg.cseqMethod
         if (method != "INVITE") return // answers to our BYE/INFO/CANCEL need no action
+        // A call already closed (timeout, hang-up, error) must not start media or report CONNECTED.
+        if (!s.active) return
 
         msg.header("to")?.let { to -> Regex("""tag=([^;>\s]+)""").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it } }
 
