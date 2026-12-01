@@ -151,6 +151,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+        TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     LaunchedEffect(Unit) {
         vm.loadWallet()
         catalogLoading = true
@@ -290,7 +291,6 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     // Notifications float over the content and slide in from the top (never over the bottom tabs).
     Box(modifier = Modifier.fillMaxSize()) {
-        TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = { if (!embedded) NOTopBar(title = tr("الأرقام الافتراضية"), onBack = onBack) },
