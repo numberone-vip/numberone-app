@@ -153,7 +153,6 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     LaunchedEffect(Unit) {
         vm.loadWallet()
-        runCatching { com.numberone.numberone.data.remote.TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         catalogLoading = true
         repository.catalog()
             .onSuccess { result ->
