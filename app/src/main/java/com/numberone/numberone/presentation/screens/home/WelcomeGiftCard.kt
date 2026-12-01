@@ -58,7 +58,7 @@ fun WelcomeGiftCard(gift: WelcomeGift) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     formatGiftNumber(gift.phoneNumber),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                     fontWeight = FontWeight.Black,
                     color = NumberOneColors.GoldLight,
                     maxLines = 1,
