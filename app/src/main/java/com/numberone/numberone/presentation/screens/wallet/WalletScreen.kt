@@ -445,6 +445,24 @@ private fun PaymentTicket(
             TicketRow(label = tr("الشبكة"), value = "BEP20")
             if (address != null) {
                 TicketRow(label = tr("العنوان"), value = address, copyValue = address, monospace = true)
+                    val qrBmp = androidx.compose.runtime.remember(address) { com.numberone.numberone.core.util.QrCode.generate(address) }
+                    if (qrBmp != null) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 8.dp),
+                            contentAlignment = androidx.compose.ui.Alignment.Center
+                        ) {
+                            androidx.compose.material3.Surface(
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                                color = androidx.compose.ui.graphics.Color.White
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    bitmap = qrBmp,
+                                    contentDescription = "BEP20 QR",
+                                    modifier = androidx.compose.ui.Modifier.size(160.dp).padding(10.dp)
+                                )
+                            }
+                        }
+                    }
             }
         }
 

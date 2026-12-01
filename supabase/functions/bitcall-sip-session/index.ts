@@ -7,7 +7,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 // Minimum wallet balance (USDT) to start a call. The lowest per-minute rate in the app is 0.05.
-const MIN_BALANCE_USDT = 0.05;
+const MIN_BALANCE_USDT = 0.50;
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "POST required" }, 405);
