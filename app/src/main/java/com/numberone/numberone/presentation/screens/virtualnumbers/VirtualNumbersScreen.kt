@@ -116,6 +116,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var selectedOperator by remember { mutableStateOf(AUTO_OPERATOR) }
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     var rentMode by remember { mutableStateOf(false) }
+    val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
     var telnyxActivity by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxUserActivity?>(null) }
     var telnyxCountry by remember { mutableStateOf("US") }
     var telnyxNumbers by remember { mutableStateOf<List<com.numberone.numberone.data.remote.TelnyxAvailableNumber>>(emptyList()) }
@@ -320,26 +321,16 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 }
 
                 item {
+            item {
+                TelnyxPurchaseDialog(state = telnyxState, onMessage = say, onWalletRefresh = { vm.loadWallet() })
+                TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null })
+            }
                     BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
                 }
                 
                 if (rentMode) {
-                    item {
-                        NOCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(tr("📅 أرقام الاستضافة الطويلة (الاستضافة السحابية)"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                Text(tr("رقم ثابت يستقبل كل الرسائل النصية (SMS) من جميع التطبيقات طوال مدة الاستضافة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { com.numberone.numberone.core.components.ChoicePill(text = tr("7 أيام (168 ساعة)"), selected = rentHours == 168, onClick = { rentHours = 168 }, modifier = Modifier.weight(1f)); com.numberone.numberone.core.components.ChoicePill(text = tr("30 يوماً (720 ساعة)"), selected = rentHours == 720, onClick = { rentHours = 720 }, modifier = Modifier.weight(1f)) }
-                                val hostingSvc = catalog.services.firstOrNull { it.code.equals("hosting", true) || it.name.contains("hosting", true) }
-                                LaunchedEffect(hostingSvc?.code, rentMode) {
-                                    if (rentMode && hostingSvc != null && selectedService?.code != hostingSvc.code) {
-                                        selectedService = hostingSvc
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                telnyxMonthlyItems(state = telnyxState, onMessage = say)
+            }
                 if (!rentMode && catalog.services.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -351,7 +342,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         }
                     }
                 }
-                item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) }
+                if (!rentMode) { item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) } }
                 if (!rentMode) item { ServicePicker(service = selectedService, totalCount = catalog.services.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
 
                 item {
@@ -365,7 +356,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                     )
                 }
 
-                if (currentQuote != null && chosenOperator != null && finalPrice != null) {
+                if (!rentMode && currentQuote != null && chosenOperator != null && finalPrice != null) {
                     item {
                         PriceSummary(
                             basePrice = chosenOperator.basePrice,
