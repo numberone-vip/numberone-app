@@ -116,6 +116,14 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var selectedOperator by remember { mutableStateOf(AUTO_OPERATOR) }
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     var rentMode by remember { mutableStateOf(false) }
+    var telnyxActivity by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxUserActivity?>(null) }
+    var telnyxCountry by remember { mutableStateOf("US") }
+    var telnyxNumbers by remember { mutableStateOf<List<com.numberone.numberone.data.remote.TelnyxAvailableNumber>>(emptyList()) }
+    var telnyxLoading by remember { mutableStateOf(false) }
+    var telnyxError by remember { mutableStateOf<String?>(null) }
+    var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
+    var telnyxBuyingBusy by remember { mutableStateOf(false) }
+    val telnyxClip = androidx.compose.ui.platform.LocalClipboardManager.current
     var rentHours by remember { mutableStateOf(720) }
     var countrySheetOpen by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
@@ -148,6 +156,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     LaunchedEffect(Unit) {
         vm.loadWallet()
+        runCatching { com.numberone.numberone.data.remote.TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         catalogLoading = true
         repository.catalog()
             .onSuccess { result ->
