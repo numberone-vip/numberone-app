@@ -682,6 +682,18 @@ private fun ActiveShamRequest(
             val sAcc = shamCfg.shamAccount ?: PaymentConfig.SHAM_CASH_ACCOUNT
             if (sName.isNotBlank()) { TicketRow(label = tr("اسم صاحب الحساب"), value = sName, copyValue = sName) }
             if (sAcc.isNotBlank()) { TicketRow(label = tr("حساب شام كاش"), value = sAcc, copyValue = sAcc, monospace = true) }
+            if (shamCfg.loadError != null && sAcc.isBlank()) {
+                Text(
+                    tr("تعذر تحميل بيانات الدفع، حاول مرة أخرى لاحقاً"),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+            android.util.Log.d(
+                "ShamQR",
+                "shamAccount blank=${sAcc.isBlank()} len=${sAcc.length}"
+            )
             val shamQr = remember(sAcc) { if (sAcc.isBlank()) null else com.numberone.numberone.core.util.QrCode.generate(sAcc) }
             if (shamQr != null) {
                 Surface(

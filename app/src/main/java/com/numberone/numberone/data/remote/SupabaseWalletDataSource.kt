@@ -136,20 +136,31 @@ class SupabaseWalletDataSource : WalletDataSource {
         )
     }
 
+    /**
+     * loadError is null when the settings loaded. Otherwise it holds only the exception type name
+     * (never account data), so the UI can show a clear message instead of silently hiding the account.
+     */
     @Serializable data class LiveDepositConfig(
         val usdtAddress: String? = null,
         val shamAccount: String? = null,
-        val shamName: String? = null
+        val shamName: String? = null,
+        val loadError: String? = null
     )
+
     suspend fun getLiveDepositConfig(): LiveDepositConfig = runCatching {
         @Serializable data class PayRow(@SerialName("wallet_address") val walletAddress: String? = null, @SerialName("is_enabled") val isEnabled: Boolean = true)
         @Serializable data class AppRow(@SerialName("binance_bep20_address") val bsc: String? = null, @SerialName("sham_cash_account") val shamAcc: String? = null, @SerialName("sham_cash_name") val shamName: String? = null)
+        // payment_settings stays optional: its failure is ignored, as before.
+        // app_settings is required: its failure now reaches the catch below and is reported to the UI.
         val payRows = runCatching { rpcJson.decodeFromString<List<PayRow>>(supabase.postgrest.from("payment_settings").select().data) }.getOrDefault(emptyList())
-        val appRows = runCatching { rpcJson.decodeFromString<List<AppRow>>(supabase.postgrest.from("app_settings").select().data) }.getOrDefault(emptyList())
+        val appRows = rpcJson.decodeFromString<List<AppRow>>(supabase.postgrest.from("app_settings").select().data)
         val app = appRows.firstOrNull()
         val usdt = payRows.firstOrNull { it.isEnabled }?.walletAddress?.trim()?.takeIf { it.isNotBlank() } ?: app?.bsc?.trim()?.takeIf { it.isNotBlank() }
         LiveDepositConfig(usdtAddress = usdt, shamAccount = app?.shamAcc?.trim()?.takeIf { it.isNotBlank() }, shamName = app?.shamName?.trim()?.takeIf { it.isNotBlank() })
-    }.onFailure { AppLog.warn("Wallet", "deposit settings unavailable", it) }.getOrDefault(LiveDepositConfig())
+    }.getOrElse { e ->
+        AppLog.warn("Wallet", "deposit settings unavailable: ${e.javaClass.simpleName}", e)
+        LiveDepositConfig(loadError = e.javaClass.simpleName)
+    }
 
     override suspend fun getMyShamCashTopUps(): List<ShamCashTopUp> =
         supabase.postgrest.rpcDecode("wallet_get_my_sham_cash_topups", buildJsonObject { put("p_limit", 50) })
