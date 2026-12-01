@@ -51,7 +51,7 @@ class LoginViewModel(
 
     fun login() {
         if (uiState.isLoading) return
-        val email = uiState.email.trim()
+        val email = uiState.email.trim().lowercase(java.util.Locale.ROOT)
         val password = uiState.password
         if (email.isBlank() || password.isBlank()) {
             uiState = uiState.copy(errorMessage = tr("يرجى إدخال البريد الإلكتروني وكلمة المرور"), notice = null)
@@ -91,11 +91,11 @@ class LoginViewModel(
 
     fun signUp() {
         if (uiState.isLoading) return
-        val email = uiState.email.trim()
+        val email = uiState.email.trim().lowercase(java.util.Locale.ROOT)
         val password = uiState.password
         val problem = when {
             !EMAIL_REGEX.matches(email) -> tr("أدخل بريداً إلكترونياً صحيحاً")
-            password.length < 8 -> tr("كلمة المرور يجب ألا تقل عن 8 أحرف")
+            password.length < 6 -> tr("كلمة المرور يجب ألا تقل عن 8 أحرف")
             password != uiState.confirmPassword -> tr("كلمتا المرور غير متطابقتين")
             else -> null
         }

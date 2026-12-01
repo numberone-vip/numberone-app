@@ -15,17 +15,17 @@ class SupabaseAuthDataSource {
     private val supabase = SupabaseClientProvider.client
 
     suspend fun signIn(email: String, password: String): UserProfile {
-        supabase.auth.signInWith(Email) { this.email = email; this.password = password }
+        supabase.auth.signInWith(Email) { this.email = email.trim().lowercase(java.util.Locale.ROOT); this.password = password }
         return currentProfile() ?: throw IllegalStateException(tr("تعذر إنشاء جلسة المستخدم"))
     }
 
     suspend fun signUp(email: String, password: String) {
-        require(password.length >= 8) { tr("كلمة المرور يجب ألا تقل عن 8 أحرف") }
+        require(password.length >= 6) { tr("كلمة المرور يجب ألا تقل عن 8 أحرف") }
         if (isEmailAvailable(email) == false) {
             throw UserFacingException(tr("هذا البريد الإلكتروني مسجل مسبقاً. سجّل الدخول أو استخدم بريداً آخر."))
         }
         // When the server hides duplicates, Supabase's own "already registered" error is mapped by ErrorMapper.
-        supabase.auth.signUpWith(Email) { this.email = email; this.password = password }
+        supabase.auth.signUpWith(Email) { this.email = email.trim().lowercase(java.util.Locale.ROOT); this.password = password }
     }
 
     /**
