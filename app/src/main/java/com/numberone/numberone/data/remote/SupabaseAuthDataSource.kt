@@ -20,7 +20,7 @@ class SupabaseAuthDataSource {
     }
 
     suspend fun signUp(email: String, password: String) {
-        require(password.length >= 6) { tr("كلمة المرور يجب ألا تقل عن 8 أحرف") }
+        require(password.length >= 6) { tr("كلمة المرور يجب ألا تقل عن 6 أحرف") }
         if (isEmailAvailable(email) == false) {
             throw UserFacingException(tr("هذا البريد الإلكتروني مسجل مسبقاً. سجّل الدخول أو استخدم بريداً آخر."))
         }

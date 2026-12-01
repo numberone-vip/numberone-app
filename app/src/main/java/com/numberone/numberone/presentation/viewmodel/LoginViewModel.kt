@@ -95,7 +95,7 @@ class LoginViewModel(
         val password = uiState.password
         val problem = when {
             !EMAIL_REGEX.matches(email) -> tr("أدخل بريداً إلكترونياً صحيحاً")
-            password.length < 6 -> tr("كلمة المرور يجب ألا تقل عن 8 أحرف")
+            password.length < 6 -> tr("كلمة المرور يجب ألا تقل عن 6 أحرف")
             password != uiState.confirmPassword -> tr("كلمتا المرور غير متطابقتين")
             else -> null
         }
