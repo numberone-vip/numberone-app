@@ -117,6 +117,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     var rentMode by remember { mutableStateOf(false) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
+    TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
 
     var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
     var telnyxBuyingBusy by remember { mutableStateOf(false) }
@@ -151,7 +152,6 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-        TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     LaunchedEffect(Unit) {
         vm.loadWallet()
         catalogLoading = true
