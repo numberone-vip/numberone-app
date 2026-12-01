@@ -31,6 +31,11 @@ object QrCode {
             }
             Bitmap.createBitmap(pixels, sizePx, sizePx, Bitmap.Config.ARGB_8888).asImageBitmap()
         } catch (e: Exception) {
+            android.util.Log.e(
+                "QrCode",
+                "generate failed: ${e.javaClass.simpleName} - ${e.message}",
+                e
+            )
             null
         }
     }
