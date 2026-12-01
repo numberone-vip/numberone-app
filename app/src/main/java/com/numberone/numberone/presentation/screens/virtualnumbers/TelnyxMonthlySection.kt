@@ -289,10 +289,7 @@ fun TelnyxPurchaseDialog(
                     state.isBuying.value = true
                     scope.launch {
                         runCatching {
-                            TelnyxClient.orderNumber(
-                                cc = state.selectedCountry.value,
-                                phoneNumber = num.phoneNumber,
-                                purchaseId = "telnyx-" + UUID.randomUUID().toString()
+                            TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = "telnyx-" + UUID.randomUUID()).toString()
                             )
                         }.onSuccess { res ->
                             if (res.ok || !res.phoneNumber.isNullOrBlank()) {
@@ -512,69 +509,4 @@ fun LazyListScope.telnyxMonthlyItems(
     }
 
     // ---------- أرقامي النشطة ----------
-    val owned = state.ownedActivity.value?.numbers.orEmpty()
-    if (owned.isNotEmpty()) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .height(18.dp)
-                            .background(NumberOneColors.GoldMid, RoundedCornerShape(2.dp))
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        tr("أرقامي الدائمة النشطة"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
-                        color = NumberOneColors.GoldLight
-                    )
-                }
-            }
-        }
-        items(
-            owned,
-            key = { "owned_" + it.id.ifBlank { it.phoneNumber } }
-        ) { num ->
-            val clipboard = LocalClipboardManager.current
-            NOCard {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            num.phoneNumber,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                textDirection = TextDirection.Ltr
-                            ),
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            (num.countryCode.ifBlank { "INTL" }) + " • " +
-                                (num.status.ifBlank { "active" }),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            clipboard.setText(AnnotatedString(num.phoneNumber))
-                            onMessage(tr("تم نسخ الرقم!"))
-                        },
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text(tr("نسخ"), fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-    }
-}	
+}
