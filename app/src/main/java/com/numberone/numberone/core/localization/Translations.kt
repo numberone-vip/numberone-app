@@ -952,7 +952,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "30 يوماً (720 ساعة)" to "30 days (720 hours)",
         "استئجار رقم دائم الآن" to "Rent a permanent number now",
         "هدية الترحيب لك" to "Your welcome gift",
-        "رقم ترحيبي مجاني هدية منا. لا يخصم من رصيدك." to "A free welcome gift number. It does not deduct from your balance.",
+        "🌍 اتصل بمن تحب في أي مكان حول العالم" to "A free welcome gift number. It does not deduct from your balance.",
         "نسخ الرقم" to "Copy number",
         "مجاني" to "Free",
         "لم يرد الطرف الآخر" to "The other party did not answer",
