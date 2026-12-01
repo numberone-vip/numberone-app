@@ -117,6 +117,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     var rentMode by remember { mutableStateOf(false) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
+    TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     var telnyxActivity by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxUserActivity?>(null) }
     var telnyxCountry by remember { mutableStateOf("US") }
     var telnyxNumbers by remember { mutableStateOf<List<com.numberone.numberone.data.remote.TelnyxAvailableNumber>>(emptyList()) }
@@ -322,14 +323,13 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
                 item {
             item {
-                TelnyxPurchaseDialog(state = telnyxState, onMessage = say, onWalletRefresh = { vm.loadWallet() })
                 TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null })
             }
                     BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
                 }
                 
                 if (rentMode) {
-                telnyxMonthlyItems(state = telnyxState, onMessage = say)
+                telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } })
             }
                 if (!rentMode && catalog.services.isNotEmpty()) {
                     item {

@@ -45,7 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.core.util.ErrorMapper
+import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.data.remote.TelnyxAvailableNumber
 import com.numberone.numberone.data.remote.TelnyxClient
 import com.numberone.numberone.data.remote.TelnyxUserActivity
@@ -115,7 +115,7 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
             state.errorText.value = null
             runCatching {
                 TelnyxClient.searchNumbers(
-                    countryCode = state.selectedCountry.value,
+                    cc = state.selectedCountry.value,
                     limit = TELNYX_NUMBERS_LIMIT,
                     areaCode = "",
                     contains = "",
@@ -290,7 +290,7 @@ fun TelnyxPurchaseDialog(
                     scope.launch {
                         runCatching {
                             TelnyxClient.orderNumber(
-                                countryCode = state.selectedCountry.value,
+                                cc = state.selectedCountry.value,
                                 phoneNumber = num.phoneNumber,
                                 purchaseId = "telnyx-" + UUID.randomUUID().toString()
                             )
