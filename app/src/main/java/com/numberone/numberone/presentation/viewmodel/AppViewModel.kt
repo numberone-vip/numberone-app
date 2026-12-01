@@ -179,15 +179,30 @@ class AppViewModel : ViewModel() {
 
     fun createShamTopUp() {
         val v = shamAmount.trim().toDoubleOrNull()
-        if (v == null || !v.isFinite() || v <= 0) { error = tr("أدخل مبلغاً صحيحاً"); return }
+        if (v == null || !v.isFinite() || v <= 0) {
+            error = tr("أدخل مبلغاً صحيحاً")
+            return
+        }
+
         val method = shamMethod
         run {
-            val repo = AppContainer.walletRepository
-            val id = repo.createShamCashTopUp(method, v).getOrThrow()
-            shamSelected = id
-            _shamAmount = ""
-            shamTopUps = repo.getMyShamCashTopUps().getOrThrow()
-            message = tr("تم إنشاء الطلب. حوّل المبلغ عبر شام كاش ثم ارفع صورة الإيصال لهذا الطلب.")
+            try {
+                val repo = AppContainer.walletRepository
+                val id = repo.createShamCashTopUp(method, v).getOrThrow()
+                shamSelected = id
+                _shamAmount = ""
+                shamTopUps = repo.getMyShamCashTopUps().getOrThrow()
+                message = tr("تم إنشاء الطلب. حوّل المبلغ عبر شام كاش ثم ارفع صورة الإيصال لهذا الطلب.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.numberone.numberone.core.log.AppLog.error(
+                    "Wallet",
+                    "Sham Cash top-up flow failed",
+                    e
+                )
+                throw e
+            }
         }
     }
 
