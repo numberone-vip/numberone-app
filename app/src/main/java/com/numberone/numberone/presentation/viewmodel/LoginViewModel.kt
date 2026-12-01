@@ -107,13 +107,14 @@ class LoginViewModel(
             uiState = uiState.copy(isLoading = true, errorMessage = null, notice = null)
             val result = userRepo.signUp(email, password)
             if (result.isSuccess) {
-                // Sign-up may open a session automatically; end it so the user lands on Sign-In.
-                runCatching { userRepo.signOut() }
-                uiState = LoginUiState(
-                    email = email,
-                    isRegistered = true,
-                    notice = tr("تم إنشاء حسابك بنجاح. سجّل الدخول للمتابعة (وإن وصلتك رسالة تأكيد على بريدك فأكّده أولاً).")
+                uiState = uiState.copy(
+                    isLoading = false,
+                    isLoginSuccess = true,
+                    password = "",
+                    confirmPassword = "",
+                    errorMessage = null
                 )
+                onSignedIn()
             } else {
                 uiState = uiState.copy(
                     isLoading = false,
