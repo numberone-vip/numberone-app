@@ -117,12 +117,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     var rentMode by remember { mutableStateOf(false) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
-    TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
-    var telnyxActivity by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxUserActivity?>(null) }
-    var telnyxCountry by remember { mutableStateOf("US") }
-    var telnyxNumbers by remember { mutableStateOf<List<com.numberone.numberone.data.remote.TelnyxAvailableNumber>>(emptyList()) }
-    var telnyxLoading by remember { mutableStateOf(false) }
-    var telnyxError by remember { mutableStateOf<String?>(null) }
+
     var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
     var telnyxBuyingBusy by remember { mutableStateOf(false) }
     val telnyxClip = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -296,7 +291,8 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     // Notifications float over the content and slide in from the top (never over the bottom tabs).
     Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
+        TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
+    Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = { if (!embedded) NOTopBar(title = tr("الأرقام الافتراضية"), onBack = onBack) },
             // Inside the main tabs the shell already handles the system bars.
@@ -322,11 +318,9 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 }
 
                 item {
-            item {
                 TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null })
             }
-                    BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
-                }
+            BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
                 
                 if (rentMode) {
                 telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } })
