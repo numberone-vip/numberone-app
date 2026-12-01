@@ -1,12 +1,12 @@
 // Issues SIP login details for one outbound call. Called by the signed-in app before each call.
 // The carrier password lives only in Supabase secrets; it is returned to a signed-in user with
-// enough balance to start a call (or an active trial session), and never logged.
+// enough balance to start a call, and never logged.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-// Minimum wallet balance (USDT) to start a paid call.
+// Minimum wallet balance (USDT) to start a call. The lowest per-minute rate in the app is 0.05.
 const MIN_BALANCE_USDT = 0.50;
 
 Deno.serve(async (req) => {
@@ -38,9 +38,9 @@ Deno.serve(async (req) => {
 
   let body: { action?: string } = {};
   try { body = await req.json(); } catch { /* empty body is handled below */ }
-  if (body.action !== "start") return json({ ok: false, error: "Unsupported action" }, 400);
+  if (body?.action !== "start") return json({ ok: false, error: "Unsupported action" }, 400);
 
-  // Check the balance or an active trial session server-side.
+  // Check the balance server-side. The client is never trusted for this.
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: wallet, error: walletError } = await admin
     .from("wallets")
@@ -52,21 +52,8 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "Service temporarily unavailable" }, 500);
   }
   const balance = Number(wallet?.balance ?? 0);
-
-  if (balance < MIN_BALANCE_USDT) {
-    // Allow if the user has an active unsettled trial call session started via bitcall_start_trial_call
-    const { data: trialSession } = await admin
-      .from("bitcall_call_sessions")
-      .select("call_ref")
-      .eq("user_id", userData.user.id)
-      .eq("is_trial", true)
-      .eq("settled", false)
-      .limit(1)
-      .maybeSingle();
-
-    if (!trialSession) {
-      return json({ ok: false, error: "Insufficient balance for a call" }, 402);
-    }
+  if (!(balance >= MIN_BALANCE_USDT)) {
+    return json({ ok: false, error: "Insufficient balance for a call" }, 402);
   }
 
   return json({ ok: true, username: sipUser, password: sipPass, domain: sipDomain, port: sipPort });
