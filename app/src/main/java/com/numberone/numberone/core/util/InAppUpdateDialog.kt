@@ -121,11 +121,50 @@ fun InAppUpdateDialog() {
                 Button(
                     enabled = !downloading,
                     onClick = {
-                        val existing = File(context.cacheDir, "updates/${ApkDownloadScheduler.apkFileName(info.code)}").takeIf { isValidApkFile(it) }
+                        val existing = apkFile
                         if (existing != null && isValidApkFile(existing)) {
                             installApk(existing)
                         } else {
-                            ApkDownloadScheduler.enqueue(context, APK_URL, info.code)
+                            scope.launch {
+                                downloading = true; progress = 0; errorMsg = null
+                                try {
+                                    val downloaded = withContext(Dispatchers.IO) {
+                                        val dir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
+                                        val tmp = File(dir, "NumberOne-update-v${info.code}.apk.part")
+                                        val out = File(dir, "NumberOne-update-v${info.code}.apk")
+                                        val conn = (URL(APK_URL).openConnection() as HttpURLConnection).apply {
+                                            connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
+                                        }
+                                        try {
+                                            if (conn.responseCode != HttpURLConnection.HTTP_OK) throw Exception("تعذر تنزيل ملف التحديث")
+                                            val total = conn.contentLengthLong
+                                            var bytes = 0L
+                                            conn.inputStream.use { input ->
+                                                tmp.outputStream().buffered().use { output ->
+                                                    val buf = ByteArray(8192)
+                                                    while (true) {
+                                                        val n = input.read(buf)
+                                                        if (n == -1) break
+                                                        output.write(buf, 0, n)
+                                                        bytes += n
+                                                        if (total > 0) {
+                                                            val pct = ((bytes * 100) / total).toInt().coerceIn(0, 100)
+                                                            scope.launch { progress = pct }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (!isValidApkFile(tmp)) throw Exception("الملف غير مكتمل")
+                                            if (out.exists()) out.delete()
+                                            if (!tmp.renameTo(out)) throw Exception("تعذر تجهيز التحديث")
+                                            out
+                                        } finally { conn.disconnect() }
+                                    }
+                                    apkFile = downloaded; progress = 100; installApk(downloaded)
+                                } catch (e: Exception) {
+                                    errorMsg = e.message ?: "حدث خطأ أثناء التنزيل"
+                                } finally { downloading = false }
+                            }
                         }
                     }
                 ) {
