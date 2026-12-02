@@ -291,7 +291,7 @@ fun CallsTab(
                     ownedNums.forEach { numItem ->
                         val activeNum = selectedCaller == numItem.phoneNumber
                         Surface(onClick = { onSelectCaller(numItem.phoneNumber) }, shape = RoundedCornerShape(12.dp), color = if (activeNum) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (activeNum) NumberOneColors.GoldMid else MaterialTheme.colorScheme.outlineVariant)) {
-                            Text("${countryFlagEmoji(numItem.countryCode)} ${numItem.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (activeNum) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                            Text("👑 ${numItem.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (activeNum) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
                     }
                 }
@@ -508,7 +508,7 @@ fun MessagesTab(
                             border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.45f))
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text("${countryFlagEmoji(n.countryCode)} ${n.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
+                                Text("👑 ${n.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
                                 Icon(Icons.Filled.ContentCopy, null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(14.dp))
                             }
                         }
