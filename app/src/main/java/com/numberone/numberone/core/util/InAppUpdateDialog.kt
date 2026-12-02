@@ -21,8 +21,8 @@ import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val VERSION_URL = "https://github.io"
-private const val APK_URL = "https://github.io"
+private const val VERSION_URL = "https://vip.numberone-vip.aclclouds.online/version.json"
+private const val APK_URL = "https://vip.numberone-vip.aclclouds.online/NumberOne.apk"
 
 private data class RemoteVersionInfo(val code: Long, val name: String, val force: Boolean, val notes: String)
 
