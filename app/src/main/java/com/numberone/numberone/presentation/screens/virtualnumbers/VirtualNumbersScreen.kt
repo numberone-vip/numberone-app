@@ -564,7 +564,7 @@ private fun BalanceHeader(balance: Double, currency: String) {
             fontWeight = FontWeight.Black
         )
         Text(
-            tr("استقبل رموز التحقق على رقم مؤقت. يُخصم السعر من رصيد محفظتك فقط عند الشراء."),
+            tr("استقبل رموز التحقق على رقم مؤقت. لا يُخصم السعر نهائياً إلا عند نجاح العملية ووصول الكود، ويُسترد المبلغ تلقائياً إذا لم تصل الرسالة."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
