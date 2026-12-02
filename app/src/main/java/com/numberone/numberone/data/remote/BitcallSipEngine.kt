@@ -106,8 +106,7 @@ class BitcallSipEngine {
             } catch (_: Exception) {
                 // The socket may already be gone; closing it below is enough.
             } finally {
-                runCatching { sendCancel(s) }
-                    runCatching { s.sock?.close() }
+                runCatching { s.sock?.close() }
                 runCatching { s.media?.close() }
             }
         }

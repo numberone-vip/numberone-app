@@ -176,7 +176,7 @@ fun TelnyxModeHeader(
                 tabs.forEach { (monthlyTab, label) ->
                     val selected = isMonthly == monthlyTab
                     Surface(
-                                        onClick = { onSelectMode(monthlyTab) },
+                        onClick = { onSelectMode(monthlyTab) },
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) NumberOneColors.GoldMid else Color.Transparent,
                         modifier = Modifier.weight(1f)
@@ -281,7 +281,6 @@ fun TelnyxPurchaseDialog(
             }
         },
         confirmButton = {
-            val stableOrderKey = androidx.compose.runtime.remember(num.phoneNumber) { "telnyx-" + UUID.randomUUID().toString() }
             Button(
                 enabled = !state.isBuying.value,
                 shape = RoundedCornerShape(16.dp),
@@ -293,7 +292,7 @@ fun TelnyxPurchaseDialog(
                     state.isBuying.value = true
                     scope.launch {
                         runCatching {
-                            TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = stableOrderKey)
+                            TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = "telnyx-" + UUID.randomUUID().toString())
                         }.onSuccess { res ->
                             if (res.ok || !res.phoneNumber.isNullOrBlank()) {
                                 state.numberToBuy.value = null

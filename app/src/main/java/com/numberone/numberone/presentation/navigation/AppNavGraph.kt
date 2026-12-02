@@ -108,7 +108,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             AccessCodeScreen(
                 vm = appViewModel,
                 onBack = { navController.popBackStack() },
-                onDone = { navController.navigate(AppRoutes.SUBSCRIPTION) { popUpTo(AppRoutes.ACCESS_CODE) { inclusive = true } } }
+                onDone = { navController.navigate(AppRoutes.SUBSCRIPTION) }
             )
         }
         composable(AppRoutes.HOME) {
@@ -117,7 +117,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 engagementVm = engagementViewModel,
                 userEmail = currentUser?.email,
                 isAdmin = isAdmin,
-                onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
+                onNavigate = { route -> navController.navigate(route) },
                 onLogout = { signOutToLogin() }
             )
         }

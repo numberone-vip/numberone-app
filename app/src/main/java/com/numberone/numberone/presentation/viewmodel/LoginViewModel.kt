@@ -85,7 +85,7 @@ class LoginViewModel(
                 errorMessage = if (result.isFailure) ErrorMapper.toUserMessage(error) else null
             )
             // Bind this device's FCM token to the new session right away (Home also retries).
-            if (result.isSuccess) runCatching { onSignedIn() }
+            if (result.isSuccess) onSignedIn()
         }
     }
 

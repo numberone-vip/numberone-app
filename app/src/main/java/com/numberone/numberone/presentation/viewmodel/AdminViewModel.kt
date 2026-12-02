@@ -152,7 +152,7 @@ class AdminViewModel(
     fun saveService(draft: ServiceDraft) = run {
         adminRepo.upsertService(draft).getOrThrow()
         message = if (draft.id == null) tr("تمت إضافة الخدمة") else tr("تم حفظ الخدمة")
-        reload()
+        services = adminRepo.listServices().getOrThrow()
     }
 
     fun setServiceActive(service: AdminService, active: Boolean) = run {
@@ -168,13 +168,13 @@ class AdminViewModel(
             )
         ).getOrThrow()
         message = if (active) tr("تم تفعيل الخدمة") else tr("تم تعطيل الخدمة")
-        reload()
+        services = adminRepo.listServices().getOrThrow()
     }
 
     fun deleteService(id: String) = run {
         adminRepo.deleteService(id).getOrThrow()
         message = tr("تم حذف الخدمة")
-        reload()
+        services = adminRepo.listServices().getOrThrow()
     }
 
     // ---- Users & wallets -----------------------------------------------------

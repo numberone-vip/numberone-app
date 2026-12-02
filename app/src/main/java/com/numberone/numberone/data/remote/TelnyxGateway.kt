@@ -155,7 +155,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                     if (buying) return@Button
                     buying = true; buyErr = null
                     scope.launch {
-                        runCatching { TelnyxClient.orderNumber(item.countryCode, item.phoneNumber, orderKey) }
+                        runCatching { TelnyxClient.orderNumber(item.countryCode, item.phoneNumber, "telnyx-${UUID.randomUUID()}") }
                             .onSuccess { r -> if (r.ok && !r.phoneNumber.isNullOrBlank()) { selected = null; buying = false; onPurchased(r.phoneNumber) } else { buyErr = r.error ?: tr("تعذّر إتمام الشراء حالياً"); buying = false } }
                             .onFailure { buyErr = ErrorMapper.toUserMessage(it); buying = false }
                     }
