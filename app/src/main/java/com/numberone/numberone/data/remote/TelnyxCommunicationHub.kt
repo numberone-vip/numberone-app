@@ -514,8 +514,9 @@ fun MessagesTab(
                                 }
                             }
                         }
-                        OutlinedTextField(value = toPhone, onValueChange = { toPhone = it }, label = { Text(tr("رقم المستلم (صيغة E.164 مثل +1...)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = toPhone, onValueChange = { toPhone = it }, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr), label = { Text(tr("رقم المستلم (صيغة E.164 مثل +1...)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = smsText, onValueChange = { if (it.length <= 1600) smsText = it }, label = { Text(tr("نص الرسالة (حتى 1600 حرف)")) }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                    Text("0.35 USDT  •  ${smsText.length}/1600", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     statusMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 }
@@ -530,7 +531,16 @@ fun MessagesTab(
                             scope.launch {
                                 TelnyxClient.sendSms(selectedFrom, toPhone.trim().replace(" ", "").replace("-", "").let { if (it.startsWith("+")) it else "+$it" }, smsText)
                                     .onSuccess { sending = false; smsText = ""; composeOpen = false; onClearInitialRecipient(); onRefreshAll() }
-                                    .onFailure { err -> sending = false; statusMsg = err.message ?: tr("تعذر إرسال الرسالة") }
+                                    .onFailure { err -> sending = false; val raw = err.message.orEmpty()
+                                    val mainLine = raw.lineSequence().firstOrNull { !it.startsWith("URL:") && !it.startsWith("Headers:") }.orEmpty().trim()
+                                    statusMsg = when {
+                                        raw.contains("alphanumeric sender ID", ignoreCase = true) ->
+                                            tr("تعذر الإرسال إلى هذه الوجهة حالياً — تم استرجاع الرصيد لمحفظتك")
+                                        mainLine.contains("error") && mainLine.contains(":") ->
+                                            mainLine.substringAfter("error").substringAfter(":").trim(' ', '"', '{', '}')
+                                        mainLine.isNotBlank() -> mainLine
+                                        else -> tr("تعذر إرسال الرسالة")
+                                    }
                             }
                         }
                     ) { Text(if (sending) tr("جارٍ الإرسال...") else tr("إرسال الآن")) }
