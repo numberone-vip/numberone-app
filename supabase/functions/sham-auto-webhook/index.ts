@@ -51,6 +51,7 @@ Deno.serve(async (req) => {
       .filter((n) => Number.isFinite(n) && n > 0),
   )].slice(0, 5);
   if (candidates.length === 0) return json({ status: "ignored", reason: "no_amount" });
+  if (candidates.length > 1) return json({ status: "ignored", reason: "ambiguous_multiple_amounts" });
 
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
