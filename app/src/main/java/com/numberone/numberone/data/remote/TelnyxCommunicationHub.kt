@@ -162,7 +162,7 @@ fun CallsTab(
     }
 
     LaunchedEffect(calling, statusText) { if (!calling && !statusText.isNullOrBlank()) { delay(300L); statusText = ""; subTab = 0 } }
-    DisposableEffect(Unit) { onDispose { sipEngine.stopCall() } }
+    DisposableEffect(Unit) { onDispose { settleAndEnd("navigate_away") } }
     LaunchedEffect(hasContacts) { if (hasContacts) contacts = loadDeviceContacts(ctx) }
     LaunchedEffect(connected) {
         if (!connected) return@LaunchedEffect
@@ -447,7 +447,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                             Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = successColor(), modifier = Modifier.size(20.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(c.description.ifBlank { tr("مكالمة صوتية دولية") }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${c.createdAt.take(16).replace("T", " ")} • ${formatAmount(c.amount)} ${c.currency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${com.numberone.numberone.core.components.formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -589,7 +589,7 @@ fun MessagesTab(
                                     }, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ"), modifier = Modifier.size(16.dp)) }
                                 }
                                 Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                                if (msg.createdAt.isNotBlank()) Text(msg.createdAt.take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (msg.createdAt.isNotBlank()) Text(com.numberone.numberone.core.components.formatDateTime(msg.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
