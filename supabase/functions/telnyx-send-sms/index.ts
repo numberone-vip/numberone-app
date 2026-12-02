@@ -4,7 +4,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
-const SMS_COST_USDT = 0.35;
+const SMS_COST_USDT = 0.05;
 const MAX_PER_MINUTE = 10;
 
 Deno.serve(async (req) => {
