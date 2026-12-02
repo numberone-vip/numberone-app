@@ -510,7 +510,7 @@ fun MessagesTab(
                             ownedNumbers.forEach { item ->
                                 val sel = selectedFrom == item.phoneNumber
                                 Surface(onClick = { selectedFrom = item.phoneNumber }, shape = RoundedCornerShape(10.dp), color = if (sel) androidx.compose.ui.graphics.Color(0xFFD4AF37) else MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text(item.phoneNumber, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (sel) androidx.compose.ui.graphics.Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                    Text(ltr(item.phoneNumber), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (sel) androidx.compose.ui.graphics.Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                                 }
                             }
                         }
@@ -528,7 +528,7 @@ fun MessagesTab(
                             sending = true
                             statusMsg = null
                             scope.launch {
-                                TelnyxClient.sendSms(selectedFrom, toPhone, smsText)
+                                val cleanTo = toPhone.trim().replace(" ", "").replace("-", "").let { if (it.startsWith("+")) it else "+$it" }; TelnyxClient.sendSms(selectedFrom, cleanTo, smsText)
                                     .onSuccess { sending = false; smsText = ""; composeOpen = false; onClearInitialRecipient(); onRefreshAll() }
                                     .onFailure { err -> sending = false; statusMsg = err.message ?: tr("تعذر إرسال الرسالة") }
                             }
