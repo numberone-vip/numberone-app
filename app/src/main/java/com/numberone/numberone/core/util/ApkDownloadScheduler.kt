@@ -11,9 +11,9 @@ import androidx.work.workDataOf
 object ApkDownloadScheduler {
     const val WORK_NAME = "apk-update"
 
-    fun apkFileName(versionCode: Int): String = "NumberOne-update-v$versionCode.apk"
+    fun apkFileName(versionCode: Long): String = "NumberOne-update-v$versionCode.apk"
 
-    fun enqueue(context: Context, url: String, versionCode: Int) {
+    fun enqueue(context: Context, url: String, versionCode: Long) {
         val request = OneTimeWorkRequestBuilder<ApkDownloadWorker>()
             .setInputData(
                 workDataOf(
