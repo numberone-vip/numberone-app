@@ -325,7 +325,8 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 
                 if (rentMode) {
                 telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } })
-            }
+            } else {
+
                 if (!rentMode && catalog.services.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -437,7 +438,8 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
+            
+            }}
         }
             }
         TopSnackbarHost(
