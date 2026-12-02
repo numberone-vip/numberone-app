@@ -55,7 +55,7 @@ class MainActivity : FragmentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     AppAlertMonitor.checkAndNotify(this@MainActivity)
-                    delay(20_000L)
+                    delay(60_000L)
                 }
             }
         }
