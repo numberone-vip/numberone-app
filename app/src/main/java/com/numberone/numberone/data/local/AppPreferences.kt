@@ -51,7 +51,7 @@ class AppPreferences(
     val appLanguage: Flow<AppLanguage> =
         preferencesFlow.map { preferences ->
             AppLanguage.fromLanguageCode(
-                preferences[LANGUAGE_KEY] ?: "en"
+                preferences[LANGUAGE_KEY] ?: "ar"
             )
         }
 

@@ -66,7 +66,7 @@ fun LoginScreen(
     val palette = authPalette()
     val scope = rememberCoroutineScope()
     val prefs = AppContainer.appPreferences
-    val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ENGLISH)
+    val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val activity = remember(context) { context.findActivity() as? FragmentActivity }

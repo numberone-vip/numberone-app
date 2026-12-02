@@ -61,7 +61,7 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            val language by AppContainer.appPreferences.appLanguage.collectAsState(initial = AppLanguage.ENGLISH)
+            val language by AppContainer.appPreferences.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
             val theme by AppContainer.appPreferences.appTheme.collectAsState(initial = "system")
             val dark = when (theme) {
                 "dark" -> true

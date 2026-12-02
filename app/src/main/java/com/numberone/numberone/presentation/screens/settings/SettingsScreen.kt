@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? = null) {
     val scope = rememberCoroutineScope()
     val prefs = AppContainer.appPreferences
-    val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ENGLISH)
+    val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
     val theme by prefs.appTheme.collectAsState(initial = "dark")
 
     val myUserId = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
