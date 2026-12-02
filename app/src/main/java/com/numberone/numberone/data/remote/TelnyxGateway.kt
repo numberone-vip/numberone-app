@@ -137,7 +137,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
     }
     LaunchedEffect(filter, numType) { load(filter) }
     selected?.let { item ->
-        val orderKey = remember(item.phoneNumber) { orderKey }
+        val orderKey = remember(item.phoneNumber) { "telnyx-${UUID.randomUUID()}" }
         AlertDialog(
             onDismissRequest = { if (!buying) { selected = null; buyErr = null } },
             title = { Text(tr("تأكيد شراء الرقم السحابي"), fontWeight = FontWeight.Black) },

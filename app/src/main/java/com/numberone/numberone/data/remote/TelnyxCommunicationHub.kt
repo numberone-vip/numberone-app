@@ -528,7 +528,7 @@ fun MessagesTab(
                             sending = true
                             statusMsg = null
                             scope.launch {
-                                val cleanTo = toPhone.trim().replace(" ", "").replace("-", "").let { if (it.startsWith("+")) it else "+$it" }; TelnyxClient.sendSms(selectedFrom, cleanTo, smsText)
+                                TelnyxClient.sendSms(selectedFrom, toPhone.trim().replace(" ", "").replace("-", "").let { if (it.startsWith("+")) it else "+$it" }, smsText)
                                     .onSuccess { sending = false; smsText = ""; composeOpen = false; onClearInitialRecipient(); onRefreshAll() }
                                     .onFailure { err -> sending = false; statusMsg = err.message ?: tr("تعذر إرسال الرسالة") }
                             }
