@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.Data
 import androidx.work.WorkerParameters
 import java.io.File
+import java.io.FileInputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -49,8 +50,15 @@ class ApkDownloadWorker(
                 }
             }
 
+            if (!isApkFile(temp)) {
+                temp.delete()
+                return Result.retry()
+            }
             if (target.exists()) target.delete()
-            temp.renameTo(target)
+            if (!temp.renameTo(target)) {
+                temp.delete()
+                return Result.retry()
+            }
             Result.success(Data.Builder().putString(KEY_PATH, target.absolutePath).build())
         } catch (e: IOException) {
             temp.delete()
@@ -58,6 +66,14 @@ class ApkDownloadWorker(
         } finally {
             conn?.disconnect()
         }
+    }
+
+    private fun isApkFile(file: File): Boolean {
+        if (!file.exists() || file.length() <= 1024L * 1024L) return false
+        return runCatching {
+            val header = ByteArray(2)
+            FileInputStream(file).use { it.read(header) == 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte() }
+        }.getOrDefault(false)
     }
 
     companion object {
