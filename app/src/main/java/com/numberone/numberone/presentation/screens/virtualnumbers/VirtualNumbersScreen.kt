@@ -340,9 +340,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 }
                 if (!rentMode) { item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) } }
                 val blockedTempServices = setOf("whatsapp", "openai", "chatgpt", "paypal", "google", "gmail", "apple", "microsoft", "outlook", "amazon", "aws", "binance", "bybit", "okx", "wise", "payoneer", "revolut", "stripe")
-        val filteredTempServices = remember(catalog.services) {
-            catalog.services.filter { s -> blockedTempServices.none { b -> s.code.lowercase().contains(b) || s.name.lowercase().contains(b) } }
-        }
+        val filteredTempServices = catalog.services.filter { s -> blockedTempServices.none { b -> s.code.lowercase().contains(b) || s.name.lowercase().contains(b) } }
         if (!rentMode) item { ServicePicker(service = selectedService, totalCount = filteredTempServices.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
 
                 item {
