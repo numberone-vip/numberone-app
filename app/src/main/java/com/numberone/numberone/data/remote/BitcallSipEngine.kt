@@ -102,7 +102,7 @@ class BitcallSipEngine {
         s.job?.cancel()
         ioScope.launch {
             try {
-                if (s.answered) sendBye(s) else if (s.inviteBranch.isNotEmpty()) sendCancel(s); runCatching { sendCancel(s) }
+                if (s.answered) sendBye(s) else if (s.inviteBranch.isNotEmpty()) sendCancel(s)
             } catch (_: Exception) {
                 // The socket may already be gone; closing it below is enough.
             } finally {
@@ -342,8 +342,8 @@ class BitcallSipEngine {
         "Via: SIP/2.0/TCP ${s.localIp}:${s.localSipPort};rport;branch=$branch\r\n"
 
     private fun fromHeader(s: CallSession): String {
-        val identity = s.creds.callerId?.takeIf { it.isNotBlank() } ?: s.creds.username
-        return ";tag=${s.localTag}"
+        val user = s.creds.callerId?.takeIf { it.isNotBlank() } ?: s.creds.username
+        return "<sip:$user@${s.creds.domain}>;tag=${s.localTag}"
     }
 
     private fun toHeader(s: CallSession, tag: String) =
