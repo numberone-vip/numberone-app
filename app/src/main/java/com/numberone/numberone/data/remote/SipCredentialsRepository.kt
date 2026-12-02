@@ -32,11 +32,18 @@ private data class SipSessionResponse(
 class SipCredentialsRepository {
     private val supabase = SupabaseClientProvider.client
 
-    /** Requests credentials for one outbound call from the `bitcall-sip-session` Edge Function. */
-    suspend fun fetch(): Result<SipCredentials> = runCatching {
+    /**
+     * Requests credentials for one outbound call from the `bitcall-sip-session` Edge Function.
+     * [callerId] is the outbound number the user chose. Empty means the shared line.
+     * The server must verify that the number belongs to the user before using it.
+     */
+    suspend fun fetch(callerId: String = ""): Result<SipCredentials> = runCatching {
         val response = supabase.functions.invoke(
             function = "bitcall-sip-session",
-            body = buildJsonObject { put("action", "start") },
+            body = buildJsonObject {
+                put("action", "start")
+                put("caller_id", callerId)
+            },
         ).body<SipSessionResponse>()
         val username = response.username
         val password = response.password
