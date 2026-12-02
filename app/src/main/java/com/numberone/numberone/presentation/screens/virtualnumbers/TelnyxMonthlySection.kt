@@ -176,8 +176,7 @@ fun TelnyxModeHeader(
                 tabs.forEach { (monthlyTab, label) ->
                     val selected = isMonthly == monthlyTab
                     Surface(
-                        val stableOrderKey = androidx.compose.runtime.remember(num.phoneNumber) { "telnyx-" + UUID.randomUUID().toString() }
-                onClick = { onSelectMode(monthlyTab) },
+                                        onClick = { onSelectMode(monthlyTab) },
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) NumberOneColors.GoldMid else Color.Transparent,
                         modifier = Modifier.weight(1f)
