@@ -59,6 +59,7 @@ android {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
 
+        resourceConfigurations += listOf("ar", "en")
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -207,7 +208,6 @@ dependencies {
     // Kotlin
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
-    implementation("com.github.team-telnyx:telnyx-webrtc-android:v1.2.21-alpha")
 
     // Testing
     testImplementation(libs.junit)
