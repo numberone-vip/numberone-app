@@ -497,59 +497,93 @@ fun MessagesTab(
     LaunchedEffect(Unit) { onRefreshAll() }
 
     if (composeOpen) {
-        AlertDialog(
-            onDismissRequest = { if (!sending) { composeOpen = false; onClearInitialRecipient() } },
-            title = { Text(tr("إرسال رسالة SMS دولية"), fontWeight = FontWeight.Black) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (ownedNumbers.isEmpty()) {
-                        Text(tr("تحتاج إلى رقم شهري نشط لإرسال رسائل SMS. يمكنك شراء رقم من قسم الأرقام الدولية."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                    } else {
-                        Text(tr("الرقم المُرسل:"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                            ownedNumbers.forEach { item ->
-                                val sel = selectedFrom == item.phoneNumber
-                                Surface(onClick = { selectedFrom = item.phoneNumber }, shape = RoundedCornerShape(10.dp), color = if (sel) androidx.compose.ui.graphics.Color(0xFFD4AF37) else MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text(ltr(item.phoneNumber), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (sel) androidx.compose.ui.graphics.Color(0xFF0B0E14) else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+            val normalizedRecipient = toPhone.trim().replace(" ", "").replace("-", "").let { if (it.isBlank() || it.startsWith("+")) it else "+$it" }
+            val isValidRecipient = Regex("^\\+[1-9]\\d{6,14}$").matches(normalizedRecipient)
+            fun formatCleanSmsError(err: Throwable): String {
+                if (err is java.io.IOException) return "تعذر الاتصال بالخادم، حاول مرة أخرى"
+                val raw = err.message.orEmpty()
+                val isRefunded = raw.contains("\"refunded\":true") || raw.contains("\"refunded\": true")
+                val suffix = if (isRefunded) " — تم استرجاع المبلغ لمحفظتك" else ""
+                return when {
+                    raw.contains("alphanumeric sender ID", ignoreCase = true) ->
+                        "الوجهة غير مدعومة حالياً للإرسال$suffix"
+                    raw.contains("insufficient", ignoreCase = true) ->
+                        "رصيد المحفظة غير كافٍ لإرسال الرسالة"
+                    raw.contains("429") ->
+                        "تجاوزت الحد المسموح للرسائل في الدقيقة، انتظر قليلاً"
+                    else -> "تعذر إرسال الرسالة$suffix"
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { if (!sending) { composeOpen = false; onClearInitialRecipient() } },
+                title = { Text(tr("إرسال رسالة SMS دولية"), fontWeight = FontWeight.Black) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (ownedNumbers.isEmpty()) {
+                            Text(tr("لا تملك أي رقم نشط بعد. اشترِ رقماً أولاً لإرسال SMS."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        } else {
+                            Text(tr("اختر الرقم المرسل:"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                ownedNumbers.forEach { item ->
+                                    val sel = selectedFrom == item.phoneNumber
+                                    Surface(
+                                        onClick = { selectedFrom = item.phoneNumber },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (sel) androidx.compose.ui.graphics.Color(0xFF04AF37) else MaterialTheme.colorScheme.surfaceVariant
+                                    ) {
+                                        Text(
+                                            item.phoneNumber,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (sel) androidx.compose.ui.graphics.Color(0xFF060E14) else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { OutlinedTextField(value = toPhone, onValueChange = { toPhone = it }, label = { Text(tr("رقم المستلم (صيغة E.164 مثل +1...)")) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
-                        OutlinedTextField(value = smsText, onValueChange = { if (it.length <= 1600) smsText = it }, label = { Text(tr("نص الرسالة (حتى 1600 حرف)")) }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
-                    Text("0.35 USDT  •  ${smsText.length}/1600", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(
+                            value = toPhone,
+                            onValueChange = { toPhone = it },
+                            label = { Text(tr("رقم المستلم (صيغة E.164 مثل +12025550143)")) },
+                            textStyle = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                            isError = toPhone.isNotBlank() && !isValidRecipient,
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = smsText,
+                            onValueChange = { smsText = it.take(1600) },
+                            label = { Text(tr("نص الرسالة (حتى 1600 حرف)")) },
+                            minLines = 2,
+                            maxLines = 4,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${smsText.length} / 1600",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (smsText.length >= 1600) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        statusMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     }
-                    statusMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                }
-            },
-            confirmButton = {
-                if (ownedNumbers.isNotEmpty()) {
-                    Button(
-                        enabled = !sending && selectedFrom.isNotBlank() && toPhone.isNotBlank() && smsText.isNotBlank(),
-                        onClick = {
-                            sending = true
-                            statusMsg = null
-                            scope.launch {
-                                TelnyxClient.sendSms(selectedFrom, toPhone.trim().replace(" ", "").replace("-", "").let { if (it.startsWith("+")) it else "+$it" }, smsText)
-                                    .onSuccess { sending = false; smsText = ""; composeOpen = false; onClearInitialRecipient(); onRefreshAll() }
-                                    .onFailure { err -> sending = false; val raw = err.message.orEmpty()
-                                    val mainLine = raw.lineSequence().firstOrNull { !it.startsWith("URL:") && !it.startsWith("Headers:") }.orEmpty().trim()
-                                    statusMsg = when {
-                                        raw.contains("alphanumeric sender ID", ignoreCase = true) ->
-                                            tr("تعذر الإرسال إلى هذه الوجهة حالياً — تم استرجاع الرصيد لمحفظتك")
-                                        mainLine.contains("error") && mainLine.contains(":") ->
-                                            mainLine.substringAfter("error").substringAfter(":").trim { it == ' ' || it == '"' || it == '{' || it == '}' }
-                                        mainLine.isNotBlank() -> mainLine
-                                        else -> tr("تعذر إرسال الرسالة")
-                                    }
+                },
+                confirmButton = {
+                    if (ownedNumbers.isNotEmpty()) {
+                        Button(
+                            enabled = !sending && selectedFrom.isNotBlank() && isValidRecipient && smsText.isNotBlank(),
+                            onClick = {
+                                sending = true
+                                statusMsg = null
+                                scope.launch {
+                                    TelnyxClient.sendSms(selectedFrom, normalizedRecipient, smsText)
+                                        .onSuccess { sending = false; smsText = ""; composeOpen = false; onClearInitialRecipient(); onRefreshAll() }
+                                        .onFailure { err -> sending = false; statusMsg = tr(formatCleanSmsError(err)) }
+                                }
                             }
-                        }
+                        ) { Text(if (sending) tr("جاري الإرسال...") else tr("إرسال الآن")) }
                     }
-                            }
-                        }
-                        ) { Text(if (sending) tr("جارٍ الإرسال...") else tr("إرسال الآن")) }
-                }
-            },
-            dismissButton = { TextButton(onClick = { if (!sending) { composeOpen = false; onClearInitialRecipient() } }) { Text(tr("إلغاء")) } }
+                },
+                dismissButton = { TextButton(onClick = { if (!sending) { composeOpen = false; onClearInitialRecipient() } }) { Text(tr("إلغاء")) } }
         )
     }
 
