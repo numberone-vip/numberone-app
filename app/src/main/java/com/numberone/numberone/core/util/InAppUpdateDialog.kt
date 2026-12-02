@@ -103,7 +103,7 @@ fun InAppUpdateDialog() {
         AlertDialog(
             onDismissRequest = { if (canDismiss) dismissed = true },
             properties = DialogProperties(dismissOnBackPress = canDismiss, dismissOnClickOutside = canDismiss),
-            title = { Text("يتوفر تحديث جديد") },
+            title = { Text(tr("يتوفر تحديث جديد")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("الإصدار ${info.name}")
@@ -176,7 +176,7 @@ fun InAppUpdateDialog() {
                 }
             },
             dismissButton = {
-                if (canDismiss) TextButton(onClick = { dismissed = true }) { Text("لاحقاً") }
+                if (canDismiss) TextButton(onClick = { dismissed = true }) { Text(tr("لاحقاً")) }
             }
         )
     }

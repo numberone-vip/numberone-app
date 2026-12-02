@@ -538,8 +538,12 @@ fun copiedToast(context: Context) {
 @Composable
 fun ExpiryBadge(expiry: String?, modifier: Modifier = Modifier) {
     if (expiry.isNullOrBlank()) return
-    val date = runCatching { LocalDate.parse(expiry.trim().take(10)) }.getOrNull()
-    val expired = date != null && date.isBefore(LocalDate.now())
+    val instant = runCatching { java.time.Instant.parse(expiry.trim()) }.getOrNull()
+        ?: runCatching { java.time.OffsetDateTime.parse(expiry.trim()).toInstant() }.getOrNull()
+    val date = instant?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()
+        ?: runCatching { LocalDate.parse(expiry.trim().take(10)) }.getOrNull()
+    val expired = if (instant != null) instant.isBefore(java.time.Instant.now())
+        else (date != null && date.isBefore(LocalDate.now()))
     val color = if (expired) dangerColor() else MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier,
@@ -565,7 +569,14 @@ fun ExpiryBadge(expiry: String?, modifier: Modifier = Modifier) {
 /** Compact, readable timestamp from an ISO string, e.g. "2026-11-20 10:30". */
 fun formatDateTime(raw: String?): String {
     if (raw.isNullOrBlank()) return "—"
-    return raw.trim().replace('T', ' ').take(16)
+    val s = raw.trim()
+    val instant = runCatching { java.time.Instant.parse(s) }.getOrNull()
+        ?: runCatching { java.time.OffsetDateTime.parse(s).toInstant() }.getOrNull()
+    if (instant != null) {
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        return instant.atZone(java.time.ZoneId.systemDefault()).format(fmt)
+    }
+    return s.replace('T', ' ').take(16)
 }
 
 /** Inline notice box. */
