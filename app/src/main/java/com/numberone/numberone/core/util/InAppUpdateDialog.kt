@@ -121,11 +121,11 @@ fun InAppUpdateDialog() {
                 Button(
                     enabled = !downloading,
                     onClick = {
-                        val existing = File(context.cacheDir, "updates/${ApkDownloadScheduler.apkFileName(info.versionCode)}").takeIf { isValidApkFile(it) }
+                        val existing = File(context.cacheDir, "updates/${ApkDownloadScheduler.apkFileName(info.code)}").takeIf { isValidApkFile(it) }
                         if (existing != null && isValidApkFile(existing)) {
                             installApk(existing)
                         } else {
-                            ApkDownloadScheduler.enqueue(context, APK_URL, info.versionCode)
+                            ApkDownloadScheduler.enqueue(context, APK_URL, info.code)
                         }
                     }
                 ) {
