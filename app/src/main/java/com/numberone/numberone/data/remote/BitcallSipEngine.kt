@@ -165,7 +165,6 @@ class BitcallSipEngine {
                 if (s.active && !s.answered) {
                     s.active = false
                     stopRing()
-                    runCatching { sendCancel(s) }
                     runCatching { s.sock?.close() }
                     emitState(s, onState, CallState.ERROR, "no answer")
                 }
