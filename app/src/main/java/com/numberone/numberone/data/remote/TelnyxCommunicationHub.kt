@@ -514,7 +514,7 @@ fun MessagesTab(
                                 }
                             }
                         }
-                        OutlinedTextField(value = toPhone, onValueChange = { toPhone = it }, textStyle = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr), label = { Text(tr("رقم المستلم (صيغة E.164 مثل +1...)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { OutlinedTextField(value = toPhone, onValueChange = { toPhone = it }, label = { Text(tr("رقم المستلم (صيغة E.164 مثل +1...)")) }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
                         OutlinedTextField(value = smsText, onValueChange = { if (it.length <= 1600) smsText = it }, label = { Text(tr("نص الرسالة (حتى 1600 حرف)")) }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
                     Text("0.35 USDT  •  ${smsText.length}/1600", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
