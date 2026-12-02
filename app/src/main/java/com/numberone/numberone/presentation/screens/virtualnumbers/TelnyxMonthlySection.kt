@@ -336,6 +336,31 @@ fun LazyListScope.telnyxMonthlyItems(
     state: TelnyxMonthlyState,
     onMessage: (String) -> Unit
 ) {
+    item {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = NumberOneColors.GoldMid.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(14.dp).fillMaxWidth()
+            ) {
+                Text(
+                    tr("👑 رقم دائم خاص بك وصالح لكل شيء"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Black,
+                    color = NumberOneColors.GoldLight
+                )
+                Text(
+                    tr("صالح لتفعيل جميع التطبيقات والمنصات والبنوك العالمية، مع استقبال وإرسال رسائل SMS والمكالمات الصوتية طوال فترة اشتراكك."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
     // ---------- عنوان القسم واختيار الدولة ----------
     item {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
