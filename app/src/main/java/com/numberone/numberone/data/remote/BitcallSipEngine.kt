@@ -574,7 +574,8 @@ class BitcallSipEngine {
                     val samples = (p.length - payloadOffset).coerceAtMost(outPcm.size)
                     for (i in 0 until samples) outPcm[i] = decode(pt, rcvBuf[payloadOffset + i])
                     track.write(outPcm, 0, samples)
-                } catch (_: java.net.SocketTimeoutException) {} catch (_: java.net.SocketException) { break } catch (_: java.net.SocketException) {
+            } catch (_: java.net.SocketTimeoutException) {
+            } catch (_: java.net.SocketException) {
                 break
             }
             }
