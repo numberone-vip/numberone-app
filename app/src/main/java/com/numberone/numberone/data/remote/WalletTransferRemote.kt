@@ -17,7 +17,7 @@ object WalletTransferRemote {
                 put("p_request_id", requestId)
             }
         )
-        Json.parseToJsonElement(raw).jsonObject
+        if (raw.contains("\"error\"")) error(raw)
         Unit
     }
 
