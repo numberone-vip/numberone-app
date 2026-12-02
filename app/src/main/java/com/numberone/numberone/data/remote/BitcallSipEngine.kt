@@ -316,6 +316,9 @@ class BitcallSipEngine {
         append("Call-ID: ${s.callId}\r\n")
         append("CSeq: ${s.cseq} INVITE\r\n")
         append("Contact: <sip:${s.creds.username}@${s.localIp}:${s.localSipPort};transport=tcp>\r\n")
+        s.creds.callerId?.takeIf { it.isNotBlank() }?.let { cid ->
+            append("P-Preferred-Identity: <sip:${cid}@${s.creds.domain}>\r\n")
+        }
         authHeader?.let { append("$it\r\n") }
         append("User-Agent: NumberOne\r\n")
         append("Content-Type: application/sdp\r\n")
@@ -338,7 +341,10 @@ class BitcallSipEngine {
     private fun viaLine(s: CallSession, branch: String) =
         "Via: SIP/2.0/TCP ${s.localIp}:${s.localSipPort};rport;branch=$branch\r\n"
 
-    private fun fromHeader(s: CallSession) = "<sip:${s.creds.username}@${s.creds.domain}>;tag=${s.localTag}"
+    private fun fromHeader(s: CallSession): String {
+        val identity = s.creds.callerId?.takeIf { it.isNotBlank() } ?: s.creds.username
+        return ";tag=${s.localTag}"
+    }
 
     private fun toHeader(s: CallSession, tag: String) =
         "<${inviteUri(s)}>" + if (tag.isNotEmpty()) ";tag=$tag" else ""
@@ -418,7 +424,7 @@ class BitcallSipEngine {
         val headers: List<Pair<String, String>>,
         val body: String,
     ) {
-        val statusCode: Int? = if (startLine.startsWith("SIP/2.0 ")) startLine.substring(8, 11).toIntOrNull() else null
+        val statusCode: Int? = if (startLine.startsWith("SIP/2.0 ") && startLine.length >= 11) startLine.substring(8, 11).toIntOrNull() else null
         val method: String = if (statusCode == null) startLine.substringBefore(' ') else ""
         val cseqMethod: String = header("cseq")?.trim()?.split(Regex("\\s+"))?.getOrNull(1).orEmpty()
 
@@ -526,6 +532,7 @@ class BitcallSipEngine {
         try {
             while (s.active) {
                 val read = rec.read(pcm, 0, 160)
+                if (read < 0) break
                 if (read != 160) continue
                 pkt[2] = (seq shr 8).toByte(); pkt[3] = seq.toByte()
                 pkt[4] = (ts shr 24).toByte(); pkt[5] = (ts shr 16).toByte(); pkt[6] = (ts shr 8).toByte(); pkt[7] = ts.toByte()

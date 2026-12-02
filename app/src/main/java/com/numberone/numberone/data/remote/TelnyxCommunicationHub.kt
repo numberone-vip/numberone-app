@@ -220,7 +220,7 @@ fun CallsTab(
                 else tr("المحاولة الأولى لهذا الرقم اليوم مجانية إن لم يُرد")
             }.orEmpty()
 
-            val creds = sipCreds.fetch().getOrElse { e ->
+            val creds = sipCreds.fetch(selectedCaller).getOrElse { e ->
                 settleAndEnd(tr("تعذّر إتمام المكالمة: ") + (e.message ?: ""))
                 return@launch
             }
@@ -266,6 +266,38 @@ fun CallsTab(
                 Text(tr("البوابة جاهزة"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = successColor())
             }
         }
+        val ownedNums = offer?.numbers.orEmpty()
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = NumberOneColors.GoldMid.copy(alpha = 0.10f),
+            border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.PhoneInTalk, null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(18.dp))
+                    Text(tr("خط الاتصال الصادر (Caller ID)"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight, modifier = Modifier.weight(1f))
+                    if (ownedNums.isEmpty()) {
+                        TextButton(onClick = onOpenBuyNumber, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text(tr("+ رقم شهري"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    val isPublic = selectedCaller.isBlank()
+                    Surface(onClick = { onSelectCaller("") }, shape = RoundedCornerShape(12.dp), color = if (isPublic) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (isPublic) NumberOneColors.GoldMid else MaterialTheme.colorScheme.outlineVariant)) {
+                        Text(tr("🌐 الخط العام"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (isPublic) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                    }
+                    ownedNums.forEach { numItem ->
+                        val activeNum = selectedCaller == numItem.phoneNumber
+                        Surface(onClick = { onSelectCaller(numItem.phoneNumber) }, shape = RoundedCornerShape(12.dp), color = if (activeNum) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (activeNum) NumberOneColors.GoldMid else MaterialTheme.colorScheme.outlineVariant)) {
+                            Text("${countryFlagEmoji(numItem.countryCode)} ${numItem.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (activeNum) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                    }
+                }
+            }
+        }
+
         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f), modifier = Modifier.fillMaxWidth()) {
             val subTabs = listOf(tr("لوحة الأرقام"), tr("السجل"), tr("جهات الاتصال"))
             Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -391,26 +423,128 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = NumberOneColo
 }
 
 @Composable
-fun MessagesTab(offer: TelnyxOffer?, activity: TelnyxUserActivity?, initialRecipient: String?, onClearInitialRecipient: () -> Unit, onOpenLegacySmsInbox: () -> Unit, onRefreshAll: () -> Unit) {
+fun MessagesTab(
+    offer: TelnyxOffer?,
+    activity: TelnyxUserActivity?,
+    initialRecipient: String?,
+    onClearInitialRecipient: () -> Unit,
+    onOpenLegacySmsInbox: () -> Unit,
+    onRefreshAll: () -> Unit
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ownedNumbers = offer?.numbers.orEmpty()
+    val messages = activity?.messages.orEmpty()
+    var composeOpen by remember { mutableStateOf(!initialRecipient.isNullOrBlank()) }
+    var selectedFrom by remember(ownedNumbers) { mutableStateOf(ownedNumbers.firstOrNull()?.phoneNumber.orEmpty()) }
+    var toPhone by remember(initialRecipient) { mutableStateOf(initialRecipient.orEmpty()) }
+    var smsText by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) { onRefreshAll() }
+
+    if (composeOpen) {
+        AlertDialog(
+            onDismissRequest = { if (!sending) { composeOpen = false; onClearInitialRecipient() } },
+            title = { Text(tr("إرسال رسالة SMS دولية"), fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (ownedNumbers.isEmpty()) {
+                        Text(tr("تحتاج إلى رقم شهري نشط لإرسال رسائل SMS. يمكنك شراء رقم من قسم الأرقام الدولية."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    } else {
+                        Text(tr("الرقم المُرسل:"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            ownedNumbers.forEach { item ->
+                                val sel = selectedFrom == item.phoneNumber
+                                Surface(onClick = { selectedFrom = item.phoneNumber }, shape = RoundedCornerShape(10.dp), color = if (sel) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surfaceVariant) {
+                                    Text(item.phoneNumber, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (sel) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                }
+                            }
+                        }
+                        OutlinedTextField(value = toPhone, onValueChange = { toPhone = it }, label = { Text(tr("رقم المستلم (صيغة E.164 مثل +1...)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = smsText, onValueChange = { if (it.length <= 1600) smsText = it }, label = { Text(tr("نص الرسالة (حتى 1600 حرف)")) }, minLines = 2, maxLines = 4, modifier = Modifier.fillMaxWidth())
+                    }
+                    statusMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                if (ownedNumbers.isNotEmpty()) {
+                    Button(
+                        enabled = !sending && selectedFrom.isNotBlank() && toPhone.isNotBlank() && smsText.isNotBlank(),
+                        onClick = {
+                            sending = true
+                            statusMsg = null
+                            scope.launch {
+                                TelnyxClient.sendSms(selectedFrom, toPhone, smsText)
+                                    .onSuccess { sending = false; smsText = ""; composeOpen = false; onClearInitialRecipient(); onRefreshAll() }
+                                    .onFailure { err -> sending = false; statusMsg = err.message ?: tr("تعذر إرسال الرسالة") }
+                            }
+                        }
+                    ) { Text(if (sending) tr("جارٍ الإرسال...") else tr("إرسال الآن")) }
+                }
+            },
+            dismissButton = { TextButton(onClick = { if (!sending) { composeOpen = false; onClearInitialRecipient() } }) { Text(tr("إلغاء")) } }
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Text(tr("الرسائل"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-            Spacer(Modifier.height(14.dp))
-            Column(modifier = Modifier.fillMaxSize().padding(bottom = 64.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.AutoMirrored.Filled.Message, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f), modifier = Modifier.size(54.dp))
-                Spacer(Modifier.height(12.dp))
-                Text(tr("لا توجد رسائل بعد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(4.dp))
-                Text(tr("ستصل الرسائل والأكواد الواردة إلى رقمك هنا."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(tr("الرسائل"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                TextButton(onClick = onOpenLegacySmsInbox) { Text(tr("أكواد التفعيل المؤقتة"), style = MaterialTheme.typography.labelMedium, color = NumberOneColors.GoldLight) }
+                IconButton(onClick = onRefreshAll) { Icon(Icons.Filled.Refresh, contentDescription = tr("تحديث")) }
+            }
+            if (ownedNumbers.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    ownedNumbers.forEach { n ->
+                        Surface(
+                            onClick = {
+                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                cm.setPrimaryClip(android.content.ClipData.newPlainText("number", n.phoneNumber))
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = NumberOneColors.GoldMid.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.45f))
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text("${countryFlagEmoji(n.countryCode)} ${n.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
+                                Icon(Icons.Filled.ContentCopy, null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(14.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            if (messages.isEmpty()) {
+                Column(modifier = Modifier.fillMaxSize().padding(bottom = 64.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f), modifier = Modifier.size(54.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text(tr("لا توجد رسائل SMS واردة أو صادرة بعد"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr("أي رسالة تصلك على أرقامك الشهرية أو ترسلها ستظهر هنا فوراً."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 72.dp)) {
+                    messages.forEach { msg ->
+                        val isIncoming = msg.direction.equals("in", true) || msg.direction.equals("inbound", true)
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (isIncoming) NumberOneColors.GoldMid.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(if (isIncoming) "📩 ${tr("واردة من")} ${msg.counterparty}" else "📤 ${tr("صادرة إلى")} ${msg.counterparty}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (isIncoming) NumberOneColors.GoldLight else MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                                    IconButton(onClick = {
+                                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        cm.setPrimaryClip(android.content.ClipData.newPlainText("sms", msg.text))
+                                    }, modifier = Modifier.size(28.dp)) { Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ"), modifier = Modifier.size(16.dp)) }
+                                }
+                                Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                if (msg.createdAt.isNotBlank()) Text(msg.createdAt.take(16).replace("T", " "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
             }
         }
-        FloatingActionButton(
-            onClick = onOpenLegacySmsInbox,
-            containerColor = NumberOneColors.GoldMid,
-            contentColor = NumberOneColors.Obsidian,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)
-        ) {
+        FloatingActionButton(onClick = { composeOpen = true }, containerColor = NumberOneColors.GoldMid, contentColor = NumberOneColors.Obsidian, shape = RoundedCornerShape(16.dp), modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)) {
             Icon(Icons.Filled.Create, contentDescription = tr("رسالة جديدة"))
         }
     }

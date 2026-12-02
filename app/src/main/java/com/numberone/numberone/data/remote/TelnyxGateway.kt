@@ -48,6 +48,9 @@ import java.util.UUID
 @Serializable data class TelnyxAdminBilling(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, @SerialName("billing_reference") val billingReference: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "")
 @Serializable data class TelnyxAdminOverview(val numbers: List<TelnyxNumberItem> = emptyList(), val purchases: List<TelnyxAdminPurchase> = emptyList(), @SerialName("billing_records") val billingRecords: List<TelnyxAdminBilling> = emptyList())
 
+@Serializable
+data class TelnyxSmsSendResult(val ok: Boolean = false, val id: String? = null, val error: String? = null)
+
 object TelnyxClient {
     private val sb = SupabaseClientProvider.client
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
@@ -70,6 +73,19 @@ object TelnyxClient {
             if (!phone.isNullOrBlank()) put("p_phone_number", phone)
             put("p_idempotency_key", key)
         }).body()
+    suspend fun sendSms(fromNumber: String, toNumber: String, text: String): Result<Unit> = runCatching {
+        val res = sb.functions.invoke(
+            function = "telnyx-send-sms",
+            body = buildJsonObject {
+                put("from", fromNumber.trim())
+                put("to", toNumber.trim())
+                put("text", text.trim())
+            }
+        ).body<TelnyxSmsSendResult>()
+        require(res.ok) { res.error ?: "Failed to send SMS" }
+        Unit
+    }
+
     suspend fun getUserActivity(): TelnyxUserActivity {
         val raw = sb.postgrest.rpc("get_user_telnyx_activity").data.trim()
         return if (raw.startsWith("[")) json.decodeFromString<List<TelnyxUserActivity>>(raw).firstOrNull() ?: TelnyxUserActivity()
