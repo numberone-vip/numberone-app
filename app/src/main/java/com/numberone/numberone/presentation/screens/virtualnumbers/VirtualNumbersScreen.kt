@@ -319,7 +319,9 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 item {
                 TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null })
             }
-            BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
+            item {
+    BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
+}
                 
                 if (rentMode) {
                 telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } })
