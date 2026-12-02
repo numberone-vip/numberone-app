@@ -537,7 +537,7 @@ fun MessagesTab(
                                         raw.contains("alphanumeric sender ID", ignoreCase = true) ->
                                             tr("تعذر الإرسال إلى هذه الوجهة حالياً — تم استرجاع الرصيد لمحفظتك")
                                         mainLine.contains("error") && mainLine.contains(":") ->
-                                            mainLine.substringAfter("error").substringAfter(":").trim(' ', '"', '{', '}')
+                                            mainLine.substringAfter("error").substringAfter(":").trim { it == ' ' || it == '"' || it == '{' || it == '}' }
                                         mainLine.isNotBlank() -> mainLine
                                         else -> tr("تعذر إرسال الرسالة")
                                     }
