@@ -269,17 +269,17 @@ fun CallsTab(
         val ownedNums = offer?.numbers.orEmpty()
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = NumberOneColors.GoldMid.copy(alpha = 0.10f),
-            border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.35f)),
+            color = MaterialTheme.colorScheme.primaryMid.copy(alpha = 0.10f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primaryMid.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Filled.PhoneInTalk, null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(18.dp))
-                    Text(tr("هوية الاتصال الصادر (Business Caller ID)"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight, modifier = Modifier.weight(1f))
+                    Icon(Icons.Filled.PhoneInTalk, null, tint = MaterialTheme.colorScheme.primaryMid, modifier = Modifier.size(18.dp))
+                    Text(tr("هوية الاتصال الصادر (Business Caller ID)"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primaryLight, modifier = Modifier.weight(1f))
                     if (ownedNums.isEmpty()) {
                         TextButton(onClick = onOpenBuyNumber, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                            Text(tr("+ تخصيص رقم أعمال"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
+                            Text(tr("+ تخصيص رقم أعمال"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primaryLight)
                         }
                     }
                 }
@@ -288,20 +288,20 @@ fun CallsTab(
                     Surface(
                         onClick = { onSelectCaller("") },
                         shape = RoundedCornerShape(14.dp),
-                        color = if (isPublic) NumberOneColors.Gold else MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.5.dp, if (isPublic) NumberOneColors.Gold else MaterialTheme.colorScheme.outlineVariant)
+                        color = if (isPublic) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.5.dp, if (isPublic) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = (if (isPublic) "✓ " else "") + tr("🌐 الخط الدولي الموحد"),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isPublic) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface
+                                color = if (isPublic) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = tr("اتصال فوري بدون رقم ثابت"),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isPublic) NumberOneColors.Obsidian.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (isPublic) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -310,10 +310,10 @@ fun CallsTab(
                             onClick = onOpenBuyNumber,
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.5.dp, NumberOneColors.Gold.copy(alpha = 0.5f))
+                            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(text = tr("💼 تخصيص رقم أعمال خاص"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = NumberOneColors.Gold)
+                                Text(text = tr("💼 تخصيص رقم أعمال خاص"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                 Text(text = tr("يُظهر رقمك الخاص للمستلم"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -323,12 +323,12 @@ fun CallsTab(
                             Surface(
                                 onClick = { onSelectCaller(numItem.phoneNumber) },
                                 shape = RoundedCornerShape(14.dp),
-                                color = if (activeNum) NumberOneColors.Gold else MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(1.5.dp, if (activeNum) NumberOneColors.Gold else MaterialTheme.colorScheme.outlineVariant)
+                                color = if (activeNum) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.5.dp, if (activeNum) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(text = (if (activeNum) "✓ " else "") + "💼 ${numItem.phoneNumber}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (activeNum) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface)
-                                    Text(text = tr("خط أعمالك الخاص • يظهر للمستلم"), style = MaterialTheme.typography.labelSmall, color = if (activeNum) NumberOneColors.Obsidian.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(text = (if (activeNum) "✓ " else "") + "💼 ${numItem.phoneNumber}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = if (activeNum) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                                    Text(text = tr("خط أعمالك الخاص • يظهر للمستلم"), style = MaterialTheme.typography.labelSmall, color = if (activeNum) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -338,7 +338,7 @@ fun CallsTab(
                     text = if (selectedCaller.isBlank()) tr("المكالمة ستخرج الآن عبر الخط الدولي الموحد") else trf("المكالمة ستخرج الآن برقم أعمالك الخاص: {0}", selectedCaller),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = NumberOneColors.Gold
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -364,8 +364,8 @@ if (trialReason == "share_required" && !calling && !trialEnded) TrialShareCard(
     deviceId = com.numberone.numberone.core.util.DeviceId.get(ctx),
     onUnlocked = { scope.launch { trialReason = BitcallBilling.trialReason(com.numberone.numberone.core.util.DeviceId.get(ctx)); trialEligible = trialReason == "ok" } }
 )
-if (trialEligible && !calling && !trialEnded) Text(tr("مكالمتك الأولى مجانية (10 ثوانٍ) لتجربة جودة الصوت"), style = MaterialTheme.typography.labelMedium, color = NumberOneColors.GoldLight, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = NumberOneColors.GoldMid.copy(alpha = 0.12f), border = BorderStroke(1.dp, NumberOneColors.GoldMid), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+if (trialEligible && !calling && !trialEnded) Text(tr("مكالمتك الأولى مجانية (10 ثوانٍ) لتجربة جودة الصوت"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primaryLight, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.primaryMid.copy(alpha = 0.12f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.primaryMid), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(tr("انتهت مكالمتك التجريبية المجانية (10 ثوانٍ) — اشحن رصيدك الآن وتابع حديثك بلا حدود"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         Button(onClick = { trialEnded = false; onOpenWallet() }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text(tr("شحن الرصيد"), fontWeight = FontWeight.Black) }
@@ -377,7 +377,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = NumberOneColo
                                 Text(ltr(dial.ifBlank { "+" }), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                                 if (dial.isBlank()) Text(tr("أدخل الرقم مع رمز الدولة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (!calling && dial.isNotEmpty()) IconButton(onClick = { dial = dial.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Backspace, null, tint = NumberOneColors.GoldMid) }
+                            if (!calling && dial.isNotEmpty()) IconButton(onClick = { dial = dial.dropLast(1) }) { Icon(Icons.AutoMirrored.Filled.Backspace, null, tint = MaterialTheme.colorScheme.primaryMid) }
                         }
                     }
                     val timer = if (connected) " (${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')})" else ""
@@ -409,8 +409,8 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = NumberOneColo
                     }
                 }
                 }
-                Box(modifier = Modifier.padding(bottom = 8.dp).size(66.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(if (calling) dangerColor() else NumberOneColors.GoldMid).clickable { if (calling) settleAndEnd(tr("تم إنهاء المكالمة")) else startCallTo(dial) }, contentAlignment = Alignment.Center) {
-                    Icon(if (calling) Icons.Filled.CallEnd else Icons.Filled.Call, null, tint = if (calling) Color.White else NumberOneColors.Obsidian, modifier = Modifier.size(28.dp))
+                Box(modifier = Modifier.padding(bottom = 8.dp).size(66.dp).shadow(12.dp, CircleShape).clip(CircleShape).background(if (calling) dangerColor() else MaterialTheme.colorScheme.primaryMid).clickable { if (calling) settleAndEnd(tr("تم إنهاء المكالمة")) else startCallTo(dial) }, contentAlignment = Alignment.Center) {
+                    Icon(if (calling) Icons.Filled.CallEnd else Icons.Filled.Call, null, tint = if (calling) Color.White else MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
                 }
             }
             1 -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -502,8 +502,8 @@ fun MessagesTab(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                             ownedNumbers.forEach { item ->
                                 val sel = selectedFrom == item.phoneNumber
-                                Surface(onClick = { selectedFrom = item.phoneNumber }, shape = RoundedCornerShape(10.dp), color = if (sel) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text(item.phoneNumber, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (sel) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                                Surface(onClick = { selectedFrom = item.phoneNumber }, shape = RoundedCornerShape(10.dp), color = if (sel) MaterialTheme.colorScheme.primaryMid else MaterialTheme.colorScheme.surfaceVariant) {
+                                    Text(item.phoneNumber, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                                 }
                             }
                         }
@@ -537,7 +537,7 @@ fun MessagesTab(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("بريد الرسائل الدولية (Business SMS)"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpenLegacySmsInbox) { Text(tr("سجل التفعيل الفوري"), style = MaterialTheme.typography.labelMedium, color = NumberOneColors.GoldLight) }
+                TextButton(onClick = onOpenLegacySmsInbox) { Text(tr("سجل التفعيل الفوري"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primaryLight) }
                 IconButton(onClick = onRefreshAll) { Icon(Icons.Filled.Refresh, contentDescription = tr("تحديث")) }
             }
             if (ownedNumbers.isNotEmpty()) {
@@ -549,12 +549,12 @@ fun MessagesTab(
                                 cm.setPrimaryClip(android.content.ClipData.newPlainText("number", n.phoneNumber))
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = NumberOneColors.GoldMid.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.45f))
+                            color = MaterialTheme.colorScheme.primaryMid.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primaryMid.copy(alpha = 0.45f))
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Text("👑 ${n.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
-                                Icon(Icons.Filled.ContentCopy, null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(14.dp))
+                                Text("👑 ${n.phoneNumber}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primaryLight)
+                                Icon(Icons.Filled.ContentCopy, null, tint = MaterialTheme.colorScheme.primaryLight, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -572,10 +572,10 @@ fun MessagesTab(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 72.dp)) {
                     messages.forEach { msg ->
                         val isIncoming = msg.direction.equals("in", true) || msg.direction.equals("inbound", true)
-                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (isIncoming) NumberOneColors.GoldMid.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (isIncoming) MaterialTheme.colorScheme.primaryMid.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (isIncoming) "📩 ${tr("واردة من")} ${msg.counterparty}" else "📤 ${tr("صادرة إلى")} ${msg.counterparty}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (isIncoming) NumberOneColors.GoldLight else MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                                    Text(if (isIncoming) "📩 ${tr("واردة من")} ${msg.counterparty}" else "📤 ${tr("صادرة إلى")} ${msg.counterparty}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (isIncoming) MaterialTheme.colorScheme.primaryLight else MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                                     IconButton(onClick = {
                                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         cm.setPrimaryClip(android.content.ClipData.newPlainText("sms", msg.text))
@@ -589,7 +589,7 @@ fun MessagesTab(
                 }
             }
         }
-        FloatingActionButton(onClick = { composeOpen = true }, containerColor = NumberOneColors.GoldMid, contentColor = NumberOneColors.Obsidian, shape = RoundedCornerShape(16.dp), modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)) {
+        FloatingActionButton(onClick = { composeOpen = true }, containerColor = MaterialTheme.colorScheme.primaryMid, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(16.dp), modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)) {
             Icon(Icons.Filled.Create, contentDescription = tr("رسالة جديدة"))
         }
     }

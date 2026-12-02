@@ -282,7 +282,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
             else if (numbers.isEmpty()) onOpenBuyNumber()
         })
         ActionRow(tr("المعاملات والفواتير"), tr("الشحن، الأرقام، المكالمات الصوتية، والرسائل"), Icons.Filled.ReceiptLong, { txDialogOpen = true })
-        ActionRow(tr("حالة الشبكة الصوتية"), if (caller.isNotBlank()) tr("متصلة ومفعّلة (Online)") else tr("جاهزة للاتصال الدولي — اضغط للفتح"), Icons.Filled.CheckCircle, { onNavigate(AppRoutes.CALLS) })
+        ActionRow(tr("حالة الشبكة الصوتية"), if (caller.isNotBlank()) tr("متصلة ومفعّلة (Online)") else tr("جاهزة للاتصال الدولي — اضغط للفتح"), Icons.Filled.CheckCircle, { onOpenVoice() })
         ActionRow(tr("ادعُ أصدقاءك واربح رصيداً"), tr("مشاركة كود الدعوة والمكافآت"), Icons.Filled.CardGiftcard, {
             val c = engagementVm?.myReferralCode.orEmpty()
             if (c.isNotBlank()) { val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, buildReferralShareMessage(c)) }; runCatching { ctx.startActivity(android.content.Intent.createChooser(i, tr("مشاركة كود الدعوة"))) } } else onNavigate(AppRoutes.REFERRALS)

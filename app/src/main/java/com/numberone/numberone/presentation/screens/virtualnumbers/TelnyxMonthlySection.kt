@@ -31,7 +31,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -534,7 +536,7 @@ fun LazyListScope.telnyxMonthlyItems(
     }
 
     // ---------- أرقامي النشطة ----------
-    val owned = state.userActivity.value?.numbers.orEmpty()
+    val owned = state.ownedNumbers.value
     if (owned.isNotEmpty()) {
         item {
             Spacer(Modifier.height(6.dp))
@@ -545,9 +547,9 @@ fun LazyListScope.telnyxMonthlyItems(
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
-        items(owned, key = { "owned_${it.id}" }) { num ->
-            var autoRenew by remember(num.id) { mutableStateOf(true) }
-            var toggling by remember(num.id) { mutableStateOf(false) }
+        items(owned, key = { "owned_${it.numberId}" }) { num ->
+            var autoRenew by remember(num.numberId) { mutableStateOf(true) }
+            var toggling by remember(num.numberId) { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
             Surface(
                 shape = RoundedCornerShape(18.dp),
@@ -601,7 +603,7 @@ fun LazyListScope.telnyxMonthlyItems(
                                     com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest.rpc(
                                         "toggle_telnyx_auto_renew",
                                         kotlinx.serialization.json.buildJsonObject {
-                                            put("p_number_id", kotlinx.serialization.json.JsonPrimitive(num.id))
+                                            put("p_number_id", kotlinx.serialization.json.JsonPrimitive(num.numberId))
                                             put("p_auto_renew", kotlinx.serialization.json.JsonPrimitive(nextVal))
                                         }
                                     )
