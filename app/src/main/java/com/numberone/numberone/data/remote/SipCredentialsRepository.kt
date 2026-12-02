@@ -20,12 +20,19 @@ data class SipCredentials(
 private data class SipSessionResponse(
     val ok: Boolean = false,
     val username: String? = null,
+    val sip_username: String? = null,
+    val sipUsername: String? = null,
     val password: String? = null,
+    val sip_password: String? = null,
+    val sipPassword: String? = null,
     val domain: String? = null,
+    val sip_domain: String? = null,
+    val sipDomain: String? = null,
     val port: Int? = null,
+    val sip_port: Int? = null,
     val callerId: String? = null,
     val caller_id: String? = null,
-    val from: String? = null,
+    val phone_number: String? = null,
     val error: String? = null,
     val message: String? = null,
 )
@@ -35,35 +42,42 @@ class SipCredentialsRepository {
 
     suspend fun fetch(callerId: String = ""): Result<SipCredentials> = runCatching {
         val cleanCaller = callerId.trim()
+        val isCustomNumber = cleanCaller.isNotBlank()
+        val targetFunction = if (isCustomNumber) "telnyx-voice-token" else "bitcall-sip-session"
 
         val response = supabase.functions.invoke(
-            function = "bitcall-sip-session",
+            function = targetFunction,
             body = buildJsonObject {
-                put("provider", "bitcall")
-                if (cleanCaller.isNotBlank()) {
+                put("provider", if (isCustomNumber) "telnyx" else "bitcall")
+                if (isCustomNumber) {
                     put("caller_id", cleanCaller)
-                    put("from", cleanCaller)
                     put("callerId", cleanCaller)
+                    put("phone_number", cleanCaller)
                 }
             }
         ).body<SipSessionResponse>()
 
-        val username = response.username?.trim()
-        val password = response.password?.trim()
-        val domain = response.domain?.trim()
+        val username = listOf(response.sip_username, response.sipUsername, response.username)
+            .firstOrNull { !it.isNullOrBlank() }?.trim()
+        val password = listOf(response.sip_password, response.sipPassword, response.password)
+            .firstOrNull { !it.isNullOrBlank() }?.trim()
+        val domain = listOf(response.sip_domain, response.sipDomain, response.domain)
+            .firstOrNull { !it.isNullOrBlank() }?.trim()
+            ?: if (isCustomNumber) "://telnyx.com" else null
 
         require(!username.isNullOrBlank() && !password.isNullOrBlank() && !domain.isNullOrBlank()) {
             response.error ?: response.message ?: "Calling is unavailable right now"
         }
 
-        val resolvedCaller = listOf(response.caller_id, response.from, response.callerId, cleanCaller)
+        val resolvedPort = response.sip_port ?: response.port ?: 5060
+        val resolvedCaller = listOf(cleanCaller, response.caller_id, response.callerId, response.phone_number)
             .firstOrNull { !it.isNullOrBlank() }?.trim()
 
         SipCredentials(
             username = username,
             password = password,
             domain = domain,
-            port = response.port ?: 5060,
+            port = resolvedPort,
             callerId = resolvedCaller
         )
     }
