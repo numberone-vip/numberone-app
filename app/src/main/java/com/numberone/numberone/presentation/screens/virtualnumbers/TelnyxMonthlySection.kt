@@ -290,7 +290,6 @@ fun TelnyxPurchaseDialog(
                     scope.launch {
                         runCatching {
                             TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = "telnyx-" + UUID.randomUUID().toString())
-                            )
                         }.onSuccess { res ->
                             if (res.ok || !res.phoneNumber.isNullOrBlank()) {
                                 state.numberToBuy.value = null
