@@ -543,7 +543,10 @@ fun MessagesTab(
                                     }
                             }
                         }
-                    ) { Text(if (sending) tr("جارٍ الإرسال...") else tr("إرسال الآن")) }
+                    }
+                            }
+                        }
+                        ) { Text(if (sending) tr("جارٍ الإرسال...") else tr("إرسال الآن")) }
                 }
             },
             dismissButton = { TextButton(onClick = { if (!sending) { composeOpen = false; onClearInitialRecipient() } }) { Text(tr("إلغاء")) } }
