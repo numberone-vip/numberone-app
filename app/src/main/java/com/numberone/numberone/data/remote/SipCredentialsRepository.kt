@@ -63,7 +63,7 @@ class SipCredentialsRepository {
             .firstOrNull { !it.isNullOrBlank() }?.trim()
         val domain = listOf(response.sip_domain, response.sipDomain, response.domain)
             .firstOrNull { !it.isNullOrBlank() }?.trim()
-            ?: if (isCustomNumber) "://telnyx.com" else null
+            ?: if (isCustomNumber) "sip.telnyx.com" else null
 
         require(!username.isNullOrBlank() && !password.isNullOrBlank() && !domain.isNullOrBlank()) {
             response.error ?: response.message ?: "Calling is unavailable right now"
