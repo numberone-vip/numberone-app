@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
   }
 
   // 4. إنشاء سجل الرسالة بحالة pending
-  const { data: msgRow } = await admin
+  const { data: msgRow, error: insertErr } = await admin
     .from("telnyx_outbound_messages")
     .insert({
       user_id: userId,
@@ -102,6 +102,7 @@ Deno.serve(async (req) => {
     })
     .select("id")
     .single();
+  if (insertErr) console.error("telnyx_outbound_messages insert error:", insertErr.message);
 
   // دالة مساعدة للاسترداد الآمن (تضيف قيمة SMS_COST_USDT فوق الرصيد الفعلي الحالي في قاعدة البيانات)
   const refundAndFail = async (reason: string) => {
@@ -132,6 +133,7 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15000),
     });
     telnyxData = await telnyxRes.json().catch(() => ({}));
   } catch (netErr) {
