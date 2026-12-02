@@ -1,5 +1,6 @@
 package com.numberone.numberone.core.util
 
+import com.numberone.numberone.core.localization.tr
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
