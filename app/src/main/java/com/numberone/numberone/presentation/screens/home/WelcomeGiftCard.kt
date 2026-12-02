@@ -51,7 +51,7 @@ fun WelcomeGiftCard(gift: WelcomeGift) {
                     modifier = Modifier.background(NumberOneColors.GoldMid, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp))
             }
             Text(
-                tr("🌍 اتصل بمن تحب في أي مكان حول العالم"),
+                tr("🌍 خط اتصال دولي فوري للمكالمات. وللحصول على رقم خاص بك، فعّل اشتراكك الشهري أدناه."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

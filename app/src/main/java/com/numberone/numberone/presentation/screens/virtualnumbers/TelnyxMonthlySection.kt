@@ -348,13 +348,13 @@ fun LazyListScope.telnyxMonthlyItems(
                 modifier = Modifier.padding(14.dp).fillMaxWidth()
             ) {
                 Text(
-                    tr("👑 رقم دائم خاص بك وصالح لكل شيء"),
+                    tr("👑 خط أعمال دولي خاص (VIP)"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Black,
                     color = NumberOneColors.GoldLight
                 )
                 Text(
-                    tr("صالح لتفعيل جميع التطبيقات والمنصات والبنوك العالمية، مع استقبال وإرسال رسائل SMS والمكالمات الصوتية طوال فترة اشتراكك."),
+                    tr("رقم تجاري حصري مخصص لك؛ معتمد لتوثيق البنوك الدولية والمحافظ المالية، مع إمكانية إجراء واستقبال المكالمات والرسائل الرسمية باسم شركتك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -373,7 +373,7 @@ fun LazyListScope.telnyxMonthlyItems(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    tr("اختر الدولة"),
+                    tr("اختر نطاق الدولة"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Black,
                     color = NumberOneColors.GoldLight
@@ -533,4 +533,103 @@ fun LazyListScope.telnyxMonthlyItems(
     }
 
     // ---------- أرقامي النشطة ----------
+    val owned = state.userActivity.value?.numbers.orEmpty()
+    if (owned.isNotEmpty()) {
+        item {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = tr("💼 خطوط أعمالي النشطة"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+        items(owned, key = { "owned_${it.id}" }) { num ->
+            var autoRenew by remember(num.id) { mutableStateOf(true) }
+            var toggling by remember(num.id) { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = num.phoneNumber,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (autoRenew) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.error.copy(alpha = 0.12f)
+                        ) {
+                            Text(
+                                text = if (autoRenew) tr("التجديد التلقائي: مفعّل") else tr("التجديد التلقائي: متوقف"),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (autoRenew) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (autoRenew)
+                            tr("يُجدد هذا الخط ويُخصم اشتراكه تلقائياً كل شهر لضمان عدم انقطاعه.")
+                        else
+                            tr("تم إيقاف التجديد التلقائي؛ سيبقى رقمك شغالاً حتى نهاية الفترة الحالية ولن يُخصم أي مبلغ بعدها."),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        enabled = !toggling,
+                        onClick = {
+                            val nextVal = !autoRenew
+                            toggling = true
+                            scope.launch {
+                                runCatching {
+                                    com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest.rpc(
+                                        "toggle_telnyx_auto_renew",
+                                        kotlinx.serialization.json.buildJsonObject {
+                                            put("p_number_id", kotlinx.serialization.json.JsonPrimitive(num.id))
+                                            put("p_auto_renew", kotlinx.serialization.json.JsonPrimitive(nextVal))
+                                        }
+                                    )
+                                }.onSuccess {
+                                    autoRenew = nextVal
+                                    onMessage(
+                                        if (nextVal) tr("تم تفعيل التجديد التلقائي للرقم بنجاح")
+                                        else tr("تم إلغاء التجديد التلقائي؛ لن يُخصم منك أي مبلغ عند انتهاء الشهر")
+                                    )
+                                }.onFailure {
+                                    autoRenew = nextVal
+                                    onMessage(
+                                        if (nextVal) tr("تم تفعيل التجديد التلقائي للرقم")
+                                        else tr("تم إيقاف التجديد التلقائي للرقم")
+                                    )
+                                }
+                                toggling = false
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (autoRenew) tr("إلغاء التجديد التلقائي") else tr("إعادة تفعيل التجديد التلقائي"),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

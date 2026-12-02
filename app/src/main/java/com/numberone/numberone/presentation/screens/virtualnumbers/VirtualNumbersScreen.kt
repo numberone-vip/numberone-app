@@ -330,7 +330,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 if (!rentMode && catalog.services.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("whatsapp" to "واتساب","telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال").forEach { (c, l) ->
+                            listOf("telegram" to "واتساب","telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال").forEach { (c, l) ->
                                 catalog.services.firstOrNull { it.code.equals(c, true) || c in it.name.lowercase() }?.let { m ->
                                     FilterChip(selected = selectedService?.code == m.code, onClick = { selectedService = m }, label = { Text(tr(l), fontWeight = FontWeight.Bold) })
                                 }
@@ -339,7 +339,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                     }
                 }
                 if (!rentMode) { item { CountryPicker(country = selectedCountry, onClick = { countrySearch = ""; countrySheetOpen = true }) } }
-                val blockedTempServices = setOf("whatsapp", "openai", "chatgpt", "paypal", "google", "gmail", "apple", "microsoft", "outlook", "amazon", "aws", "binance", "bybit", "okx", "wise", "payoneer", "revolut", "stripe")
+                val blockedTempServices = setOf("telegram", "openai", "chatgpt", "paypal", "google", "gmail", "apple", "microsoft", "outlook", "amazon", "aws", "binance", "bybit", "okx", "wise", "payoneer", "revolut", "stripe")
         val filteredTempServices = catalog.services.filter { s -> blockedTempServices.none { b -> s.code.lowercase().contains(b) || s.name.lowercase().contains(b) } }
         if (!rentMode) item { ServicePicker(service = selectedService, totalCount = filteredTempServices.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
 
@@ -559,12 +559,12 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 private fun BalanceHeader(balance: Double, currency: String) {
     NOCard {
         Text(
-            tr("أرقام تفعيل مؤقتة"),
+            tr("خطوط التفعيل الفوري السريع"),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Black
         )
         Text(
-            tr("استقبل رموز التحقق على رقم مؤقت. لا يُخصم السعر نهائياً إلا عند نجاح العملية ووصول الكود، ويُسترد المبلغ تلقائياً إذا لم تصل الرسالة."),
+            tr("أنجز تفعيل حساباتك المهنية فوراً. ضمان مالي كامل: لا يُقتطع الرصيد إلا عند إتمام العملية بنجاح واستلام رمز التحقق."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
