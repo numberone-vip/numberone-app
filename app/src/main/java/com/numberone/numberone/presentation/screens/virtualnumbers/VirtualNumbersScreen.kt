@@ -117,7 +117,6 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     var rentMode by remember { mutableStateOf(false) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
-    TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
 
     var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
     var telnyxBuyingBusy by remember { mutableStateOf(false) }
@@ -291,6 +290,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     // Notifications float over the content and slide in from the top (never over the bottom tabs).
     Box(modifier = Modifier.fillMaxSize()) {
+    TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = { if (!embedded) NOTopBar(title = tr("الأرقام الافتراضية"), onBack = onBack) },
