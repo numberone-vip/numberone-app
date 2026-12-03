@@ -112,7 +112,22 @@ private val BinanceGold = BinanceYellow
 
 @Composable
 fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
-    LaunchedEffect(Unit) { vm.loadWallet() }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                vm.loadWallet()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            vm.loadWallet()
+            kotlinx.coroutines.delay(8_000L)
+        }
+    }
 
     var method by rememberSaveable { mutableIntStateOf(0) }
     var receiptTargetId by remember { mutableStateOf<String?>(null) }
