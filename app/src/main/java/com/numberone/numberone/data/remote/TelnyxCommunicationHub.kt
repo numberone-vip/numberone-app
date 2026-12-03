@@ -439,10 +439,10 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                                     Column(modifier = Modifier.weight(1f)) {
                                         if (matchedContact != null) {
                                             Text(matchedContact.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("$formattedDest • ${c.durationSec}s • ${formatAmount(c.amount)} ${c.currency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("$formattedDest • ${com.numberone.numberone.core.components.formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         } else {
                                             Text(formattedDest, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${c.durationSec}s • ${formatAmount(c.amount)} ${c.currency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text("${com.numberone.numberone.core.components.formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                             }
                         }
@@ -468,7 +468,6 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
             }
         }
     }
-}
 
 @Composable
 fun MessagesTab(
