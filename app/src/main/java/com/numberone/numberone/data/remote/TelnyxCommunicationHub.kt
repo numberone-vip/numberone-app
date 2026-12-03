@@ -262,8 +262,8 @@ fun CallsTab(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(tr("المكالمات الدولية"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(successColor))
-                Text(tr("متصل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = successColor)
+                Box(Modifier.size(8.dp).clip(CircleShape).background(successColor()))
+                Text(tr("متصل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = successColor())
             }
         }
 
@@ -370,7 +370,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                         }
                     }
                     val timer = if (connected) "(${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')})" else ""
-                    statusText?.let { Text(it + timer, style = MaterialTheme.typography.bodySmall, color = if (connected) successColor else androidx.compose.ui.graphics.Color(0xFFD4AF37), fontWeight = FontWeight.SemiBold) }
+                    statusText?.let { Text(it + timer, style = MaterialTheme.typography.bodySmall, color = if (connected) successColor() else androidx.compose.ui.graphics.Color(0xFFD4AF37), fontWeight = FontWeight.SemiBold) }
                     if (calling) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         FilledTonalIconButton(onClick = { muted = !muted; sipEngine.muted.set(muted) }) { Icon(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, null) }
                         FilledTonalIconButton(onClick = { speaker = !speaker; audio.isSpeakerphoneOn = speaker }) { Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = if (speaker) androidx.compose.ui.graphics.Color(0xFFD4AF37) else LocalContentColor.current) }
@@ -414,7 +414,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                         val cst = parts.getOrNull(3).orEmpty()
                         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                             Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = if (sec > 0) successColor else dangerColor(), modifier = Modifier.size(20.dp))
+                                Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = if (sec > 0) successColor() else dangerColor(), modifier = Modifier.size(20.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(ltr(num), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                     Text("$t • ${sec}s • $cst USDT", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -426,7 +426,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                     calls.forEach { c ->
                     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = successColor, modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Filled.CallMade, null, tint = successColor(), modifier = Modifier.size(20.dp))
                             val rawDest = c.description.trim()
                                     val destDigits = rawDest.filter { it.isDigit() }
                                     val matchedContact = if (destDigits.length >= 7) {
