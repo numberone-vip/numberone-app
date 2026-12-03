@@ -202,7 +202,8 @@ class CallEngine(
         bg.launch {
             var newBalance: Double? = null
             for (attempt in 1..3) {
-                val result = runCatching { BitcallBilling.settle(refId) }
+                val reason = (msg?.takeIf { it.isNotBlank() } ?: "screen_closed").take(120)
+                val result = runCatching { BitcallBilling.settle(refId, reason) }
                 newBalance = result.getOrNull()
                 if (newBalance != null) break
                 AppLog.warn(BILLING_TAG, "call settlement attempt $attempt failed", result.exceptionOrNull())

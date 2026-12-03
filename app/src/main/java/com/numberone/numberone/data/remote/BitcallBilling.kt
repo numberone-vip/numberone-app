@@ -107,10 +107,13 @@ object BitcallBilling {
         ).trim() == "true"
 
     /** Ends the call and returns the wallet balance after charging. Idempotent on the server. */
-    suspend fun settle(callRef: UUID): Double =
+    suspend fun settle(callRef: UUID, hangupReason: String? = null): Double =
         SupabaseClientProvider.client.postgrest.rpcRaw(
             "bitcall_settle_call",
-            buildJsonObject { put("p_call_ref", callRef.toString()) }
+            buildJsonObject {
+                put("p_call_ref", callRef.toString())
+                hangupReason?.let { put("p_hangup_reason", it) }
+            }
         ).trim().trim('"').toDouble()
 
     /** Turns a server error into a message the user can act on. */
