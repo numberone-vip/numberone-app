@@ -68,7 +68,7 @@ fun TrialShareCard(deviceId: String, onUnlocked: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                tr("شارك التطبيق مع صديقك لفتح مكالمتك التجريبية المجانية (10 ثوانٍ) فوراً!"),
+                tr("شارك التطبيق مع صديقك لتجربة مكالمتك المجانية الأولى!"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
