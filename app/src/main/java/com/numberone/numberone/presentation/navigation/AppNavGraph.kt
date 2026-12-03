@@ -47,13 +47,22 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
+    val navCtx = androidx.compose.ui.platform.LocalContext.current
+    val sessionPrefs = remember(navCtx) { navCtx.getSharedPreferences("auth_session_hint", android.content.Context.MODE_PRIVATE) }
+    val hasSavedSession = remember(sessionPrefs) { sessionPrefs.getBoolean("has_session", false) }
     var currentUser by remember { mutableStateOf<UserProfile?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         currentUser = AppContainer.userRepository.getCurrentUser().getOrNull()
-        if (currentUser != null && navController.currentDestination?.route == AppRoutes.LOGIN) {
-            navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+        if (currentUser != null) {
+            sessionPrefs.edit().putBoolean("has_session", true).apply()
+            if (navController.currentDestination?.route == AppRoutes.LOGIN) {
+                navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+            }
+        } else if (hasSavedSession) {
+            sessionPrefs.edit().putBoolean("has_session", false).apply()
+            navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
         }
     }
 
@@ -67,6 +76,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
 
     fun signOutToLogin() {
+        sessionPrefs.edit().putBoolean("has_session", false).apply()
         appViewModel.signOut {
             currentUser = null
             isAdmin = false
@@ -82,11 +92,12 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
 
-    NavHost(navController = navController, startDestination = AppRoutes.LOGIN) {
+    NavHost(navController = navController, startDestination = if (hasSavedSession) AppRoutes.HOME else AppRoutes.LOGIN) {
         composable(AppRoutes.LOGIN) {
             LoginScreen(
                 viewModel = loginViewModel,
                 onLoginSuccess = {
+                    sessionPrefs.edit().putBoolean("has_session", true).apply()
                     scope.launch {
                         currentUser = AppContainer.userRepository.getCurrentUser().getOrNull()
                         isAdmin = AppContainer.userRepository.isAdmin().getOrDefault(false)
