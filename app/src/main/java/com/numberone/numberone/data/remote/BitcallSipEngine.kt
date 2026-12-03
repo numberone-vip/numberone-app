@@ -241,6 +241,7 @@ class BitcallSipEngine {
                 send(s, buildAck(s, inviteUri(s), s.cseq, msg.header(" to").orEmpty(), s.inviteBranch))
                 s.authAttempts++
                 val challenge = msg.header(if (code == 407) "proxy-authenticate" else "www-authenticate").orEmpty()
+                s.lastSipStatus = "$code challenge: ${msg.header(if (code == 407) "proxy-authenticate" else "www-authenticate").orEmpty().take(160)}"
                 val authHeader = digestHeader(s, challenge, code, inviteUri(s))
                 s.inviteBranch = "z9hG4bK${branchSuffix()}"
                 s.cseq += 1
