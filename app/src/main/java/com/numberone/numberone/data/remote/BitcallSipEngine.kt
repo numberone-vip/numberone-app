@@ -70,6 +70,7 @@ class BitcallSipEngine {
         @Volatile var authAttempts = 0
         @Volatile var payloadType = 0
         @Volatile var mediaStarted = false
+        @Volatile var lastSipStatus: String = ""
         val localTag = Random.nextInt(100000, 999999).toString()
     }
 
@@ -147,8 +148,17 @@ class BitcallSipEngine {
                 probe.connect(serverAddr, s.creds.port)
                 probe.localAddress?.hostAddress ?: "0.0.0.0"
             }
-            val sock = Socket()
-            sock.connect(InetSocketAddress(serverAddr, s.creds.port), 6000)
+            val useTls = s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)
+            val targetPort = if (useTls) 5061 else s.creds.port
+            val sock: Socket = if (useTls) {
+                val ssl = javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
+                ssl.connect(InetSocketAddress(s.creds.domain, targetPort), 6000)
+                ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                ssl.startHandshake()
+                ssl
+            } else {
+                Socket().apply { connect(InetSocketAddress(serverAddr, targetPort), 6000) }
+            }
             sock.soTimeout = 0 // blocking reads; stopCall() closes the socket to end them
             val media = DatagramSocket().apply { soTimeout = 200 }
             s.sock = sock
@@ -188,7 +198,7 @@ class BitcallSipEngine {
                 // Socket closed by the network or the carrier without a BYE.
                 s.active = false
                 if (s.answered) emitState(s, onState, CallState.ENDED)
-                else emitState(s, onState, CallState.ERROR, "connection closed")
+                else emitState(s, onState, CallState.ERROR, "connection closed before answer (last: ${s.lastSipStatus.ifBlank { "none" }})")
             }
         } catch (e: Exception) {
             if (s.active) {
@@ -207,6 +217,7 @@ class BitcallSipEngine {
         onState: (CallState, String?) -> Unit,
     ) {
         val code = msg.statusCode ?: return
+    s.lastSipStatus = "$code"
         val method = msg.cseqMethod
         if (method != "INVITE") return // answers to our BYE/INFO/CANCEL need no action
         // A call already closed (timeout, hang-up, error) must not start media or report CONNECTED.
@@ -315,7 +326,7 @@ class BitcallSipEngine {
         append("To: <${inviteUri(s)}>\r\n")
         append("Call-ID: ${s.callId}\r\n")
         append("CSeq: ${s.cseq} INVITE\r\n")
-        append("Contact: <sip:${s.creds.username}@${s.localIp}:${s.localSipPort};transport=tcp>\r\n")
+        append("Contact: <sip:${s.creds.username}@${s.localIp}:${s.localSipPort};transport=${transport(s).lowercase()}>\r\n")
     if (s.creds.domain.contains("telnyx", ignoreCase = true)) { append("X-Telnyx-Username: ${s.creds.username}\r\n") }
         s.creds.callerId?.takeIf { it.isNotBlank() }?.let { cid ->
             append("P-Preferred-Identity: <sip:${cid}@${s.creds.domain}>\r\n")
@@ -339,8 +350,12 @@ class BitcallSipEngine {
             append("Content-Length: 0\r\n\r\n")
         }
 
-    private fun viaLine(s: CallSession, branch: String) =
-        "Via: SIP/2.0/TCP ${s.localIp}:${s.localSipPort};rport;branch=$branch\r\n"
+    private fun transport(s: CallSession) =
+    if (s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)) "TLS" else "TCP"
+
+private fun viaLine(s: CallSession, branch: String) =
+    "Via: SIP/2.0/${transport(s)} ${s.localIp}:${s.localSipPort};rport;branch=$branch
+"
 
     private fun fromHeader(s: CallSession): String {
         val user = s.creds.callerId?.takeIf { it.isNotBlank() } ?: s.creds.username

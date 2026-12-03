@@ -139,7 +139,6 @@ fun CallsTab(
             state.elapsedSec += 1
             if (state.maxSecServer > 0 && state.elapsedSec >= state.maxSecServer) {
                 val wasTrial = state.activeIsTrial
-                engine.settle(if (wasTrial) tr("انتهت مكالمتك التجريبية المجانية") else tr("انتهى الرصيد المتاح للمكالمة"))
                 if (wasTrial) state.trialEnded = true
                 break
             }
@@ -460,8 +459,7 @@ private fun CallerCard(
                     title,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 2,
                     color = if (selected) BrandInk else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
