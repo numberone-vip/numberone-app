@@ -1081,6 +1081,4 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "لاس فيغاس 702" to "Las Vegas 702",
         "أتلانتا 404" to "Atlanta 404",
         "أدخل الرقم مع رمز الدولة" to "Enter the number with its country code",
-        "تعذّر الاتصال بالخادم — يُرجى إيقاف الـ VPN أو التحقق من اتصال الإنترنت ثم المحاولة مجدداً." to "Could not connect to the server — please turn off VPN or check your internet connection and try again.",
-        "تعذّر إتمام المكالمة، حاول مرة أخرى." to "Could not complete the call, please try again.",
 )
