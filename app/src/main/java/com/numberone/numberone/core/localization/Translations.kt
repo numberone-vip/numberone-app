@@ -1066,7 +1066,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "المكالمات الجارية" to "Ongoing calls",
         "مكالمة جارية" to "Call in progress",
         "مكالمة مع" to "Call with",
-        "شارك التطبيق مع صديقك لفتح مكالمتك التجريبية المجانية (10 ثوانٍ) فوراً!" to "Share the app with a friend to unlock your free 10-second trial call instantly!",
+        "شارك التطبيق مع صديقك لتجربة مكالمتك المجانية الأولى!" to "Share the app with a friend to try your first free call!",
         "مشاركة الآن" to "Share now",
         "تعذّر فتح المكالمة التجريبية، حاول مرة أخرى" to "Could not unlock the trial call, please try again",
         "تعذّر تجهيز رسالة المشاركة، حاول لاحقاً" to "Could not prepare the share message, try again later",
