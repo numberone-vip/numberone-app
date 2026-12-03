@@ -18,14 +18,14 @@ import java.time.ZoneId
  * the admin always read the same order the same way. It does not change any payment logic.
  */
 
-// Adds ":00" to a bare hour offset ("+03" -> "+03:00") after a time, because java.time needs it.
+// Adds ":00"to a bare hour offset ("+03"-> "+03:00") after a time, because java.time needs it.
 private val bareOffset = Regex("(\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?)([+-]\\d{2})$")
 
 /** Reads a server timestamp of any common shape. Returns null when it cannot be read. */
 fun parseTimestamp(raw: Any?): Instant? {
     val text = raw?.toString()?.trim().orEmpty()
     if (text.isEmpty() || text == "null") return null
-    val iso = bareOffset.replace(text.replace(' ', 'T')) { m -> m.groupValues[1] + m.groupValues[2] + ":00" }
+    val iso = bareOffset.replace(text.replace(' ', 'T')) { m -> m.groupValues[1] + m.groupValues[2] + ":00"}
     return runCatching { Instant.parse(iso) }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull()
         ?: runCatching { LocalDateTime.parse(iso).atZone(ZoneId.systemDefault()).toInstant() }.getOrNull()
@@ -132,7 +132,7 @@ fun orderMatchesSearch(order: Order, customerEmail: String, query: String): Bool
     if (q.isEmpty()) return true
     if (order.userId.orEmpty().lowercase().contains(q) || order.id.lowercase().contains(q)) return true
     if (customerEmail.lowercase().contains(q)) return true
-    val txQuery = q.replace(" ", "").removePrefix("0x")
+    val txQuery = q.replace("", "").removePrefix("0x")
     if (txQuery.length >= 6 && order.transactionRef?.lowercase()?.contains(txQuery) == true) return true
     val digitsQuery = q.filter { it.isDigit() }.trimStart('0')
     if (digitsQuery.length >= 4) {

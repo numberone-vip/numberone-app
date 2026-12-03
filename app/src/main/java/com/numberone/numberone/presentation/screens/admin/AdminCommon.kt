@@ -62,12 +62,12 @@ internal fun newAccessCode(): String {
 }
 
 internal fun shamLabel(method: String): String = when (method) {
-    "SHAM_CASH_SYP" -> tr("شام كاش • ليرة سورية")
-    "SHAM_CASH_USD" -> tr("شام كاش • دولار")
+    "SHAM_CASH_SYP"-> tr("شام كاش • ليرة سورية")
+    "SHAM_CASH_USD"-> tr("شام كاش • دولار")
     else -> tr("شام كاش")
 }
 
-/** "منذ N ساعة" / "منذ N يوم" for the age of an open order. */
+/** "منذ N ساعة"/ "منذ N يوم"for the age of an open order. */
 internal fun ageText(hours: Long): String =
     if (hours < 24) trf("منذ {0} ساعة", hours) else trf("منذ {0} يوم", hours / 24)
 
@@ -83,8 +83,8 @@ internal fun durationLabel(days: Int): String = when (days) {
 }
 
 internal fun orderPaymentLabel(method: String): String = when (method.trim().lowercase()) {
-    "wallet" -> tr("رصيد المحفظة")
-    "" -> "—"
+    "wallet"-> tr("رصيد المحفظة")
+    ""-> "—"
     else -> method.replace('_', ' ')
 }
 
@@ -196,7 +196,7 @@ internal fun ReasonDialog(
 }
 
 /**
- * Access code + expiry editor shared by "approve order", "assign subscription" and "reset access".
+ * Access code + expiry editor shared by "approve order", "assign subscription"and "reset access".
  * The code has a generate button; expiry has 30 / 90 / 365-day shortcuts that highlight when active.
  */
 @Composable
@@ -251,7 +251,7 @@ internal fun dateError(value: String, allowBlank: Boolean): String? {
     return if (runCatching { LocalDate.parse(t) }.isSuccess) null else tr("صيغة التاريخ غير صحيحة، مثال: 2026-12-31")
 }
 
-/** Read-only field that opens a searchable list dialog: a "smart dropdown" with no manual UUID typing. */
+/** Read-only field that opens a searchable list dialog: a "smart dropdown"with no manual UUID typing. */
 @Composable
 internal fun <T> PickerField(
     label: String,

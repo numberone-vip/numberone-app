@@ -229,7 +229,7 @@ class BitcallSipEngine {
                 // ACK the challenge, then resend the INVITE with credentials and a new branch.
                 send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch))
                 s.authAttempts++
-                val challenge = msg.header(if (code == 407) "proxy-authenticate" else "www-authenticate").orEmpty()
+                val challenge = msg.header(if (code == 407) "proxy-authenticate"else "www-authenticate").orEmpty()
                 val authHeader = digestHeader(s, challenge, code, inviteUri(s))
                 s.inviteBranch = "z9hG4bK${branchSuffix()}"
                 s.cseq += 1
@@ -316,6 +316,7 @@ class BitcallSipEngine {
         append("Call-ID: ${s.callId}\r\n")
         append("CSeq: ${s.cseq} INVITE\r\n")
         append("Contact: <sip:${s.creds.username}@${s.localIp}:${s.localSipPort};transport=tcp>\r\n")
+    if (s.creds.domain.contains("telnyx", ignoreCase = true)) { append("X-Telnyx-Username: ${s.creds.username}\r\n") }
         s.creds.callerId?.takeIf { it.isNotBlank() }?.let { cid ->
             append("P-Preferred-Identity: <sip:${cid}@${s.creds.domain}>\r\n")
         }
@@ -347,7 +348,7 @@ class BitcallSipEngine {
     }
 
     private fun toHeader(s: CallSession, tag: String) =
-        "<${inviteUri(s)}>" + if (tag.isNotEmpty()) ";tag=$tag" else ""
+        "<${inviteUri(s)}>"+ if (tag.isNotEmpty()) ";tag=$tag"else ""
 
     private fun inviteUri(s: CallSession) = "sip:${s.target}@${s.creds.domain}"
 
@@ -391,7 +392,7 @@ class BitcallSipEngine {
             ?.groupValues?.get(1)
             ?.split(',')
             ?.map { it.trim() }
-            ?.firstOrNull { it == "auth" }
+            ?.firstOrNull { it == "auth"}
         val ha1 = md5("${s.creds.username}:$realm:${s.creds.password}")
         val ha2 = md5("INVITE:$uri")
         val cnonce = Random.nextBytes(8).joinToString("") { "%02x".format(it) }
@@ -405,9 +406,9 @@ class BitcallSipEngine {
             "response=\"$response\"",
             "algorithm=MD5",
         )
-        if (qop != null) { parts += "qop=$qop"; parts += "nc=$nc"; parts += "cnonce=\"$cnonce\"" }
+        if (qop != null) { parts += "qop=$qop"; parts += "nc=$nc"; parts += "cnonce=\"$cnonce\""}
         if (opaque != null) parts += "opaque=\"$opaque\""
-        val name = if (status == 407) "Proxy-Authorization" else "Authorization"
+        val name = if (status == 407) "Proxy-Authorization"else "Authorization"
         return "$name: ${parts.joinToString(", ")}"
     }
 
@@ -444,9 +445,9 @@ class BitcallSipEngine {
             if (idx <= 0) continue
             headers += normalizeHeaderName(line.substring(0, idx).trim()) to line.substring(idx + 1).trim()
         }
-        val length = headers.firstOrNull { it.first == "content-length" }?.second?.toIntOrNull() ?: 0
+        val length = headers.firstOrNull { it.first == "content-length"}?.second?.toIntOrNull() ?: 0
         if (length < 0 || length > 65536) return null
-        val body = if (length == 0) "" else {
+        val body = if (length == 0) ""else {
             val bytes = ByteArray(length)
             var read = 0
             while (read < length) {
@@ -472,13 +473,13 @@ class BitcallSipEngine {
 
     /** Expands compact SIP header names (RFC 3261 §7.3.3) to their long form, lowercased. */
     private fun normalizeHeaderName(raw: String): String = when (raw.lowercase()) {
-        "v" -> "via"
-        "f" -> "from"
-        "t" -> "to"
-        "i" -> "call-id"
-        "m" -> "contact"
-        "l" -> "content-length"
-        "c" -> "content-type"
+        "v"-> "via"
+        "f"-> "from"
+        "t"-> "to"
+        "i"-> "call-id"
+        "m"-> "contact"
+        "l"-> "content-length"
+        "c"-> "content-type"
         else -> raw.lowercase()
     }
 

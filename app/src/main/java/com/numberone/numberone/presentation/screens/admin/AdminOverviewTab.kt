@@ -59,7 +59,7 @@ import com.numberone.numberone.presentation.viewmodel.AdminViewModel
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Thresholds (hours) offered for the "stale orders" list. */
+/** Thresholds (hours) offered for the "stale orders"list. */
 private val STALE_THRESHOLDS = listOf(2, 6, 12, 24)
 
 /** Number of wallet ledger rows shown on the dashboard. */
@@ -352,7 +352,7 @@ private fun WalletLedgerCard(vm: AdminViewModel) {
         } else {
             rows.forEach { tx ->
                 val debit = tx.direction.trim().equals("debit", ignoreCase = true)
-                val sign = if (debit) "−" else "+"
+                val sign = if (debit) "−"else "+"
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -363,7 +363,7 @@ private fun WalletLedgerCard(vm: AdminViewModel) {
                             maxLines = 1
                         )
                         Text(
-                            ltr(sign + formatAmount(tx.amount) + " " + tx.currency),
+                            ltr(sign + formatAmount(tx.amount) + ""+ tx.currency),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color = if (debit) dangerColor() else successColor()
@@ -371,7 +371,7 @@ private fun WalletLedgerCard(vm: AdminViewModel) {
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            ledgerTypeLabel(tx.transactionType) + " • " + formatDateTime(tx.createdAt),
+                            ledgerTypeLabel(tx.transactionType) + "• "+ formatDateTime(tx.createdAt),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -391,7 +391,7 @@ private fun WalletLedgerCard(vm: AdminViewModel) {
 
 /** Human label for a ledger transaction type. Unknown types are shown as stored. */
 private fun ledgerTypeLabel(type: String): String = when (type.trim()) {
-    "admin_adjustment" -> tr("تعديل إداري")
+    "admin_adjustment"-> tr("تعديل إداري")
     else -> type.replace('_', ' ')
 }
 

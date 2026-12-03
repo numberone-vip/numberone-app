@@ -9,7 +9,7 @@ import com.numberone.numberone.domain.repository.*
 object AppContainer {
     private lateinit var appContext: Context
     fun initialize(context: Context) { appContext = context.applicationContext }
-    private fun context() = checkNotNull(if (::appContext.isInitialized) appContext else null) { "Application not initialized" }
+    private fun context() = checkNotNull(if (::appContext.isInitialized) appContext else null) { "Application not initialized"}
     /** Application context for call sites without an Activity (e.g. right after sign-in). */
     fun applicationContext(): Context = context()
     val appPreferences by lazy { AppPreferences(context()) }

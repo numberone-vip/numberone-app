@@ -170,8 +170,8 @@ fun TelnyxModeHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val tabs = listOf(
-                    false to tr("⚡ كود مرة واحدة"),
-                    true to tr("👑 اشتراك شهري")
+                    false to tr("كود مرة واحدة"),
+                    true to tr("اشتراك شهري")
                 )
                 tabs.forEach { (monthlyTab, label) ->
                     val selected = isMonthly == monthlyTab
@@ -281,7 +281,7 @@ fun TelnyxPurchaseDialog(
             }
         },
         confirmButton = {
-            val stableOrderKey = androidx.compose.runtime.remember(num.phoneNumber) { "telnyx-" + UUID.randomUUID().toString() }
+            val stableOrderKey = androidx.compose.runtime.remember(num.phoneNumber) { "telnyx-"+ UUID.randomUUID().toString() }
             Button(
                 enabled = !state.isBuying.value,
                 shape = RoundedCornerShape(16.dp),
@@ -352,7 +352,7 @@ fun LazyListScope.telnyxMonthlyItems(
                 modifier = Modifier.padding(14.dp).fillMaxWidth()
             ) {
                 Text(
-                    tr("👑 خط أعمال دولي خاص (VIP)"),
+                    tr("خط أعمال دولي خاص (VIP)"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Black,
                     color = NumberOneColors.GoldLight
@@ -510,7 +510,7 @@ fun LazyListScope.telnyxMonthlyItems(
                                 ) {
                                     Text(
                                         buildString {
-                                            if (itemNum.region.isNotBlank()) append(itemNum.region).append("  •  ")
+                                            if (itemNum.region.isNotBlank()) append(itemNum.region).append("•  ")
                                             append(String.format(Locale.US, "%.2f USDT / شهر", itemNum.customerPrice))
                                         },
                                         style = MaterialTheme.typography.labelMedium,

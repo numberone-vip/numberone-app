@@ -54,7 +54,7 @@ internal fun LazyListScope.shamItems(
             FilterChip(selected = !pendingOnly, onClick = { onFilter(false) }, label = { Text(trf("الكل ({0})", vm.shamTopUps.size)) })
         }
     }
-    // "Pending" means the admin has something to decide: an open top-up WITH a receipt.
+    // "Pending"means the admin has something to decide: an open top-up WITH a receipt.
     // Open top-ups still waiting for the customer's receipt appear only under "الكل".
     val list = if (pendingOnly) vm.shamTopUps.filter { isOpenStatus(it.status) && it.receiptPath != null } else vm.shamTopUps
     if (list.isEmpty() && !vm.loading) {
@@ -66,7 +66,7 @@ internal fun LazyListScope.shamItems(
         }
     }
     val rate = vm.paymentConfig?.sypUsdRate ?: 0.0
-    items(list, key = { "sham-" + it.id }) { t ->
+    items(list, key = { "sham-"+ it.id }) { t ->
         ShamReviewCard(
             topUp = t,
             email = vm.emailFor(t.userId, t.customerEmail),
@@ -81,7 +81,7 @@ internal fun LazyListScope.shamItems(
     val recent = vm.deposits.filter { it.requestedAmount > 0.0 }.take(10)
     if (recent.isNotEmpty()) {
         item { SectionTitle(tr("إيداعات USDT (Binance)"), trf("آخر {0} عمليات (تُعتمد تلقائياً أو يدوياً عند الحاجة)", recent.size)) }
-        items(recent, key = { "dep-" + it.id }) { d ->
+        items(recent, key = { "dep-"+ it.id }) { d ->
             DepositCard(
                 d = d,
                 email = vm.emailFor(d.userId),
@@ -116,7 +116,7 @@ private fun ShamReviewCard(
         val cur = topUp.paidCurrency.orEmpty().trim().uppercase()
         when {
             // Mirrors the server rule for Sham Cash USD: deduct the 0.50 USDT fee, round down to 2 decimals.
-            cur == "USD" || cur == "USDT" || topUp.paymentMethod == "SHAM_CASH_USD" ->
+            cur == "USD"|| cur == "USDT"|| topUp.paymentMethod == "SHAM_CASH_USD"->
                 formatAmount(kotlin.math.floor((topUp.paidAmount - 0.50) * 100.0) / 100.0)
             // Syrian pound top-ups: convert at the live rate, then deduct the same 0.50 USDT fee, rounded down to 2 decimals.
             sypRate > 0.0 -> formatAmount(kotlin.math.floor(((topUp.paidAmount / sypRate) - 0.50) * 100.0) / 100.0)
@@ -147,7 +147,7 @@ private fun ShamReviewCard(
         )
         Text(shamLabel(topUp.paymentMethod), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         topUp.creditedUsdt?.let {
-            Text(tr("أُضيف للمحفظة: ") + ltr(formatAmount(it) + " USDT"), color = successColor(), fontWeight = FontWeight.SemiBold)
+            Text(tr("أُضيف للمحفظة: ") + ltr(formatAmount(it) + "USDT"), color = successColor(), fontWeight = FontWeight.SemiBold)
         }
         com.numberone.numberone.core.components.CopyField(label = tr("معرّف العميل (ID)"), value = topUp.userId.orEmpty())
         topUp.rejectionReason?.let {
@@ -171,7 +171,7 @@ private fun ShamReviewCard(
                 supportingText = {
                     Text(
                         when {
-                            sypRate > 0.0 && topUp.paymentMethod == "SHAM_CASH_SYP" -> tr("مقترح تلقائياً بسعر الصرف الحالي، عدّله عند الحاجة")
+                            sypRate > 0.0 && topUp.paymentMethod == "SHAM_CASH_SYP"-> tr("مقترح تلقائياً بسعر الصرف الحالي، عدّله عند الحاجة")
                             else -> tr("عدّل المبلغ حسب ما يظهر في الإيصال")
                         }
                     )

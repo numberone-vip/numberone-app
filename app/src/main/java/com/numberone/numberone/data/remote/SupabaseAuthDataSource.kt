@@ -24,7 +24,7 @@ class SupabaseAuthDataSource {
         if (isEmailAvailable(email) == false) {
             throw UserFacingException(tr("هذا البريد الإلكتروني مسجل مسبقاً. سجّل الدخول أو استخدم بريداً آخر."))
         }
-        // When the server hides duplicates, Supabase's own "already registered" error is mapped by ErrorMapper.
+        // When the server hides duplicates, Supabase's own "already registered"error is mapped by ErrorMapper.
         supabase.auth.signUpWith(Email) { this.email = email.trim().lowercase(java.util.Locale.ROOT); this.password = password }
     }
 

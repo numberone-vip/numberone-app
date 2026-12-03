@@ -330,7 +330,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 if (!rentMode && catalog.services.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("telegram" to "واتساب","telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال").forEach { (c, l) ->
+                            listOf("telegram"to "واتساب","telegram"to "تيليجرام","facebook"to "فيسبوك","instagram"to "إنستغرام","google"to "غوغل","tiktok"to "تيك توك","snapchat"to "سناب شات","openai"to "OpenAI","paypal"to "باي بال").forEach { (c, l) ->
                                 catalog.services.firstOrNull { it.code.equals(c, true) || c in it.name.lowercase() }?.let { m ->
                                     FilterChip(selected = selectedService?.code == m.code, onClick = { selectedService = m }, label = { Text(tr(l), fontWeight = FontWeight.Bold) })
                                 }
@@ -523,7 +523,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     }
 
     if (serviceSheetOpen) {
-        ModalBottomSheet(onDismissRequest = { serviceSheetOpen = false; serviceSearch = "" }) {
+        ModalBottomSheet(onDismissRequest = { serviceSheetOpen = false; serviceSearch = ""}) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("اختر الخدمة"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -534,7 +534,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp)) {
                     items(filteredServices, key = { it.code }) { service ->
                         val isSelected = service.code == selectedService?.code
-                        Row(modifier = Modifier.fillMaxWidth().clickable { selectedService = service; serviceSheetOpen = false; serviceSearch = "" }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(modifier = Modifier.fillMaxWidth().clickable { selectedService = service; serviceSheetOpen = false; serviceSearch = ""}.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             val isPopular = popularKeys.any { k -> service.code.equals(k, true) || service.name.lowercase().contains(k) }
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -590,7 +590,7 @@ private fun ServicePicker(service: VirtualNumberService?, totalCount: Int, onCli
             Column(modifier = Modifier.weight(1f)) {
                 Text(tr("الخدمة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(service?.name ?: tr("اختر الخدمة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(if (totalCount > 0) "${tr("عرض الكل وبحث")} ($totalCount)" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if (totalCount > 0) "${tr("عرض الكل وبحث")} ($totalCount)"else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -879,11 +879,11 @@ private fun ExpiryCountdown(expiresAt: String?) {
 @Composable
 private fun VirtualNumberStatusChip(status: String) {
     val (label, color) = when (status.uppercase()) {
-        "PENDING", "WAITING" -> tr("بانتظار الرسالة") to warningColor()
-        "RECEIVED" -> tr("وصلت الرسالة") to successColor()
-        "FINISHED" -> tr("مكتمل") to successColor()
-        "CANCELED", "CANCELLED" -> tr("ملغى") to dangerColor()
-        "TIMEOUT", "EXPIRED", "BANNED" -> tr("منتهي") to dangerColor()
+        "PENDING", "WAITING"-> tr("بانتظار الرسالة") to warningColor()
+        "RECEIVED"-> tr("وصلت الرسالة") to successColor()
+        "FINISHED"-> tr("مكتمل") to successColor()
+        "CANCELED", "CANCELLED"-> tr("ملغى") to dangerColor()
+        "TIMEOUT", "EXPIRED", "BANNED"-> tr("منتهي") to dangerColor()
         else -> status to MaterialTheme.colorScheme.onSurfaceVariant
     }
     Surface(
@@ -908,7 +908,7 @@ private fun operatorLabel(selected: String, chosen: VirtualNumberOperator?): Str
     }
 }
 
-/** Turns an ISO 3166 alpha-2 code such as "ca" into its flag emoji. Falls back to a globe. */
+/** Turns an ISO 3166 alpha-2 code such as "ca"into its flag emoji. Falls back to a globe. */
 private fun flagEmoji(iso: String): String {
     val letters = iso.uppercase().filter { it in 'A'..'Z' }
     if (letters.length != 2) return "\uD83C\uDF0D"

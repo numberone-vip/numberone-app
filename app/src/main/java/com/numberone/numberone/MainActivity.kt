@@ -64,8 +64,8 @@ class MainActivity : FragmentActivity() {
             val language by AppContainer.appPreferences.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
             val theme by AppContainer.appPreferences.appTheme.collectAsState(initial = "system")
             val dark = when (theme) {
-                "dark" -> true
-                "light" -> false
+                "dark"-> true
+                "light"-> false
                 else -> isSystemInDarkTheme()
             }
             SideEffect { AppStrings.language = language }

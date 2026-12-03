@@ -95,7 +95,7 @@ fun InAppUpdateDialog() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-        } catch (e: Exception) { errorMsg = "تعذر فتح التحديث: ${e.message}" }
+        } catch (e: Exception) { errorMsg = "تعذر فتح التحديث: ${e.message}"}
     }
 
     val info = update

@@ -86,7 +86,7 @@ fun OrdersScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, on
     reviewFor?.let { order ->
         var rating by remember(order.id) { mutableStateOf(5) }
         var comment by remember(order.id) { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { reviewFor = null }, title = { Text(tr("تقييم الطلب"), fontWeight = FontWeight.Bold) }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text(order.serviceName.ifBlank { tr("طلب شراء") }, fontWeight = FontWeight.SemiBold); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (1..5).forEach { star -> OutlinedButton(onClick = { rating = star }, shape = RoundedCornerShape(10.dp)) { Text(if (star <= rating) "★ $star" else "☆ $star", fontWeight = FontWeight.Bold, color = if (star <= rating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) } } }; OutlinedTextField(value = comment, onValueChange = { if (it.length <= 1000) comment = it }, label = { Text(tr("اكتب رأيك حول الخدمة (اختياري)")) }, maxLines = 4, modifier = Modifier.fillMaxWidth()) } }, confirmButton = { TextButton(enabled = engagementVm?.loading != true, onClick = { engagementVm?.submitOrderReview(order.id, rating, comment) { reviewFor = null } }) { Text(tr("إرسال التقييم"), color = successColor(), fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton(onClick = { reviewFor = null }) { Text(tr("إلغاء")) } })
+        AlertDialog(onDismissRequest = { reviewFor = null }, title = { Text(tr("تقييم الطلب"), fontWeight = FontWeight.Bold) }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text(order.serviceName.ifBlank { tr("طلب شراء") }, fontWeight = FontWeight.SemiBold); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (1..5).forEach { star -> OutlinedButton(onClick = { rating = star }, shape = RoundedCornerShape(10.dp)) { Text(if (star <= rating) "$star"else "$star", fontWeight = FontWeight.Bold, color = if (star <= rating) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) } } }; OutlinedTextField(value = comment, onValueChange = { if (it.length <= 1000) comment = it }, label = { Text(tr("اكتب رأيك حول الخدمة (اختياري)")) }, maxLines = 4, modifier = Modifier.fillMaxWidth()) } }, confirmButton = { TextButton(enabled = engagementVm?.loading != true, onClick = { engagementVm?.submitOrderReview(order.id, rating, comment) { reviewFor = null } }) { Text(tr("إرسال التقييم"), color = successColor(), fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton(onClick = { reviewFor = null }) { Text(tr("إلغاء")) } })
     }
 
     uploadFor?.let { order ->
@@ -134,7 +134,7 @@ private fun OrderCard(order: Order, onUploadReceipt: (() -> Unit)?, onReview: ((
             OrderProgress(stage = order.stage())
         }
 
-        order.phoneNumber?.takeIf { it.isNotBlank() }?.let { CopyField(label = tr("رقم الهاتف"), value = it) }
+        order.phoneNumber?.takeIf { it.isNotBlank() }?.let { com.numberone.numberone.core.components.ltrPhone(it) }?.let { CopyField(label = tr("رقم الهاتف"), value = it) }
         order.smsCode?.takeIf { it.isNotBlank() }?.let { CopyField(label = tr("رمز التحقق"), value = it) }
         order.expiresAt?.let { ExpiryBadge(expiry = it) }
         order.rejectionReason?.takeIf { it.isNotBlank() }?.let {
@@ -156,7 +156,7 @@ private fun OrderCard(order: Order, onUploadReceipt: (() -> Unit)?, onReview: ((
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        if (onReview != null) { OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) { Text(tr("★ تقييم الطلب"), fontWeight = FontWeight.Bold) } }
+        if (onReview != null) { OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) { Text(tr("تقييم الطلب"), fontWeight = FontWeight.Bold) } }
     }
 }
 

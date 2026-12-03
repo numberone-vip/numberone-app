@@ -96,17 +96,17 @@ class SupabaseWalletDataSource : WalletDataSource {
         require(matchesImageSignature(bytes, mimeType)) { tr("ملف الإيصال ليس صورة صالحة") }
         val userId = supabase.auth.currentUserOrNull()?.id ?: error(tr("يرجى تسجيل الدخول"))
         // Extension is derived from the verified MIME type, never from caller input.
-        val ext = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+        val ext = when (mimeType) { "image/png"-> "png"; "image/webp"-> "webp"; else -> "jpg"}
         val path = "$userId/$orderId/${java.util.UUID.randomUUID()}.$ext"
-        val type = when (mimeType) { "image/png" -> ContentType.Image.PNG; "image/webp" -> ContentType.parse("image/webp"); else -> ContentType.Image.JPEG }
+        val type = when (mimeType) { "image/png"-> ContentType.Image.PNG; "image/webp"-> ContentType.parse("image/webp"); else -> ContentType.Image.JPEG }
         supabase.storage["payment-receipts"].upload(path, bytes) { contentType = type }
         return path
     }
 
     private fun matchesImageSignature(b: ByteArray, mime: String): Boolean = when (mime) {
-        "image/jpeg" -> b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
-        "image/png" -> b.size > 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() && b[3] == 0x47.toByte()
-        "image/webp" -> b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP"
+        "image/jpeg"-> b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
+        "image/png"-> b.size > 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() && b[3] == 0x47.toByte()
+        "image/webp"-> b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF"&& String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP"
         else -> false
     }
 

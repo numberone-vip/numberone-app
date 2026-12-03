@@ -327,7 +327,7 @@ internal fun AuthEmblem(
     }
 }
 
-/** Gold-tinted "secure connection" pill shown in the header. */
+/** Gold-tinted "secure connection"pill shown in the header. */
 @Composable
 internal fun SecurePill(text: String, tint: Color = NumberOneColors.Champagne) {
     Row(

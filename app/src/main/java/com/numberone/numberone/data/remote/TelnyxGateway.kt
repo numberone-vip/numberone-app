@@ -82,7 +82,7 @@ object TelnyxClient {
                 put("text", text.trim())
             }
         ).body<TelnyxSmsSendResult>()
-        require(res.ok) { res.error ?: "Failed to send SMS" }
+        require(res.ok) { res.error ?: "Failed to send SMS"}
         Unit
     }
 
@@ -100,13 +100,13 @@ object TelnyxClient {
 }
 
 fun countryBadgeCode(cc: String): String = when (cc.uppercase()) {
-    "US" -> "US"; "CA" -> "CA"; "GB", "UK" -> "UK"; "AU" -> "AU"; else -> cc.take(2).uppercase()
+    "US"-> "US"; "CA"-> "CA"; "GB", "UK"-> "UK"; "AU"-> "AU"; else -> cc.take(2).uppercase()
 }
 
 fun countryArabicTitle(cc: String): String = when (cc.uppercase()) {
-    "US" -> tr("الولايات المتحدة"); "CA" -> tr("كندا"); "GB", "UK" -> tr("المملكة المتحدة"); "AU" -> tr("أستراليا")
-    "NL" -> tr("هولندا"); "SE" -> tr("السويد"); "FI" -> tr("فنلندا"); "PL" -> tr("بولندا"); "BE" -> tr("بلجيكا")
-    "ES" -> tr("إسبانيا"); "MX" -> tr("المكسيك"); "BR" -> tr("البرازيل"); "ZA" -> tr("جنوب أفريقيا"); else -> cc
+    "US"-> tr("الولايات المتحدة"); "CA"-> tr("كندا"); "GB", "UK"-> tr("المملكة المتحدة"); "AU"-> tr("أستراليا")
+    "NL"-> tr("هولندا"); "SE"-> tr("السويد"); "FI"-> tr("فنلندا"); "PL"-> tr("بولندا"); "BE"-> tr("بلجيكا")
+    "ES"-> tr("إسبانيا"); "MX"-> tr("المكسيك"); "BR"-> tr("البرازيل"); "ZA"-> tr("جنوب أفريقيا"); else -> cc
 }
 
 @Composable
@@ -137,14 +137,14 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
     }
     LaunchedEffect(filter, numType) { load(filter) }
     selected?.let { item ->
-        val orderKey = remember(item.phoneNumber) { "telnyx-${UUID.randomUUID()}" }
+        val orderKey = remember(item.phoneNumber) { "telnyx-${UUID.randomUUID()}"}
         AlertDialog(
             onDismissRequest = { if (!buying) { selected = null; buyErr = null } },
             title = { Text(tr("تأكيد شراء الرقم السحابي"), fontWeight = FontWeight.Black) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(ltr(item.phoneNumber), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                    Text("${tr(countryArabicTitle(item.countryCode))} ${if (item.region.isNotBlank()) "• ${item.region}" else ""}", style = MaterialTheme.typography.bodySmall)
+                    Text("${tr(countryArabicTitle(item.countryCode))} ${if (item.region.isNotBlank()) "• ${item.region}"else ""}", style = MaterialTheme.typography.bodySmall)
                     Text(trf("الاشتراك الشهري: {0} USDT", formatAmount(item.customerPrice)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(tr("يشمل استقبال وإرسال SMS ومكالمات صوتية دولية فورية."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     buyErr?.let { Text(it, color = dangerColor(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
@@ -173,7 +173,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                     Text(tr("إضافة رقم جديد"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                     TextButton(onClick = { load(filter) }) { Text(tr("تحديث"), fontWeight = FontWeight.Bold) }
                 }
-                val states = listOf("" to "🇺🇸 كل الولايات", "212" to "🗽 نيويورك 212", "305" to "🌴 ميامي 305", "310" to "🎬 لوس أنجلوس 310", "713" to "🤠 تكساس 713", "312" to "🏙️ شيكاغو 312", "202" to "🏛️ واشنطن 202", "702" to "🎰 لاس فيغاس 702", "404" to "🍑 أتلانتا 404")
+                val states = listOf(""to "🇺🇸 كل الولايات", "212"to "نيويورك 212", "305"to "ميامي 305", "310"to "لوس أنجلوس 310", "713"to "تكساس 713", "312"to "شيكاغو 312", "202"to "واشنطن 202", "702"to "لاس فيغاس 702", "404"to "أتلانتا 404")
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     states.forEach { (stCode, label) ->
                         val active = areaCode == stCode && filter == "US"
@@ -187,9 +187,9 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                     OutlinedTextField(value = contains, onValueChange = { contains = normalizeDigits(it).filter { c -> c.isDigit() }.take(8) }, placeholder = { Text("777 / 2026") }, label = { Text(tr("رقم مميز")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
                     Button(onClick = { load(filter) }, shape = RoundedCornerShape(12.dp), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)) { Text(tr("بحث"), fontWeight = FontWeight.Bold) }
                 }
-                if (filter == "US" || filter == "CA") {
+                if (filter == "US"|| filter == "CA") {
                     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("" to tr("الكل"), "local" to tr("محلي Local"), "toll_free" to tr("رقم موحّد (800/888)")).forEach { (tCode, tLabel) ->
+                        listOf(""to tr("الكل"), "local"to tr("محلي Local"), "toll_free"to tr("رقم موحّد (800/888)")).forEach { (tCode, tLabel) ->
                             FilterChip(selected = numType == tCode, onClick = { numType = tCode }, label = { Text(tLabel) })
                         }
                     }
@@ -211,7 +211,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                                                 }
                                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                                     Text(ltr(num.phoneNumber), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                                                    val loc = listOfNotNull(num.region.takeIf { it.isNotBlank() }, tr(countryArabicTitle(num.countryCode))).joinToString(" • ")
+                                                    val loc = listOfNotNull(num.region.takeIf { it.isNotBlank() }, tr(countryArabicTitle(num.countryCode))).joinToString("• ")
                                                     Text(loc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) { Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp)); Text(tr("مكالمات"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
@@ -264,7 +264,7 @@ fun TelnyxAdminCard() {
         msg?.let { Text(it, color = if (err) dangerColor() else successColor(), style = MaterialTheme.typography.bodySmall) }
         ov?.let { o ->
             HorizontalDivider()
-            val bad = o.purchases.count { it.state == "uncertain" || it.state == "failed" }
+            val bad = o.purchases.count { it.state == "uncertain"|| it.state == "failed"}
             Text(trf("الأرقام: {0} • المشتريات: {1} • الفواتير: {2}", o.numbers.size, o.purchases.size, o.billingRecords.size), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             if (bad > 0) Text(trf("تنبيه: {0} عملية بحالة uncertain/failed!", bad), color = dangerColor(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
             o.billingRecords.take(5).forEach { b -> Text(ltr("${b.billingReference} • ${b.email ?: b.userId.take(8)} • ${formatAmount(b.amount)} ${b.currency} (${b.status})"), style = MaterialTheme.typography.labelSmall) }

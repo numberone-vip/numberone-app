@@ -102,19 +102,19 @@ fun statusTone(status: String?): StatusTone {
 }
 
 fun statusLabel(status: String?): String = when (status.orEmpty().trim().lowercase()) {
-    "approved" -> tr("معتمد")
-    "credited" -> tr("مُضاف للرصيد")
-    "completed" -> tr("مكتمل")
-    "active" -> tr("نشط")
-    "verified" -> tr("متحقق")
-    "paid" -> tr("مدفوع")
-    "delivered" -> tr("تم التسليم")
-    "rejected", "declined" -> tr("مرفوض")
-    "cancelled", "canceled" -> tr("ملغى")
-    "expired" -> tr("منتهي")
-    "failed" -> tr("فشل")
-    "awaiting_payment" -> tr("بانتظار الدفع")
-    "", "pending", "submitted", "payment_review" -> tr("قيد المراجعة")
+    "approved"-> tr("معتمد")
+    "credited"-> tr("مُضاف للرصيد")
+    "completed"-> tr("مكتمل")
+    "active"-> tr("نشط")
+    "verified"-> tr("متحقق")
+    "paid"-> tr("مدفوع")
+    "delivered"-> tr("تم التسليم")
+    "rejected", "declined"-> tr("مرفوض")
+    "cancelled", "canceled"-> tr("ملغى")
+    "expired"-> tr("منتهي")
+    "failed"-> tr("فشل")
+    "awaiting_payment"-> tr("بانتظار الدفع")
+    "", "pending", "submitted", "payment_review"-> tr("قيد المراجعة")
     else -> status.orEmpty().replace('_', ' ')
 }
 

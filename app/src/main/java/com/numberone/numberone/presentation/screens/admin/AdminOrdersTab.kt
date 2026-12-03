@@ -99,8 +99,8 @@ private fun Order.matches(filter: OrderFilter): Boolean = when (filter) {
 }
 
 /**
- * Orders tab. Two clearly separated groups: "يحتاج قرارك" (receipt uploaded, admin must decide)
- * and "بانتظار العميل" (customer still has to upload a receipt). Oldest first, so the longest
+ * Orders tab. Two clearly separated groups: "يحتاج قرارك"(receipt uploaded, admin must decide)
+ * and "بانتظار العميل"(customer still has to upload a receipt). Oldest first, so the longest
  * waiting order is always at the top. Search matches order ID, e-mail, phone, or TXID.
  */
 internal fun LazyListScope.orderItems(
@@ -174,7 +174,7 @@ internal fun LazyListScope.orderItems(
 
     val action = filtered.filter { it.needsAdminAction() }.oldestFirst()
     val waiting = filtered.filter { it.waitingForCustomer() }.oldestFirst()
-    // Triple(title, orders, emphasized). "Emphasized" marks the group that needs the admin.
+    // Triple(title, orders, emphasized). "Emphasized"marks the group that needs the admin.
     val sections: List<Triple<String, List<Order>, Boolean>> = when (filter) {
         OrderFilter.ACTION -> listOf(Triple(OrderFilter.ACTION.label, action, true))
         OrderFilter.WAITING -> listOf(Triple(OrderFilter.WAITING.label, waiting, false))
@@ -189,7 +189,7 @@ internal fun LazyListScope.orderItems(
     sections.forEach { (title, list, emphasized) ->
         if (list.isNotEmpty()) {
             item(key = "hdr-$title") { SectionHeader(title = title, count = list.size, emphasized = emphasized) }
-            items(list, key = { "order-" + it.id }) { o ->
+            items(list, key = { "order-"+ it.id }) { o ->
                 OrderReviewCard(
                     order = o,
                     email = vm.emailFor(o.userId, o.customerEmail),
@@ -287,7 +287,7 @@ private fun OrderReviewCard(
                 color = if (conflict.blocking) dangerColor() else warningColor()
             )
         }
-        order.phoneNumber?.takeIf { it.isNotBlank() }?.let { CopyField(label = tr("الرقم المُسنَد"), value = it) }
+        order.phoneNumber?.takeIf { it.isNotBlank() }?.let { com.numberone.numberone.core.components.ltrPhone(it) }?.let { CopyField(label = tr("الرقم المُسنَد"), value = it) }
         CopyField(label = tr("معرّف العميل (ID)"), value = order.userId.orEmpty())
         CopyField(label = tr("معرّف الطلب"), value = order.id)
         order.transactionRef?.takeIf { it.isNotBlank() }?.let { CopyField(label = tr("رقم المعاملة"), value = it) }
@@ -333,7 +333,7 @@ private fun SubscriptionCard(vm: AdminViewModel, sub: AdminSubscription) {
             }
             StatusChip(sub.status)
         }
-        if (sub.phoneNumber.isNotBlank()) CopyField(label = tr("الرقم"), value = sub.phoneNumber)
+        if (com.numberone.numberone.core.components.ltrPhone(sub.phoneNumber).isNotBlank()) CopyField(label = tr("الرقم"), value = com.numberone.numberone.core.components.ltrPhone(sub.phoneNumber))
         if (sub.id.isNotBlank()) CopyField(label = tr("معرّف الاشتراك (UUID)"), value = sub.id)
         ExpiryBadge(sub.expiryDate)
         sub.adminNote?.takeIf { it.isNotBlank() }?.let {
@@ -398,7 +398,7 @@ internal fun ApproveOrderDialog(
                     Text(order.serviceName.ifBlank { tr("طلب شراء") }, fontWeight = FontWeight.SemiBold)
                     Text(email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
-                        ltr("${formatAmount(order.price)} USDT") + "  •  " + orderPaymentLabel(order.paymentMethod),
+                        ltr("${formatAmount(order.price)} USDT") + "•  "+ orderPaymentLabel(order.paymentMethod),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -481,7 +481,7 @@ internal fun AssignSubscriptionDialog(
                     label = tr("المستخدم"),
                     selected = user,
                     options = users,
-                    itemLabel = { listOfNotNull(it.email?.takeIf { e -> e.isNotBlank() }, it.userId).joinToString(" • ") },
+                    itemLabel = { listOfNotNull(it.email?.takeIf { e -> e.isNotBlank() }, it.userId).joinToString("• ") },
                     onSelect = { user = it; formError = null },
                     placeholder = tr("اختر مستخدماً"),
                     enabled = preselectedUser == null
@@ -490,7 +490,7 @@ internal fun AssignSubscriptionDialog(
                     label = tr("الخدمة"),
                     selected = service,
                     options = services,
-                    itemLabel = { s -> listOf(s.name, s.country).filter { it.isNotBlank() }.joinToString(" • ") + " — " + formatAmount(s.price) + " USDT" },
+                    itemLabel = { s -> listOf(s.name, s.country).filter { it.isNotBlank() }.joinToString("• ") + "— "+ formatAmount(s.price) + "USDT"},
                     onSelect = { service = it; formError = null },
                     placeholder = tr("اختر خدمة")
                 )

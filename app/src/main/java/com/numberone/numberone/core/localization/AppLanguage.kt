@@ -25,8 +25,8 @@ enum class AppLanguage(
     companion object {
         fun fromLanguageCode(code: String?): AppLanguage {
             return when (code?.lowercase()) {
-                "en" -> ENGLISH
-                "ar" -> ARABIC
+                "en"-> ENGLISH
+                "ar"-> ARABIC
                 else -> ARABIC
             }
         }

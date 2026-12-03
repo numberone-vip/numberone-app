@@ -176,7 +176,6 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
 
         FeedbackBanner(loading = vm.loading, error = vm.error, message = vm.message)
 
-        SectionTitle(tr("اختر طريقة الشحن"), tr("اختر ما يناسبك، وسنرشدك خطوة بخطوة"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             ChoicePill(text = "USDT • BEP20", selected = method == 0, onClick = { method = 0 }, modifier = Modifier.weight(1f))
             ChoicePill(text = tr("شام كاش"), selected = method == 1, onClick = { method = 1 }, modifier = Modifier.weight(1f))
@@ -533,7 +532,7 @@ private fun DepositRow(deposit: WalletTopUp, selected: Boolean, onSelect: () -> 
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(ltr(exactUsdt(deposit.requestedAmount) + " USDT"), fontWeight = FontWeight.Bold)
+                    Text(ltr(exactUsdt(deposit.requestedAmount) + "USDT"), fontWeight = FontWeight.Bold)
                     Text(
                         formatDateTime(deposit.createdAt),
                         style = MaterialTheme.typography.bodySmall,
@@ -547,7 +546,7 @@ private fun DepositRow(deposit: WalletTopUp, selected: Boolean, onSelect: () -> 
             }
             if (open) {
                 Text(
-                    text = if (selected) tr("✓ هذا هو الطلب المحدد") else tr("اضغط لاختيار هذا الطلب"),
+                    text = if (selected) tr("هذا هو الطلب المحدد") else tr("اضغط لاختيار هذا الطلب"),
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
@@ -598,7 +597,7 @@ private fun ShamSection(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text(tr("المبلغ الذي ستدفعه")) },
-            suffix = { Text(if (vm.shamMethod == "SHAM_CASH_USD") "USD" else "SYP", fontWeight = FontWeight.SemiBold) },
+            suffix = { Text(if (vm.shamMethod == "SHAM_CASH_USD") "USD"else "SYP", fontWeight = FontWeight.SemiBold) },
             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(16.dp)
@@ -910,7 +909,7 @@ private fun ShamRow(topUp: ShamCashTopUp, isActive: Boolean, canSwitch: Boolean,
             ApprovalTimeline(hasReceipt = topUp.receiptPath != null, status = topUp.status)
             topUp.creditedUsdt?.let {
                 Text(
-                    trf("أُضيف إلى محفظتك: {0}", ltr(formatAmount(it) + " USDT")),
+                    trf("أُضيف إلى محفظتك: {0}", ltr(formatAmount(it) + "USDT")),
                     color = successColor(),
                     fontWeight = FontWeight.SemiBold
                 )
@@ -972,7 +971,7 @@ private fun TransactionRow(tx: WalletTransaction) {
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = ltr((if (incoming) "+" else "−") + formatAmount(tx.amount) + " " + tx.currency),
+                text = ltr((if (incoming) "+"else "−") + formatAmount(tx.amount) + ""+ tx.currency),
                 fontWeight = FontWeight.Black,
                 color = if (incoming) successColor() else MaterialTheme.colorScheme.onSurface
             )
@@ -994,17 +993,17 @@ private fun isIncoming(tx: WalletTransaction): Boolean =
     tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")
 
 private fun transactionLabel(tx: WalletTransaction): String = when (tx.transactionType.trim().lowercase()) {
-    "purchase" -> tr("شراء")
-    "refund" -> tr("استرداد")
-    "deposit", "topup", "top_up" -> tr("شحن رصيد")
-    "sham_cash_topup", "sham_cash" -> tr("شحن عبر شام كاش")
-    "admin_adjustment", "adjustment" -> tr("تعديل من الإدارة")
-    "" -> if (tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")) tr("إيداع") else tr("سحب")
+    "purchase"-> tr("شراء")
+    "refund"-> tr("استرداد")
+    "deposit", "topup", "top_up"-> tr("شحن رصيد")
+    "sham_cash_topup", "sham_cash"-> tr("شحن عبر شام كاش")
+    "admin_adjustment", "adjustment"-> tr("تعديل من الإدارة")
+    ""-> if (tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")) tr("إيداع") else tr("سحب")
     else -> tx.transactionType.replace('_', ' ')
 }
 
 private fun shamMethodLabel(method: String): String = when (method) {
-    "SHAM_CASH_SYP" -> tr("شام كاش • ليرة سورية")
-    "SHAM_CASH_USD" -> tr("شام كاش • دولار أمريكي")
+    "SHAM_CASH_SYP"-> tr("شام كاش • ليرة سورية")
+    "SHAM_CASH_USD"-> tr("شام كاش • دولار أمريكي")
     else -> tr("شام كاش")
 }

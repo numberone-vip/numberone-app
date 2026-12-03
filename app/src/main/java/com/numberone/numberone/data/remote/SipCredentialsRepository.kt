@@ -43,12 +43,12 @@ class SipCredentialsRepository {
     suspend fun fetch(callerId: String = ""): Result<SipCredentials> = runCatching {
         val cleanCaller = callerId.trim()
         val isCustomNumber = cleanCaller.isNotBlank()
-        val targetFunction = if (isCustomNumber) "telnyx-voice-token" else "bitcall-sip-session"
+        val targetFunction = if (isCustomNumber) "telnyx-voice-token"else "bitcall-sip-session"
 
         val response = supabase.functions.invoke(
             function = targetFunction,
             body = buildJsonObject {
-                put("provider", if (isCustomNumber) "telnyx" else "bitcall")
+                put("provider", if (isCustomNumber) "telnyx"else "bitcall")
                 if (isCustomNumber) {
                     put("caller_id", cleanCaller)
                     put("callerId", cleanCaller)
@@ -63,7 +63,7 @@ class SipCredentialsRepository {
             .firstOrNull { !it.isNullOrBlank() }?.trim()
         val domain = listOf(response.sip_domain, response.sipDomain, response.domain)
             .firstOrNull { !it.isNullOrBlank() }?.trim()
-            ?: if (isCustomNumber) "sip.telnyx.com" else null
+            ?: if (isCustomNumber) "sip.telnyx.com"else null
 
         require(!username.isNullOrBlank() && !password.isNullOrBlank() && !domain.isNullOrBlank()) {
             response.error ?: response.message ?: "Calling is unavailable right now"

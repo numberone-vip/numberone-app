@@ -80,7 +80,7 @@ fun AdminScreen(onBack: () -> Unit) {
     var accessSub by remember { mutableStateOf<AdminSubscription?>(null) }
 
     // Counters only include items the admin must decide (receipt uploaded). Items still waiting for
-    // the customer's receipt are shown separately and do not inflate the "needs action" counts.
+    // the customer's receipt are shown separately and do not inflate the "needs action"counts.
     val actionOrders = vm.orders.count { it.needsAdminAction() }
     val waitingOrders = vm.orders.count { it.waitingForCustomer() }
     val actionSham = vm.shamTopUps.count { isOpenStatus(it.status) && it.receiptPath != null }
@@ -279,7 +279,7 @@ private fun AdminSendNotificationCard(vm: AdminViewModel) {
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     com.numberone.numberone.core.components.NOCard {
-        com.numberone.numberone.core.components.SectionTitle(tr("📢 إرسال إشعار للعملاء"), tr("أرسل تنبيهاً فورياً لجميع العملاء أو لعميل محدد"))
+        com.numberone.numberone.core.components.SectionTitle(tr("إرسال إشعار للعملاء"), tr("أرسل تنبيهاً فورياً لجميع العملاء أو لعميل محدد"))
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             androidx.compose.material3.FilterChip(selected = sendAll, onClick = { sendAll = true }, label = { Text(tr("جميع العملاء")) })
             androidx.compose.material3.FilterChip(selected = !sendAll, onClick = { sendAll = false }, label = { Text(tr("عميل محدد")) })
@@ -289,7 +289,7 @@ private fun AdminSendNotificationCard(vm: AdminViewModel) {
                 label = tr("اختر العميل"),
                 selected = selectedUser,
                 options = vm.users,
-                itemLabel = { (it.email ?: it.userId) + " • " + it.userId.take(8) },
+                itemLabel = { (it.email ?: it.userId) + "• "+ it.userId.take(8) },
                 onSelect = { selectedUser = it },
                 placeholder = tr("اختر عميلاً")
             )

@@ -49,7 +49,7 @@ object BitcallBilling {
         )
     }
 
-    /** Why this account and device can or cannot use the free trial. "ok" means eligible. */
+    /** Why this account and device can or cannot use the free trial. "ok"means eligible. */
     suspend fun trialReason(deviceId: String): String {
         val raw = SupabaseClientProvider.client.postgrest.rpcRaw(
             "bitcall_trial_status",
@@ -57,7 +57,7 @@ object BitcallBilling {
         )
         val obj = Json.parseToJsonElement(raw).jsonObject
         val eligible = obj["eligible"]?.jsonPrimitive?.content == "true"
-        return if (eligible) "ok" else obj["reason"]?.jsonPrimitive?.content ?: "unknown"
+        return if (eligible) "ok"else obj["reason"]?.jsonPrimitive?.content ?: "unknown"
     }
 
     /** Whether this account and device may use the one-time free trial right now. */
@@ -117,9 +117,9 @@ object BitcallBilling {
     fun friendly(error: Throwable?): String {
         val text = error?.message.orEmpty()
         return when {
-            "insufficient balance" in text -> tr("رصيدك غير كافٍ لبدء المكالمة (يلزم رصيد يكفي 10 ثوانٍ على الأقل)")
-            "another call is still active" in text -> tr("توجد مكالمة نشطة بالفعل، حاول بعد قليل")
-            "no rate configured" in text -> tr("التعرفة غير متاحة لهذه الوجهة حالياً")
+            "insufficient balance"in text -> tr("رصيدك غير كافٍ لبدء المكالمة (يلزم رصيد يكفي 10 ثوانٍ على الأقل)")
+            "another call is still active"in text -> tr("توجد مكالمة نشطة بالفعل، حاول بعد قليل")
+            "no rate configured"in text -> tr("التعرفة غير متاحة لهذه الوجهة حالياً")
             else -> ErrorMapper.toUserMessage(error)
         }
     }

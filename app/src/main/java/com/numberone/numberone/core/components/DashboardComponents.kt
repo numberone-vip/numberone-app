@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.util.parseInstantOrNull
 import kotlinx.coroutines.delay
 
-/** Live "expires in ..." pill. Ticks every second in the last hour, every 30 s otherwise. */
+/** Live "expires in ..."pill. Ticks every second in the last hour, every 30 s otherwise. */
 @Composable
 fun ExpiryCountdown(expiresAt: String?, modifier: Modifier = Modifier) {
     val target = remember(expiresAt) { parseInstantOrNull(expiresAt)?.toEpochMilli() } ?: return

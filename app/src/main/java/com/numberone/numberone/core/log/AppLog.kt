@@ -11,7 +11,7 @@ object AppLog {
 
     @Volatile
     var sink: (Level, String, String, Throwable?) -> Unit = { level, tag, message, t ->
-        System.err.println("[$level][$tag] $message" + (t?.let { " :: ${it::class.simpleName}: ${it.message}" } ?: ""))
+        System.err.println("[$level][$tag] $message"+ (t?.let { ":: ${it::class.simpleName}: ${it.message}"} ?: ""))
     }
 
     fun warn(tag: String, message: String, t: Throwable? = null) = sink(Level.WARN, tag, message, t)

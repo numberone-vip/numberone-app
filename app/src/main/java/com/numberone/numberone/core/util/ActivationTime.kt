@@ -8,7 +8,7 @@ import java.time.ZoneOffset
 /**
  * Parses an ISO-8601 timestamp returned by the backend or Number One.
  *
- * Accepts offsets such as "Z" and "+00:00" (which java.time.Instant.parse rejects on
+ * Accepts offsets such as "Z"and "+00:00"(which java.time.Instant.parse rejects on
  * some Android runtimes) and falls back to UTC when no offset is present.
  */
 fun parseInstantOrNull(raw: String?): Instant? {

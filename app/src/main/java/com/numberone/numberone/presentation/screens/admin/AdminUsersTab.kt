@@ -74,7 +74,7 @@ internal fun LazyListScope.userItems(
     if (list.isEmpty() && !vm.loading) {
         item { EmptyState(if (vm.users.isEmpty()) tr("لا يوجد مستخدمون") else tr("لا توجد نتائج مطابقة")) }
     }
-    items(list, key = { "user-" + it.userId }) { u ->
+    items(list, key = { "user-"+ it.userId }) { u ->
         UserCard(u, subsCount = vm.subscriptions.count { it.userId == u.userId }, loading = vm.loading,
             onAdjust = { onAdjust(u) }, onDetails = { onDetails(u) })
     }
@@ -89,7 +89,7 @@ private fun UserCard(user: AdminUser, subsCount: Int, loading: Boolean, onAdjust
                 Text(user.email ?: user.userId, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (user.role != null) {
                     CountPill(
-                        if (user.isAdmin) "Admin" else "User",
+                        if (user.isAdmin) "Admin"else "User",
                         if (user.isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -204,7 +204,7 @@ internal fun UserDetailsDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                (s.serviceName?.takeIf { it.isNotBlank() } ?: tr("اشتراك")) + " • " + ltr(s.phoneNumber),
+                                (s.serviceName?.takeIf { it.isNotBlank() } ?: tr("اشتراك")) + "• "+ ltr(s.phoneNumber),
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold
@@ -225,7 +225,7 @@ internal fun UserDetailsDialog(
                 orders.take(8).forEach { o ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            o.serviceName.ifBlank { tr("طلب") } + " • " + ltr("${formatAmount(o.price)} USDT"),
+                            o.serviceName.ifBlank { tr("طلب") } + "• "+ ltr("${formatAmount(o.price)} USDT"),
                             modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -251,7 +251,7 @@ internal fun ResetAccessDialog(sub: AdminSubscription, onDismiss: () -> Unit, on
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState()).imePadding()) {
                 Text(
-                    (sub.serviceName ?: tr("اشتراك")) + " • " + ltr(sub.phoneNumber),
+                    (sub.serviceName ?: tr("اشتراك")) + "• "+ ltr(com.numberone.numberone.core.components.ltrPhone(sub.phoneNumber)),
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(

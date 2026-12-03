@@ -17,7 +17,7 @@ import com.numberone.numberone.core.localization.tr
 
 /**
  * Compact one-tap copy button for list rows (phone numbers, order IDs, OTP codes).
- * Copies [value] and shows the shared "تم النسخ" / "Copied" toast.
+ * Copies [value] and shows the shared "تم النسخ"/ "Copied"toast.
  * Uses the same clipboard and toast helpers as [CopyField], so behavior matches across screens.
  */
 @Composable
@@ -40,3 +40,5 @@ fun CopyIconButton(
         Icon(Icons.Filled.ContentCopy, contentDescription = contentDescription, tint = tint)
     }
 }
+
+fun ltrPhone(raw: String): String = "\u2066" + raw.trim() + "\u2069"

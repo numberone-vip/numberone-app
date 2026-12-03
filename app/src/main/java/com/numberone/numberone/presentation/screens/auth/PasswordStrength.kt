@@ -11,7 +11,7 @@ internal enum class PasswordStrength(val level: Int, private val labelKey: Strin
     STRONG(4, "قوية");
 
     /** Localized label, read on each use so it follows the selected language. */
-    val label: String get() = if (labelKey.isEmpty()) "" else tr(labelKey)
+    val label: String get() = if (labelKey.isEmpty()) ""else tr(labelKey)
 }
 
 internal fun evaluatePasswordStrength(password: String): PasswordStrength {

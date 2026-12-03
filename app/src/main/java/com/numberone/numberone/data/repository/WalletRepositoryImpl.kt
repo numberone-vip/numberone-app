@@ -59,7 +59,7 @@ class WalletRepositoryImpl(
     override suspend fun verifyDeposit(requestId: String, transactionHash: String) = runCatching {
         val id = requireUuid(requestId)
         // Blank means automatic matching by amount; a TXID, if given, is still validated.
-        val hash = if (transactionHash.isBlank()) "" else normalizeTxHash(transactionHash)
+        val hash = if (transactionHash.isBlank()) ""else normalizeTxHash(transactionHash)
         currentUserId(); walletDataSource.verifyDeposit(id, hash)
     }
     override suspend fun getServices() = runCatching { currentUserId(); walletDataSource.getServices() }
@@ -85,7 +85,7 @@ class WalletRepositoryImpl(
     }
 
     override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double) = runCatching {
-        require(paymentMethod == "SHAM_CASH_SYP" || paymentMethod == "SHAM_CASH_USD") { tr("طريقة الدفع غير مدعومة") }
+        require(paymentMethod == "SHAM_CASH_SYP"|| paymentMethod == "SHAM_CASH_USD") { tr("طريقة الدفع غير مدعومة") }
         val max = if (paymentMethod == "SHAM_CASH_SYP") 1.0e11 else MAX_TOP_UP
         require(paidAmount.isFinite() && paidAmount > 0.0 && paidAmount <= max) { tr("أدخل مبلغاً صحيحاً") }
         currentUserId(); walletDataSource.createShamCashTopUp(paymentMethod, paidAmount)

@@ -52,8 +52,8 @@ object AppAlertMonitor {
                 if (isNew(appCtx, "notif_${n.id}")) {
                     SmsNotifications.show(
                         context = appCtx,
-                        id = ("notif_" + n.id).hashCode(),
-                        title = n.title.ifBlank { "Number One" },
+                        id = ("notif_"+ n.id).hashCode(),
+                        title = n.title.ifBlank { "Number One"},
                         body = n.body.ifBlank { tr("لديك إشعار جديد في التطبيق") }
                     )
                 }
@@ -88,13 +88,13 @@ object AppAlertMonitor {
                     checked += "adm_order_"
                     orders.filter { it.needsAdminAction() }.forEach { o ->
                         val key = "adm_order_${o.id}"
-                        val nid = ("adm_order_" + o.id).hashCode()
+                        val nid = ("adm_order_"+ o.id).hashCode()
                         open += key
                         if (isNew(appCtx, key)) {
                             SmsNotifications.show(
                                 context = appCtx,
                                 id = nid,
-                                title = tr("👑 طلب رقم جديد يحتاج قرارك"),
+                                title = tr("طلب رقم جديد يحتاج قرارك"),
                                 body = trf("الخدمة: {0} • المبلغ: {1} USDT", o.serviceName.ifBlank { tr("رقم خاص") }, o.price)
                             )
                             markActive(appCtx, key, nid)
@@ -109,13 +109,13 @@ object AppAlertMonitor {
                     checked += "adm_sham_"
                     shams.filter { isOpenStatus(it.status) && !it.receiptPath.isNullOrBlank() }.forEach { s ->
                         val key = "adm_sham_${s.id}"
-                        val nid = ("adm_sham_" + s.id).hashCode()
+                        val nid = ("adm_sham_"+ s.id).hashCode()
                         open += key
                         if (isNew(appCtx, key)) {
                             SmsNotifications.show(
                                 context = appCtx,
                                 id = nid,
-                                title = tr("💳 إيصال شام كاش جديد"),
+                                title = tr("إيصال شام كاش جديد"),
                                 body = trf("طلب شحن بقيمة {0} بانتظار المراجعة.", s.paidAmount)
                             )
                             markActive(appCtx, key, nid)
@@ -130,13 +130,13 @@ object AppAlertMonitor {
                     checked += "adm_dep_"
                     deps.filter { isOpenStatus(it.status) && it.requestedAmount > 0.0 }.forEach { d ->
                         val key = "adm_dep_${d.id}"
-                        val nid = ("adm_dep_" + d.id).hashCode()
+                        val nid = ("adm_dep_"+ d.id).hashCode()
                         open += key
                         if (isNew(appCtx, key)) {
                             SmsNotifications.show(
                                 context = appCtx,
                                 id = nid,
-                                title = tr("💰 طلب إيداع USDT جديد"),
+                                title = tr("طلب إيداع USDT جديد"),
                                 body = trf("مبلغ {0} USDT بانتظار التحقق.", d.requestedAmount)
                             )
                             markActive(appCtx, key, nid)

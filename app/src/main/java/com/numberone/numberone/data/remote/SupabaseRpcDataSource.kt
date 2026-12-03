@@ -12,7 +12,7 @@ class SupabaseRpcDataSource {
 
     suspend fun getSubscriptionById(subscriptionId: String): Subscription? {
         val cleanId = subscriptionId.trim()
-        require(cleanId.isNotBlank()) { "Subscription ID cannot be empty." }
+        require(cleanId.isNotBlank()) { "Subscription ID cannot be empty."}
         val params = buildJsonObject { put("p_subscription_id", cleanId) }
         return supabase.postgrest
             .rpcDecode<List<Subscription>>("get_my_subscription_by_id", params)
@@ -20,7 +20,7 @@ class SupabaseRpcDataSource {
     }
 
     suspend fun getSubscription(accessCode: String): Subscription? {
-        require(accessCode.isNotBlank()) { "Access code cannot be empty." }
+        require(accessCode.isNotBlank()) { "Access code cannot be empty."}
         val params = buildJsonObject { put("p_access_code", accessCode.trim()) }
         return supabase.postgrest
             .rpcDecode<List<Subscription>>("get_subscription", params)
@@ -28,7 +28,7 @@ class SupabaseRpcDataSource {
     }
 
     suspend fun getMySms(accessCode: String): List<SmsMessage> {
-        require(accessCode.isNotBlank()) { "Access code cannot be empty." }
+        require(accessCode.isNotBlank()) { "Access code cannot be empty."}
         val params = buildJsonObject { put("p_access_code", accessCode.trim()) }
         return supabase.postgrest
             .rpcDecode<List<SmsMessage>>("get_my_sms", params)

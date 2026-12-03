@@ -70,7 +70,7 @@ internal fun LazyListScope.serviceItems(
     if (vm.services.isEmpty() && !vm.loading) {
         item { EmptyState(tr("لا توجد خدمات في الكتالوج بعد")) }
     }
-    items(vm.services, key = { "svc-" + it.id }) { s ->
+    items(vm.services, key = { "svc-"+ it.id }) { s ->
         ServiceCard(
             service = s,
             loading = vm.loading,
@@ -93,7 +93,7 @@ private fun ServiceCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(service.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                val meta = listOf(service.country, service.countryCode).filter { it.isNotBlank() }.joinToString(" • ")
+                val meta = listOf(service.country, service.countryCode).filter { it.isNotBlank() }.joinToString("• ")
                 if (meta.isNotEmpty()) {
                     Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }

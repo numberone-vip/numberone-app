@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class VirtualNumberCountry(
     val name: String,
-    /** Number One path segment, e.g. "canada" or "england". */
+    /** Number One path segment, e.g. "canada"or "england". */
     @SerialName("country_code") val countryCode: String,
     val iso: String = "",
     @SerialName("dial_code") val dialCode: String = ""
@@ -37,7 +37,7 @@ data class VirtualNumberQuote(
     @SerialName("margin_fixed") val marginFixed: Double = 0.0
 ) {
     fun finalPrice(operator: VirtualNumberOperator): Double = when (marginMode.lowercase()) {
-        "fixed" -> operator.basePrice + marginFixed
+        "fixed"-> operator.basePrice + marginFixed
         else -> operator.basePrice * (1.0 + marginPercent / 100.0)
     }
 }

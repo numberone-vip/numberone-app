@@ -148,17 +148,17 @@ private fun decodeScaled(raw: ByteArray, srcW: Int, srcH: Int, maxEdge: Int): Bi
 private fun sniffMime(b: ByteArray): String? = when {
     b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte() -> "image/jpeg"
     b.size > 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() && b[3] == 0x47.toByte() -> "image/png"
-    b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP" -> "image/webp"
+    b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF"&& String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP"-> "image/webp"
     else -> null
 }
 
 private fun extensionFor(mime: String): String = when (mime) {
-    "image/png" -> "png"
-    "image/webp" -> "webp"
+    "image/png"-> "png"
+    "image/webp"-> "webp"
     else -> "jpg"
 }
 
-/** Human-friendly size such as "340 KB" or "1.2 MB". */
+/** Human-friendly size such as "340 KB"or "1.2 MB". */
 fun formatFileSize(bytes: Int): String =
     if (bytes >= 1024 * 1024) String.format(java.util.Locale.US, "%.1f MB", bytes / 1024f / 1024f)
     else "${max(1, bytes / 1024)} KB"

@@ -277,7 +277,7 @@ fun ReceiptPreviewCard(
             Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = successColor(), modifier = Modifier.size(22.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(tr("تم اختيار الإيصال"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                val dims = if (file.width > 0 && file.height > 0) " • ${file.width}×${file.height}" else ""
+                val dims = if (file.width > 0 && file.height > 0) "• ${file.width}×${file.height}"else ""
                 Text(
                     ltr(formatFileSize(file.bytes.size) + dims),
                     style = MaterialTheme.typography.bodySmall,

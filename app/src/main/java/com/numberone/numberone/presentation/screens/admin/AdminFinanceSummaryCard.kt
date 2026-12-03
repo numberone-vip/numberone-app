@@ -70,7 +70,7 @@ private fun FinanceSummaryBody(d: AdminFinanceOverview) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(sale.email, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "${tr("تكلفة المزوّد")}: ${formatAmount(sale.providerCost)}  •  ${tr("المدفوع")}: ${formatAmount(sale.charged)}  •  ${tr("الربح")}: ${formatAmount(sale.profit)} USDT",
+                        "${tr("تكلفة المزوّد")}: ${formatAmount(sale.providerCost)} •  ${tr("المدفوع")}: ${formatAmount(sale.charged)} •  ${tr("الربح")}: ${formatAmount(sale.profit)} USDT",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

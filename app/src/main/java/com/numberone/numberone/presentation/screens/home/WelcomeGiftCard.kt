@@ -29,7 +29,7 @@ internal fun formatGiftNumber(raw: String): String {
     if (digits.length == 11 && digits.startsWith("1")) {
         return "+1 ${digits.substring(1, 4)} ${digits.substring(4, 7)} ${digits.substring(7)}"
     }
-    return "+" + digits.chunked(3).joinToString(" ")
+    return "+"+ digits.chunked(3).joinToString("")
 }
 
 /** Shown in place of the greeting when the user has a welcome gift number. */
@@ -43,18 +43,6 @@ fun WelcomeGiftCard(gift: WelcomeGift) {
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = NumberOneColors.GoldMid)
-                Text(tr("هدية الترحيب لك"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.weight(1f))
-                Text(tr("مجاني"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = NumberOneColors.InkOnGold,
-                    modifier = Modifier.background(NumberOneColors.GoldMid, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp))
-            }
-            Text(
-                tr("🌍 خط اتصال دولي فوري للمكالمات. وللحصول على رقم خاص بك، فعّل اشتراكك الشهري أدناه."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     formatGiftNumber(gift.phoneNumber),

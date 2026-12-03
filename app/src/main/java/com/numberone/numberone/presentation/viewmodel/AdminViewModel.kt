@@ -75,7 +75,7 @@ class AdminViewModel(
         val repo = adminRepo
         val failed = mutableListOf<String>()
         fun <T> report(label: String, result: Result<T>, apply: (T) -> Unit) {
-            result.onSuccess(apply).onFailure { e -> failed += "$label (${describeError(e).lineSequence().last()})" }
+            result.onSuccess(apply).onFailure { e -> failed += "$label (${describeError(e).lineSequence().last()})"}
         }
         report(tr("الملخص"), repo.getSummary()) { summary = it }
         report(tr("طلبات الشام كاش"), repo.listShamCashTopUps()) { shamTopUps = it }
@@ -87,8 +87,8 @@ class AdminViewModel(
         report(tr("الخدمات"), repo.listServices()) { services = it }
         report(tr("إعدادات الدفع"), repo.getPaymentConfig()) { paymentConfig = it }
         warning = if (failed.isEmpty()) null else
-            tr("تعذر تحميل بعض الأقسام:") + "\n" + failed.joinToString("\n") +
-                "\n" + tr("تأكد من تطبيق ملف SQL الخاص بلوحة الإدارة.")
+            tr("تعذر تحميل بعض الأقسام:") + "\n"+ failed.joinToString("\n") +
+                "\n"+ tr("تأكد من تطبيق ملف SQL الخاص بلوحة الإدارة.")
     }
 
     fun load() = run {

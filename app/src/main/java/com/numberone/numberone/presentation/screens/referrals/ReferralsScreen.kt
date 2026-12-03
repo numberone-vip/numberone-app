@@ -23,14 +23,14 @@ fun buildReferralShareMessage(code: String): String =
     if (!java.util.Locale.getDefault().language.equals("en", ignoreCase = true)) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
 
 private fun buildReferralShareMessageAr(code: String): String =
-"🖤✨ NUMBER ONE | بوابتك لعالم التواصل\n\nبوابة واحدة… ورصيدك جاهز لتبقى على تواصل! 🌍\n\nمع تطبيق Number One يمكنك:\n\n💳 شحن رصيدك بكل سهولة.\n📞 الاتصال بالخط الأرضي، وشبكتَي MTN وسيرياتيل، وجميع أنحاء العالم مباشرةً عبر خطنا الدولي: \u202A+41111000111\u202C\n🌐 البقاء على تواصل أينما كنت.\n\nكل ما تحتاجه لتعبئة رصيدك وإجراء مكالماتك، بتجربة سهلة وبسيطة من مكان واحد.\n\n🚀 حمّل Number One الآن وابدأ التواصل!\n\n💛 NUMBER ONE\nرصيدك… ومكالماتك… كلها بمكان واحد.\n\n📢 قناتنا الرسمية والتحديثات:\nhttps://vip.numberone-vip.aclclouds.online/?ref=NUMBERONE\n\n💬 خدمة العملاء والدعم الفني:\nhttps://t.me/NumbersStore_Sy\n\n📲 رابط التحميل الرسمي:\nhttps://vip.numberone-vip.aclclouds.online/"
+"NUMBER ONE | بوابتك لعالم التواصل\n\nبوابة واحدة… ورصيدك جاهز لتبقى على تواصل! \n\nمع تطبيق Number One يمكنك:\n\n شحن رصيدك بكل سهولة.\n الاتصال بالخط الأرضي، وشبكتَي MTN وسيرياتيل، وجميع أنحاء العالم مباشرةً عبر خطنا الدولي: \u202A+41111000111\u202C\n البقاء على تواصل أينما كنت.\n\nكل ما تحتاجه لتعبئة رصيدك وإجراء مكالماتك، بتجربة سهلة وبسيطة من مكان واحد.\n\n حمّل Number One الآن وابدأ التواصل!\n\n NUMBER ONE\nرصيدك… ومكالماتك… كلها بمكان واحد.\n\n قناتنا الرسمية والتحديثات:\nhttps://vip.numberone-vip.aclclouds.online/?ref=NUMBERONE\n\n خدمة العملاء والدعم الفني:\nhttps://t.me/NumbersStore_Sy\n\n رابط التحميل الرسمي:\nhttps://vip.numberone-vip.aclclouds.online/"
 
 private fun buildReferralShareMessageEn(code: String): String =
-    "🎁 A double win for both of us in the Number One app!\n\n" +
-    "💰 When you deposit 5 USDT or more, you and your friend each get 0.50 USDT instantly.\n\n" +
-    "🔑 Use my invite code when you sign up:\n👉 $code\n\n" +
-    "📲 Official app download link:\nhttps://t.me/FastDigital_Sy\n\n" +
-    "Open the link, download the app, then enter the code in the Referrals & Rewards section! 🚀"
+    "A double win for both of us in the Number One app!\n\n"+
+    "When you deposit 5 USDT or more, you and your friend each get 0.50 USDT instantly.\n\n"+
+    "Use my invite code when you sign up:\n $code\n\n"+
+    "Official app download link:\nhttps://t.me/FastDigital_Sy\n\n"+
+    "Open the link, download the app, then enter the code in the Referrals & Rewards section! "
 
 
 @Composable
@@ -45,7 +45,7 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconBadge(Icons.Filled.Star, size = 54.dp)
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("👑 برنامج مكافآت Number One VIP"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                    Text(tr("برنامج مكافآت Number One VIP"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
                     Text(tr("ادعُ أصدقاءك للحصول على رصيد مكافآت إضافي وخصومات حصرية على الأرقام الفورية والخاصة."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -75,7 +75,7 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconBadge(Icons.Filled.CardGiftcard, size = 46.dp)
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(tr("🎁 شارك كودك واربح مكافآت!"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                    Text(tr("شارك كودك واربح مكافآت!"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                     Text(tr("كل صديق يسجّل بكودك يمنحك فرصة الحصول على مكافآت حصرية ورصيد إضافي."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
