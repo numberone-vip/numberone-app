@@ -268,13 +268,16 @@ class BitcallSipEngine {
             }
             code in 200..299 -> {
                 msg.header("contact")?.let { c -> Regex("""<([^>]+)>""").find(c)?.groupValues?.get(1)?.let { s.remoteContact = it } }
-                val ackTarget = s.remoteContact.ifBlank { inviteUri(s) }
+                val isTelnyx = s.creds.domain.contains("telnyx", ignoreCase = true)
+                val ackTarget = if (isTelnyx) inviteUri(s) else s.remoteContact.ifBlank { inviteUri(s) }
                 send(s, buildAck(s, ackTarget, s.cseq, msg.header("to").orEmpty(), "z9hG4bK${branchSuffix()}"))
-                s.answered = true
-                stopRing()
-                val remote = parseRemoteMedia(msg.body)
-                if (remote != null) startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
-                emitState(s, onState, CallState.CONNECTED)
+                if (!s.answered) {
+                    s.answered = true
+                    stopRing()
+                    val remote = parseRemoteMedia(msg.body)
+                    if (remote != null) startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
+                    emitState(s, onState, CallState.CONNECTED)
+                }
             }
             code >= 300 -> {
                 // Non-2xx final response: the INVITE transaction requires an ACK (same branch).
