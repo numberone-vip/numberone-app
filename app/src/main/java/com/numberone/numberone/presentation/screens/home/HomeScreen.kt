@@ -270,7 +270,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(modifier = Modifier.weight(1f)) {
-                ActionRow(tr("هوية الاتصال الصادر (Business Caller ID)"), caller.ifBlank { tr("لا يوجد رقم نشط — اضغط للشراء") }, Icons.Filled.PhoneAndroid, {
+                ActionRow(tr("هوية الاتصال الصادر (Business Caller ID)"), if (caller.isNotBlank()) "\u2066$caller\u2069" else tr("لا يوجد رقم نشط — اضغط للشراء"), Icons.Filled.PhoneAndroid, {
                     if (numbers.size > 1) onSelectCaller(numbers[(numbers.indexOfFirst { item -> item.phoneNumber == caller } + 1) % numbers.size].phoneNumber)
                     else if (caller.isNotBlank()) {
                         clip.setText(androidx.compose.ui.text.AnnotatedString(caller))
