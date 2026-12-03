@@ -210,7 +210,18 @@ class BitcallSipEngine {
         } catch (e: Exception) {
             if (s.active) {
                 s.active = false
-                emitState(s, onState, CallState.ERROR, e.message ?: "SIP error")
+                val rawMsg = e.message.orEmpty()
+                val friendly = if (rawMsg.contains("failed to connect", ignoreCase = true) ||
+                    rawMsg.contains("timed out", ignoreCase = true) ||
+                    rawMsg.contains("Unable to resolve host", ignoreCase = true) ||
+                    rawMsg.contains("ECONNREFUSED", ignoreCase = true) ||
+                    rawMsg.contains("ENETUNREACH", ignoreCase = true)
+                ) {
+                    "تعذّر الاتصال بالخادم — يُرجى إيقاف الـ VPN أو التحقق من اتصال الإنترنت ثم المحاولة مجدداً."
+                } else {
+                    rawMsg.ifBlank { "تعذّر إتمام المكالمة، حاول مرة أخرى." }
+                }
+                emitState(s, onState, CallState.ERROR, friendly)
             }
         }
     }
