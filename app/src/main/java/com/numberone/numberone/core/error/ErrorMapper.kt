@@ -59,6 +59,22 @@ object ErrorMapper {
             "rate limit" in lower || "too many" in lower || "over_request_rate_limit" in lower -> AppError.RateLimited
             "jwt" in lower || "not authenticated" in lower || "refresh_token" in lower ||
                 "session" in lower || "authentication required" in lower -> AppError.SessionExpired
+            "at least 2" in lower || "minimum deposit" in lower || "must be at least" in lower -> AppError.Localized(
+                if (AppLocale.isArabic) "الحد الأدنى للإيداع هو 2.00 USDT (أو ما يعادله بالليرة السورية)."
+                else "Minimum deposit is 2.00 USDT (or equivalent in SYP)."
+            )
+            "already used" in lower || "duplicate transaction" in lower || "duplicate reference" in lower -> AppError.Localized(
+                if (AppLocale.isArabic) "رقم العملية أو الإيصال مستخدم مسبقاً في طلب آخر."
+                else "This transaction ID or receipt has already been used."
+            )
+            "expired" in lower && "deposit" in lower -> AppError.Localized(
+                if (AppLocale.isArabic) "انتهت صلاحية طلب الإيداع، يُرجى إنشاء طلب جديد."
+                else "This deposit request has expired. Please create a new one."
+            )
+            "amount" in lower && ("invalid" in lower || "positive" in lower || "greater than" in lower) -> AppError.Localized(
+                if (AppLocale.isArabic) "المبلغ المُدخل غير صالح، يُرجى إدخال مبلغ صحيح."
+                else "Invalid amount entered. Please enter a valid amount."
+            )
             "rejection reason" in lower || "between 3 and 500" in lower -> AppError.Localized(if (AppLocale.isArabic) "أدخل سبب الرفض (3 أحرف على الأقل)" else "Rejection reason must be 3–500 characters")
             else -> AppError.Unknown
         }
