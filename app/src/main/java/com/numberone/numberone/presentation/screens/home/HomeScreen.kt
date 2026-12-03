@@ -268,20 +268,10 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { Text(tr("خطوط الأعمال"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(numbers.size.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black); Text(tr("نشط • شراء ›"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = successColor()) }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(modifier = Modifier.weight(1f)) {
-                ActionRow(tr("هوية الاتصال الصادر (Business Caller ID)"), caller.ifBlank { tr("لا يوجد رقم نشط — اضغط للشراء") }, Icons.Filled.PhoneAndroid, {
-                    if (numbers.size > 1) onSelectCaller(numbers[(numbers.indexOfFirst { item -> item.phoneNumber == caller } + 1) % numbers.size].phoneNumber)
-                    else if (caller.isNotBlank()) {
-                        clip.setText(androidx.compose.ui.text.AnnotatedString(caller))
-                        android.widget.Toast.makeText(ctx, tr("تم نسخ الرقم"), android.widget.Toast.LENGTH_SHORT).show()
-                    } else onOpenBuyNumber()
-                })
-            }
-            if (caller.isNotBlank()) {
-                com.numberone.numberone.core.components.CopyIconButton(value = caller, contentDescription = tr("نسخ الرقم"))
-            }
-        }
+        ActionRow(tr("هوية الاتصال الصادر (Business Caller ID)"), caller.ifBlank { tr("لا يوجد رقم نشط — اضغط للشراء") }, Icons.Filled.PhoneAndroid, {
+            if (numbers.size > 1) onSelectCaller(numbers[(numbers.indexOfFirst { item -> item.phoneNumber == caller } + 1) % numbers.size].phoneNumber)
+            else if (numbers.isEmpty()) onOpenBuyNumber()
+        })
         ActionRow(tr("المعاملات والفواتير"), tr("الشحن، الأرقام، المكالمات الصوتية، والرسائل"), Icons.Filled.ReceiptLong, { txDialogOpen = true })
         ActionRow(tr("حالة الشبكة الصوتية"), if (caller.isNotBlank()) tr("متصلة ومفعّلة (Online)") else tr("جاهزة للاتصال الدولي — اضغط للفتح"), Icons.Filled.CheckCircle, { onOpenBuyNumber() })
         ActionRow(tr("ادعُ أصدقاءك واربح رصيداً"), tr("مشاركة كود الدعوة والمكافآت"), Icons.Filled.CardGiftcard, {

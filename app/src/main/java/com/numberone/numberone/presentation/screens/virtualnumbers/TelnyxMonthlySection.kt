@@ -153,7 +153,7 @@ fun TelnyxModeHeader(
             fontWeight = FontWeight.Black
         )
         Text(
-            tr("اختر بين رقم مؤقت للتفعيل الفوري أو رقم عمل دائم باشتراك شهري."),
+            tr("اختر بين كود تفعيل فوري لمرة واحدة أو رقم عمل دائم باشتراك شهري."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -170,7 +170,7 @@ fun TelnyxModeHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val tabs = listOf(
-                    false to tr("رقم مؤقت"),
+                    false to tr("كود مرة واحدة"),
                     true to tr("اشتراك شهري")
                 )
                 tabs.forEach { (monthlyTab, label) ->
