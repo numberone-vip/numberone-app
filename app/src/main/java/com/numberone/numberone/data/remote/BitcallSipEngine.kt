@@ -71,6 +71,7 @@ class BitcallSipEngine {
         @Volatile var payloadType = 0
         @Volatile var mediaStarted = false
         @Volatile var lastSipStatus: String = ""
+        @Volatile var activeTransport: String = "TLS"
         val localTag = Random.nextInt(100000, 999999).toString()
     }
 
@@ -148,16 +149,22 @@ class BitcallSipEngine {
                 probe.connect(serverAddr, s.creds.port)
                 probe.localAddress?.hostAddress ?: "0.0.0.0"
             }
-            val useTls = s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)
-            val targetPort = if (useTls) 5061 else s.creds.port
-            val sock: Socket = if (useTls) {
-                val ssl = javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
-                ssl.connect(InetSocketAddress(s.creds.domain, targetPort), 6000)
-                ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-                ssl.startHandshake()
-                ssl
+            val isTelnyx = s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)
+            val sock: Socket = if (isTelnyx) {
+                try {
+                    val ssl = javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
+                    ssl.connect(InetSocketAddress(s.creds.domain, 5061), 6000)
+                    ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                    ssl.startHandshake()
+                    s.activeTransport = "TLS"
+                    ssl
+                } catch (_: Throwable) {
+                    s.activeTransport = "TCP"
+                    Socket().apply { connect(InetSocketAddress(serverAddr, 5060), 8000) }
+                }
             } else {
-                Socket().apply { connect(InetSocketAddress(serverAddr, targetPort), 6000) }
+                s.activeTransport = "TCP"
+                Socket().apply { connect(InetSocketAddress(serverAddr, s.creds.port), 8000) }
             }
             sock.soTimeout = 0 // blocking reads; stopCall() closes the socket to end them
             val media = DatagramSocket().apply { soTimeout = 200 }
@@ -352,8 +359,7 @@ class BitcallSipEngine {
             append("Content-Length: 0\r\n\r\n")
         }
 
-    private fun transport(s: CallSession) =
-    if (s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)) "TLS" else "TCP"
+    private fun transport(s: CallSession) = s.activeTransport
 
 private fun viaLine(s: CallSession, branch: String) =
     "Via: SIP/2.0/${transport(s)} ${s.localIp}:${s.localSipPort};rport;branch=$branch\r\n"
