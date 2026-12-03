@@ -28,12 +28,12 @@ class EngagementViewModel : ViewModel() {
         val raw = e.message.orEmpty().lineSequence().firstOrNull()?.trim().orEmpty()
         val low = raw.lowercase()
         return when {
-            "already"in low && "referr"in low -> tr("تم استخدام كود إحالة على حسابك مسبقاً")
+            "already" in low && "referr" in low -> tr("تم استخدام كود إحالة على حسابك مسبقاً")
             Regex("\\b(own|self)\\b").containsMatchIn(low) -> tr("لا يمكنك استخدام كود الدعوة الخاص بحسابك الشخصي")
             Regex("""\bwindow\b|\bwithin\b.*\b(days?|hours?)\b""").containsMatchIn(low) -> tr("انتهت المهلة المسموحة لإدخال كود الإحالة للحسابات الجديدة")
-            "invalid"in low || "not found"in low || ("expired"in low && "referr"in low) -> tr("الكود غير صالح أو منتهي الصلاحية")
-            "already"in low && "review"in low -> tr("تم تقييم هذا الطلب مسبقاً")
-            "not eligible"in low || "completed"in low || "subscription"in low -> tr("هذا الطلب غير مؤهل للتقييم حالياً")
+            "invalid" in low || "not found" in low || ("expired" in low && "referr" in low) -> tr("الكود غير صالح أو منتهي الصلاحية")
+            "already" in low && "review" in low -> tr("تم تقييم هذا الطلب مسبقاً")
+            "not eligible" in low || "completed" in low || "subscription" in low -> tr("هذا الطلب غير مؤهل للتقييم حالياً")
             raw.isNotBlank() && !raw.contains("http") && raw.length <= 140 -> raw
             else -> ErrorMapper.toUserMessage(e)
         }

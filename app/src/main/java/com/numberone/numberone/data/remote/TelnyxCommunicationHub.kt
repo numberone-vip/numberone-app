@@ -226,7 +226,7 @@ fun CallsTab(
             }
             sipEngine.startCall(clean, creds, scope) { st, err ->
                 when (st) {
-                    BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean)) + if (feeNotice.isNotEmpty()) "• $feeNotice"else ""
+                    BitcallSipEngine.CallState.DIALING -> statusText = trf("جارٍ الاتصال بـ {0}…", ltr(clean)) + if (feeNotice.isNotEmpty()) "• $feeNotice" else ""
                     BitcallSipEngine.CallState.RINGING -> { didRing = true; statusText = trf("يرن الآن: {0}", ltr(clean)) }
                     BitcallSipEngine.CallState.CONNECTED -> scope.launch {
                         // 2) The server fixes the talk-time limit at the moment of answer.
@@ -363,13 +363,13 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
                             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(ltr(if (dial.isBlank()) "+"else dial), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, letterSpacing = 1.sp, maxLines = 1)
+                                Text(ltr(if (dial.isBlank()) "+" else dial), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, letterSpacing = 1.sp, maxLines = 1)
                                 if (dial.isBlank()) Text(tr("أدخل الرقم مع رمز الدولة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (!calling && dial.isNotEmpty()) IconButton(onClick = { dial = ""}) { Icon(Icons.AutoMirrored.Filled.Backspace, null, tint = androidx.compose.ui.graphics.Color(0xFFD4AF37)) }
                         }
                     }
-                    val timer = if (connected) "(${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')})"else ""
+                    val timer = if (connected) "(${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')})" else ""
                     statusText?.let { Text(it + timer, style = MaterialTheme.typography.bodySmall, color = if (connected) successColor() else androidx.compose.ui.graphics.Color(0xFFD4AF37), fontWeight = FontWeight.SemiBold) }
                     if (calling) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                         FilledTonalIconButton(onClick = { muted = !muted; sipEngine.muted.set(muted) }) { Icon(if (muted) Icons.Filled.MicOff else Icons.Filled.Mic, null) }
@@ -377,7 +377,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                     }
                 }
                 val haptic = LocalHapticFeedback.current
-                val keys = listOf(listOf("1"to "", "2"to "ABC", "3"to "DEF"), listOf("4"to "GHI", "5"to "JKL", "6"to "MNO"), listOf("7"to "PQRS", "8"to "TUV", "9"to "WXYZ"), listOf("*"to "", "0"to "+", "#"to ""))
+                val keys = listOf(listOf("1" to "", "2" to "ABC", "3" to "DEF"), listOf("4" to "GHI", "5" to "JKL", "6" to "MNO"), listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ"), listOf("*" to "", "0" to "+", "#" to ""))
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Column(verticalArrangement = Arrangement.spacedBy(5.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     keys.forEach { row ->
@@ -386,7 +386,7 @@ if (trialEnded) Surface(shape = RoundedCornerShape(20.dp), color = androidx.comp
                                 Box(modifier = Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f)).border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape).clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     if (calling) sipEngine.sendDtmf(digit)
-                                    else { sipEngine.playKeyTone(digit); if (dial.length < 18) dial += if (digit == "0"&& dial.isEmpty()) "+"else digit }
+                                    else { sipEngine.playKeyTone(digit); if (dial.length < 18) dial += if (digit == "0"&& dial.isEmpty()) "+" else digit }
                                 }, contentAlignment = Alignment.Center) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(digit, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -501,7 +501,7 @@ fun MessagesTab(
                 if (err is java.io.IOException) return "تعذر الاتصال بالخادم، حاول مرة أخرى"
                 val raw = err.message.orEmpty()
                 val isRefunded = raw.contains("\"refunded\":true") || raw.contains("\"refunded\": true")
-                val suffix = if (isRefunded) "— تم استرجاع المبلغ لمحفظتك"else ""
+                val suffix = if (isRefunded) "— تم استرجاع المبلغ لمحفظتك" else ""
                 return when {
                     raw.contains("alphanumeric sender ID", ignoreCase = true) ->
                         "الوجهة غير مدعومة حالياً للإرسال$suffix"
@@ -622,11 +622,11 @@ fun MessagesTab(
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 72.dp)) {
                     messages.forEach { msg ->
-                        val isIncoming = msg.direction.equals("in", true) || msg.direction.equals("inbound", true)
+                        val isIncoming = msg.direction.equals(" in", true) || msg.direction.equals("inbound", true)
                         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, if (isIncoming) androidx.compose.ui.graphics.Color(0xFFD4AF37).copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(if (isIncoming) "${tr("واردة من")} ${msg.counterparty}"else "${tr("صادرة إلى")} ${msg.counterparty}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (isIncoming) androidx.compose.ui.graphics.Color(0xFFE5C158) else androidx.compose.ui.graphics.Color(0xFFD4AF37), modifier = Modifier.weight(1f))
+                                    Text(if (isIncoming) "${tr("واردة من")} ${msg.counterparty}" else "${tr("صادرة إلى")} ${msg.counterparty}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (isIncoming) androidx.compose.ui.graphics.Color(0xFFE5C158) else androidx.compose.ui.graphics.Color(0xFFD4AF37), modifier = Modifier.weight(1f))
                                     IconButton(onClick = {
                                         val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                         cm.setPrimaryClip(android.content.ClipData.newPlainText("sms", msg.text))

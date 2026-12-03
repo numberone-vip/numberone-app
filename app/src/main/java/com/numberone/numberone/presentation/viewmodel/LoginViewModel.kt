@@ -81,7 +81,7 @@ class LoginViewModel(
             uiState = uiState.copy(
                 isLoading = false,
                 isLoginSuccessful = result.isSuccess,
-                password = if (viaBiometric && result.isFailure) ""else uiState.password,
+                password = if (viaBiometric && result.isFailure) "" else uiState.password,
                 errorMessage = if (result.isFailure) ErrorMapper.toUserMessage(error) else null
             )
             // Bind this device's FCM token to the new session right away (Home also retries).

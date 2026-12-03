@@ -24,11 +24,11 @@ object WalletTransferRemote {
     fun friendly(error: Throwable?): String {
         val text = error?.message.orEmpty()
         return when {
-            "minimum transfer"in text -> tr("الحد الأدنى للتحويل 1.00 USDT")
-            "insufficient transferable"in text -> tr("رصيدك القابل للتحويل لا يكفي (المبلغ + رسم 0.10 USDT)")
-            "recipient not found"in text -> tr("لم نجد مستخدماً بهذا البريد أو الكود")
-            "yourself"in text -> tr("لا يمكنك التحويل لنفسك")
-            "confirm your email"in text -> tr("أكّد بريدك الإلكتروني أولاً")
+            "minimum transfer" in text -> tr("الحد الأدنى للتحويل 1.00 USDT")
+            "insufficient transferable" in text -> tr("رصيدك القابل للتحويل لا يكفي (المبلغ + رسم 0.10 USDT)")
+            "recipient not found" in text -> tr("لم نجد مستخدماً بهذا البريد أو الكود")
+            "yourself" in text -> tr("لا يمكنك التحويل لنفسك")
+            "confirm your email" in text -> tr("أكّد بريدك الإلكتروني أولاً")
             else -> ErrorMapper.toUserMessage(error)
         }
     }

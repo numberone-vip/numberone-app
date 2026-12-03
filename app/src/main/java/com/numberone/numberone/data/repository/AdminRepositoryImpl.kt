@@ -68,7 +68,7 @@ class AdminRepositoryImpl(
         fun pick(el: JsonElement): Double? = when (el) {
             is JsonPrimitive -> el.doubleOrNull
             is JsonArray -> el.firstNotNullOfOrNull { pick(it) }
-            is JsonObject -> (el.entries.filter { "balance"in it.key }.firstNotNullOfOrNull { pick(it.value) })
+            is JsonObject -> (el.entries.filter { "balance" in it.key }.firstNotNullOfOrNull { pick(it.value) })
                 ?: el.values.firstNotNullOfOrNull { pick(it) }
             else -> null
         }
@@ -230,7 +230,7 @@ class AdminRepositoryImpl(
             throw e
         } catch (e: Exception) {
             val m = e.message.orEmpty().lowercase()
-            if ("foreign key"in m || "violates"in m || "in_use"in m) {
+            if ("foreign key" in m || "violates" in m || "in_use" in m) {
                 throw AppException(AppError.ServiceInUse, e)
             }
             throw e
@@ -253,7 +253,7 @@ class AdminRepositoryImpl(
             AdminUser(
                 userId = it.userId,
                 email = it.email,
-                role = adminIds?.let { ids -> if (it.userId in ids) "Admin"else "User"},
+                role = adminIds?.let { ids -> if (it.userId in ids) "Admin" else "User"},
                 balance = w?.balance ?: 0.0,
                 currency = w?.currency ?: "USDT",
                 createdAt = it.createdAt

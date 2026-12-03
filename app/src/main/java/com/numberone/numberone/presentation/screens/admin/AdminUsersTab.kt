@@ -89,7 +89,7 @@ private fun UserCard(user: AdminUser, subsCount: Int, loading: Boolean, onAdjust
                 Text(user.email ?: user.userId, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
                 if (user.role != null) {
                     CountPill(
-                        if (user.isAdmin) "Admin"else "User",
+                        if (user.isAdmin) "Admin" else "User",
                         if (user.isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

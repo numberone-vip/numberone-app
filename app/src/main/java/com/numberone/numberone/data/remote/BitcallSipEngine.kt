@@ -212,7 +212,7 @@ class BitcallSipEngine {
         // A call already closed (timeout, hang-up, error) must not start media or report CONNECTED.
         if (!s.active) return
 
-        msg.header("to")?.let { to -> Regex("""tag=([^;>\s]+)""").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it } }
+        msg.header(" to")?.let { to -> Regex("""tag=([^;>\s]+)""").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it } }
 
         when {
             code in 100..199 -> {
@@ -227,9 +227,9 @@ class BitcallSipEngine {
             }
             (code == 401 || code == 407) && s.authAttempts < 2 -> {
                 // ACK the challenge, then resend the INVITE with credentials and a new branch.
-                send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch))
+                send(s, buildAck(s, inviteUri(s), s.cseq, msg.header(" to").orEmpty(), s.inviteBranch))
                 s.authAttempts++
-                val challenge = msg.header(if (code == 407) "proxy-authenticate"else "www-authenticate").orEmpty()
+                val challenge = msg.header(if (code == 407) "proxy-authenticate" else "www-authenticate").orEmpty()
                 val authHeader = digestHeader(s, challenge, code, inviteUri(s))
                 s.inviteBranch = "z9hG4bK${branchSuffix()}"
                 s.cseq += 1
@@ -238,7 +238,7 @@ class BitcallSipEngine {
             code in 200..299 -> {
                 msg.header("contact")?.let { c -> Regex("""<([^>]+)>""").find(c)?.groupValues?.get(1)?.let { s.remoteContact = it } }
                 val ackTarget = s.remoteContact.ifBlank { inviteUri(s) }
-                send(s, buildAck(s, ackTarget, s.cseq, msg.header("to").orEmpty(), "z9hG4bK${branchSuffix()}"))
+                send(s, buildAck(s, ackTarget, s.cseq, msg.header(" to").orEmpty(), "z9hG4bK${branchSuffix()}"))
                 s.answered = true
                 stopRing()
                 val remote = parseRemoteMedia(msg.body)
@@ -247,7 +247,7 @@ class BitcallSipEngine {
             }
             code >= 300 -> {
                 // Non-2xx final response: the INVITE transaction requires an ACK (same branch).
-                send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch))
+                send(s, buildAck(s, inviteUri(s), s.cseq, msg.header(" to").orEmpty(), s.inviteBranch))
                 s.active = false
                 stopRing()
                 emitState(s, onState, CallState.ERROR, "SIP $code")
@@ -271,7 +271,7 @@ class BitcallSipEngine {
             append("SIP/2.0 200 OK\r\n")
             msg.allHeaders("via").forEach { append("Via: $it\r\n") }
             msg.header("from")?.let { append("From: $it\r\n") }
-            msg.header("to")?.let { append("To: $it\r\n") }
+            msg.header(" to")?.let { append("To: $it\r\n") }
             msg.header("call-id")?.let { append("Call-ID: $it\r\n") }
             msg.header("cseq")?.let { append("CSeq: $it\r\n") }
             append("Content-Length: 0\r\n\r\n")
@@ -348,7 +348,7 @@ class BitcallSipEngine {
     }
 
     private fun toHeader(s: CallSession, tag: String) =
-        "<${inviteUri(s)}>"+ if (tag.isNotEmpty()) ";tag=$tag"else ""
+        "<${inviteUri(s)}>"+ if (tag.isNotEmpty()) ";tag=$tag" else ""
 
     private fun inviteUri(s: CallSession) = "sip:${s.target}@${s.creds.domain}"
 
@@ -408,7 +408,7 @@ class BitcallSipEngine {
         )
         if (qop != null) { parts += "qop=$qop"; parts += "nc=$nc"; parts += "cnonce=\"$cnonce\""}
         if (opaque != null) parts += "opaque=\"$opaque\""
-        val name = if (status == 407) "Proxy-Authorization"else "Authorization"
+        val name = if (status == 407) "Proxy-Authorization" else "Authorization"
         return "$name: ${parts.joinToString(", ")}"
     }
 
@@ -447,7 +447,7 @@ class BitcallSipEngine {
         }
         val length = headers.firstOrNull { it.first == "content-length"}?.second?.toIntOrNull() ?: 0
         if (length < 0 || length > 65536) return null
-        val body = if (length == 0) ""else {
+        val body = if (length == 0) "" else {
             val bytes = ByteArray(length)
             var read = 0
             while (read < length) {
@@ -475,7 +475,7 @@ class BitcallSipEngine {
     private fun normalizeHeaderName(raw: String): String = when (raw.lowercase()) {
         "v"-> "via"
         "f"-> "from"
-        "t"-> "to"
+        "t"-> " to"
         "i"-> "call-id"
         "m"-> "contact"
         "l"-> "content-length"

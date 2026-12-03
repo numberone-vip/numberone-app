@@ -85,7 +85,7 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
         NOCard {
             SectionTitle(tr("المظهر"), tr("اختر الوضع الأنسب لعينيك"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system"to tr("حسب الجهاز"), "light"to tr("فاتح"), "dark"to tr("داكن")).forEach { (value, label) ->
+                listOf("system" to tr("حسب الجهاز"), "light" to tr("فاتح"), "dark" to tr("داكن")).forEach { (value, label) ->
                     FilterChip(
                         selected = theme == value,
                         onClick = { scope.launch { prefs.setTheme(value) } },

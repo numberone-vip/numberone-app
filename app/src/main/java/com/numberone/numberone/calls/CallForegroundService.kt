@@ -110,7 +110,7 @@ class CallForegroundService : Service() {
         val contentIntent = launch?.let {
             PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         }
-        val text = if (destination.isNotBlank()) "${tr("مكالمة مع")} $destination"else tr("مكالمة جارية")
+        val text = if (destination.isNotBlank()) "${tr("مكالمة مع")} $destination" else tr("مكالمة جارية")
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_call)
             .setContentTitle(tr("مكالمة جارية"))

@@ -18,7 +18,7 @@ import java.time.ZoneId
  * the admin always read the same order the same way. It does not change any payment logic.
  */
 
-// Adds ":00"to a bare hour offset ("+03"-> "+03:00") after a time, because java.time needs it.
+// Adds ":00" to a bare hour offset ("+03"-> "+03:00") after a time, because java.time needs it.
 private val bareOffset = Regex("(\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d+)?)?)([+-]\\d{2})$")
 
 /** Reads a server timestamp of any common shape. Returns null when it cannot be read. */

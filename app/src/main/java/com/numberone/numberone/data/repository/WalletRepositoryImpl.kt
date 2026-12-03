@@ -59,7 +59,7 @@ class WalletRepositoryImpl(
     override suspend fun verifyDeposit(requestId: String, transactionHash: String) = runCatching {
         val id = requireUuid(requestId)
         // Blank means automatic matching by amount; a TXID, if given, is still validated.
-        val hash = if (transactionHash.isBlank()) ""else normalizeTxHash(transactionHash)
+        val hash = if (transactionHash.isBlank()) "" else normalizeTxHash(transactionHash)
         currentUserId(); walletDataSource.verifyDeposit(id, hash)
     }
     override suspend fun getServices() = runCatching { currentUserId(); walletDataSource.getServices() }

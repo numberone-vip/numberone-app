@@ -597,7 +597,7 @@ private fun ShamSection(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             label = { Text(tr("المبلغ الذي ستدفعه")) },
-            suffix = { Text(if (vm.shamMethod == "SHAM_CASH_USD") "USD"else "SYP", fontWeight = FontWeight.SemiBold) },
+            suffix = { Text(if (vm.shamMethod == "SHAM_CASH_USD") "USD" else "SYP", fontWeight = FontWeight.SemiBold) },
             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(16.dp)
@@ -971,7 +971,7 @@ private fun TransactionRow(tx: WalletTransaction) {
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = ltr((if (incoming) "+"else "−") + formatAmount(tx.amount) + ""+ tx.currency),
+                text = ltr((if (incoming) "+" else "−") + formatAmount(tx.amount) + ""+ tx.currency),
                 fontWeight = FontWeight.Black,
                 color = if (incoming) successColor() else MaterialTheme.colorScheme.onSurface
             )
@@ -990,7 +990,7 @@ private const val TX_IN = 1
 private const val TX_OUT = 2
 
 private fun isIncoming(tx: WalletTransaction): Boolean =
-    tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")
+    tx.direction.trim().lowercase() in setOf("credit", " in", "incoming")
 
 private fun transactionLabel(tx: WalletTransaction): String = when (tx.transactionType.trim().lowercase()) {
     "purchase"-> tr("شراء")
@@ -998,7 +998,7 @@ private fun transactionLabel(tx: WalletTransaction): String = when (tx.transacti
     "deposit", "topup", "top_up"-> tr("شحن رصيد")
     "sham_cash_topup", "sham_cash"-> tr("شحن عبر شام كاش")
     "admin_adjustment", "adjustment"-> tr("تعديل من الإدارة")
-    ""-> if (tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")) tr("إيداع") else tr("سحب")
+    ""-> if (tx.direction.trim().lowercase() in setOf("credit", " in", "incoming")) tr("إيداع") else tr("سحب")
     else -> tx.transactionType.replace('_', ' ')
 }
 

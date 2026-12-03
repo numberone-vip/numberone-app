@@ -352,7 +352,7 @@ private fun WalletLedgerCard(vm: AdminViewModel) {
         } else {
             rows.forEach { tx ->
                 val debit = tx.direction.trim().equals("debit", ignoreCase = true)
-                val sign = if (debit) "−"else "+"
+                val sign = if (debit) "−" else "+"
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

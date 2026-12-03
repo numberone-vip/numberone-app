@@ -41,7 +41,7 @@ import java.util.UUID
 @Serializable data class TelnyxSearchRes(val ok: Boolean = false, @SerialName("markup_percent") val markupPercent: Double = 100.0, val numbers: List<TelnyxAvailableNumber> = emptyList(), val errors: List<String> = emptyList(), @SerialName("unavailable_countries") val unavailableCountries: Map<String, String> = emptyMap())
 @Serializable data class TelnyxOrderResult(val ok: Boolean = false, @SerialName("purchase_id") val purchaseId: String? = null, @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("amount_charged") val amountCharged: Double? = null, val state: String? = null, val error: String? = null)
 @Serializable data class TelnyxCallLogItem(val id: String = "", val amount: Double = 0.0, val currency: String = "USDT", val status: String = "", val description: String = "", @SerialName("created_at") val createdAt: String = "")
-@Serializable data class TelnyxMessageItem(val id: String = "", val direction: String = "in", val counterparty: String = "", val text: String = "", val status: String = "", val amount: Double = 0.0, @SerialName("created_at") val createdAt: String = "")
+@Serializable data class TelnyxMessageItem(val id: String = "", val direction: String = " in", val counterparty: String = "", val text: String = "", val status: String = "", val amount: Double = 0.0, @SerialName("created_at") val createdAt: String = "")
 @Serializable data class TelnyxActivityTx(val id: String = "", @SerialName("transaction_type") val transactionType: String = "", val direction: String = "", val amount: Double = 0.0, @SerialName("balance_after") val balanceAfter: Double? = null, @SerialName("reference_type") val referenceType: String? = null, val description: String = "", @SerialName("created_at") val createdAt: String = "")
 @Serializable data class TelnyxUserActivity(@SerialName("recent_calls") val recentCalls: List<TelnyxCallLogItem> = emptyList(), val messages: List<TelnyxMessageItem> = emptyList(), val transactions: List<TelnyxActivityTx> = emptyList())
 @Serializable data class TelnyxAdminPurchase(val id: String = "", @SerialName("user_id") val userId: String = "", val email: String? = null, val amount: Double = 0.0, val state: String = "", @SerialName("phone_number") val phoneNumber: String? = null, @SerialName("failure_detail") val failureDetail: String? = null)
@@ -78,7 +78,7 @@ object TelnyxClient {
             function = "telnyx-send-sms",
             body = buildJsonObject {
                 put("from", fromNumber.trim())
-                put("to", toNumber.trim())
+                put(" to", toNumber.trim())
                 put("text", text.trim())
             }
         ).body<TelnyxSmsSendResult>()
@@ -144,7 +144,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(ltr(item.phoneNumber), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                    Text("${tr(countryArabicTitle(item.countryCode))} ${if (item.region.isNotBlank()) "• ${item.region}"else ""}", style = MaterialTheme.typography.bodySmall)
+                    Text("${tr(countryArabicTitle(item.countryCode))} ${if (item.region.isNotBlank()) "• ${item.region}" else ""}", style = MaterialTheme.typography.bodySmall)
                     Text(trf("الاشتراك الشهري: {0} USDT", formatAmount(item.customerPrice)), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(tr("يشمل استقبال وإرسال SMS ومكالمات صوتية دولية فورية."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     buyErr?.let { Text(it, color = dangerColor(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
@@ -173,7 +173,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                     Text(tr("إضافة رقم جديد"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                     TextButton(onClick = { load(filter) }) { Text(tr("تحديث"), fontWeight = FontWeight.Bold) }
                 }
-                val states = listOf(""to "🇺🇸 كل الولايات", "212"to "نيويورك 212", "305"to "ميامي 305", "310"to "لوس أنجلوس 310", "713"to "تكساس 713", "312"to "شيكاغو 312", "202"to "واشنطن 202", "702"to "لاس فيغاس 702", "404"to "أتلانتا 404")
+                val states = listOf("" to "🇺🇸 كل الولايات", "212" to "نيويورك 212", "305" to "ميامي 305", "310" to "لوس أنجلوس 310", "713" to "تكساس 713", "312" to "شيكاغو 312", "202" to "واشنطن 202", "702" to "لاس فيغاس 702", "404" to "أتلانتا 404")
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     states.forEach { (stCode, label) ->
                         val active = areaCode == stCode && filter == "US"
@@ -189,7 +189,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                 }
                 if (filter == "US"|| filter == "CA") {
                     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(""to tr("الكل"), "local"to tr("محلي Local"), "toll_free"to tr("رقم موحّد (800/888)")).forEach { (tCode, tLabel) ->
+                        listOf("" to tr("الكل"), "local" to tr("محلي Local"), "toll_free" to tr("رقم موحّد (800/888)")).forEach { (tCode, tLabel) ->
                             FilterChip(selected = numType == tCode, onClick = { numType = tCode }, label = { Text(tLabel) })
                         }
                     }
