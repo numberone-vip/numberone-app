@@ -245,6 +245,7 @@ class BitcallSipEngine {
                 val authHeader = digestHeader(s, challenge, code, inviteUri(s))
                 s.inviteBranch = "z9hG4bK${branchSuffix()}"
                 s.cseq += 1
+                s.lastSipStatus = "sent INVITE auth: " + authHeader.replace(Regex("response=\"[^\"]*\""), "response=\"***\"").take(300)
                 send(s, buildInvite(s, sdp, authHeader))
             }
             code in 200..299 -> {
