@@ -354,8 +354,7 @@ class BitcallSipEngine {
     if (s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)) "TLS" else "TCP"
 
 private fun viaLine(s: CallSession, branch: String) =
-    "Via: SIP/2.0/${transport(s)} ${s.localIp}:${s.localSipPort};rport;branch=$branch
-"
+    "Via: SIP/2.0/${transport(s)} ${s.localIp}:${s.localSipPort};rport;branch=$branch\r\n"
 
     private fun fromHeader(s: CallSession): String {
         val user = s.creds.callerId?.takeIf { it.isNotBlank() } ?: s.creds.username
