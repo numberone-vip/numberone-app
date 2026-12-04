@@ -51,8 +51,8 @@ fun AppError.message(arabic: Boolean): String {
     fun t(ar: String, en: String) = if (arabic) ar else en
     return when (this) {
         AppError.Network -> t(
-            "تعذر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.",
-            "Could not reach the server. Check your connection and try again."
+            "تعذر الاتصال بالخادم. تحقق من الإنترنت أو أغلق الـ VPN وحاول مرة أخرى.",
+            "Could not reach the server. Check your internet connection or turn off your VPN and try again."
         )
         AppError.ServerResponse -> t("تعذر معالجة استجابة الخادم", "Could not read the server response.")
         AppError.InvalidCredentials -> t("البريد الإلكتروني أو كلمة المرور غير صحيحة", "Incorrect email or password.")
