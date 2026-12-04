@@ -118,12 +118,19 @@ object BitcallBilling {
 
     /** Turns a server error into a message the user can act on. */
     fun friendly(error: Throwable?): String {
-        val text = error?.message.orEmpty()
+        val raw = error?.message.orEmpty()
+        val lower = raw.lowercase()
         return when {
-            "insufficient balance" in text -> tr("رصيدك غير كافٍ لبدء المكالمة (يلزم رصيد يكفي 10 ثوانٍ على الأقل)")
-            "another call is still active" in text -> tr("توجد مكالمة نشطة بالفعل، حاول بعد قليل")
-            "no rate configured" in text -> tr("التعرفة غير متاحة لهذه الوجهة حالياً")
-            else -> ErrorMapper.toUserMessage(error)
+            "insufficient balance" in lower || "is required" in lower || "required_balance" in lower ->
+                tr("رصيدك غير كافٍ لإجراء المكالمة، يرجى شحن المحفظة والمحاولة مرة أخرى.")
+            "another call is still active" in lower ->
+                tr("توجد مكالمة نشطة بالفعل، حاول بعد قليل")
+            "no rate configured" in lower ->
+                tr("التعرفة غير متاحة لهذه الوجهة حالياً")
+            else -> {
+                val jsonErr = Regex(""""error"\s*:\s*"([^"]+)"""").find(raw)?.groupValues?.getOrNull(1)
+                if (!jsonErr.isNullOrBlank()) jsonErr else ErrorMapper.toUserMessage(error)
+            }
         }
     }
 }
