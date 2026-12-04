@@ -1,5 +1,9 @@
 package com.numberone.numberone.presentation.navigation
 
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
+import com.numberone.numberone.data.remote.SupabaseClientProvider
+
 import androidx.compose.runtime.collectAsState
 import com.numberone.numberone.core.session.SessionEvents
 import com.numberone.numberone.core.localization.tr
@@ -54,15 +58,33 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        currentUser = AppContainer.userRepository.getCurrentUser().getOrNull()
-        if (currentUser != null) {
-            sessionPrefs.edit().putBoolean("has_session", true).apply()
-            if (navController.currentDestination?.route == AppRoutes.LOGIN) {
-                navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+        SupabaseClientProvider.client.auth.sessionStatus.collect { status ->
+            when (status) {
+                is SessionStatus.Authenticated -> {
+                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                    if (user != null) {
+                        currentUser = user
+                        sessionPrefs.edit().putBoolean("has_session", true).apply()
+                        if (navController.currentDestination?.route == AppRoutes.LOGIN) {
+                            navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                        }
+                    }
+                }
+                is SessionStatus.NotAuthenticated -> {
+                    if (hasSavedSession) {
+                        runCatching { SupabaseClientProvider.client.auth.refreshCurrentSession() }
+                    }
+                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                    if (user != null) {
+                        currentUser = user
+                        sessionPrefs.edit().putBoolean("has_session", true).apply()
+                    } else if (hasSavedSession) {
+                        sessionPrefs.edit().putBoolean("has_session", false).apply()
+                        navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
+                    }
+                }
+                else -> Unit
             }
-        } else if (hasSavedSession) {
-            sessionPrefs.edit().putBoolean("has_session", false).apply()
-            navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
         }
     }
 
