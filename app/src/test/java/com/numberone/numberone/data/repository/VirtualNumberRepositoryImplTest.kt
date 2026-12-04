@@ -27,7 +27,7 @@ class VirtualNumberRepositoryImplTest {
 
         private fun maybeThrow() { failure?.let { throw it } }
 
-        override suspend fun catalog() = maybeThrow().let { VirtualNumberCatalog() }
+        override suspend fun catalog(serviceCode: String?) = maybeThrow().let { VirtualNumberCatalog() }
         override suspend fun rentCountries() = maybeThrow().let { emptyList<String>() }
         override suspend fun quote(countryCode: String, serviceCode: String) = maybeThrow().let {
             VirtualNumberQuote(countryCode = countryCode, serviceCode = serviceCode)

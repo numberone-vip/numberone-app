@@ -16,7 +16,7 @@ class VirtualNumberRepositoryImpl(
     private val source: FiveSimGateway = FiveSimDataSource()
 ) : VirtualNumberRepository {
 
-    override suspend fun catalog(): Result<VirtualNumberCatalog> = guard { source.catalog() }
+    override suspend fun catalog(serviceCode: String?): Result<VirtualNumberCatalog> = guard { source.catalog(serviceCode) }
     override suspend fun rentCountries(): Result<List<String>> = guard { source.rentCountries() }
 
     override suspend fun quote(countryCode: String, serviceCode: String): Result<VirtualNumberQuote> = guard {
