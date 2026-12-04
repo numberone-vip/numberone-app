@@ -487,7 +487,7 @@ private fun DialerPanel(dial: String, trialEligible: Boolean, onDigit: (String) 
         if (trialEligible) {
             Surface(shape = RoundedCornerShape(50), color = BrandGoldSoft.copy(alpha = 0.14f)) {
                 Text(
-                    tr("مكالمتك الأولى مجانية (10 ثوانٍ) لتجربة جودة الصوت"),
+                    tr("مكالمتك الأولى مجانية لتجربة جودة الصوت"),
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
                     color = BrandGoldSoft
@@ -794,7 +794,7 @@ private fun TrialEndedCard(onRecharge: () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                tr("انتهت مكالمتك التجريبية المجانية (10 ثوانٍ) — اشحن رصيدك الآن وتابع حديثك بلا حدود"),
+                tr("انتهت مكالمتك التجريبية المجانية — اشحن رصيدك الآن وتابع حديثك بلا حدود"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold
             )
