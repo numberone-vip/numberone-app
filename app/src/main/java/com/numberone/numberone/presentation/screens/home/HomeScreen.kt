@@ -76,6 +76,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var telnyxOffer by remember { mutableStateOf<TelnyxOffer?>(null) }
     var telnyxActivity by remember { mutableStateOf<TelnyxUserActivity?>(null) }
     var selectedCaller by rememberSaveable { mutableStateOf("") }
+    var initialCallerSelected by rememberSaveable { mutableStateOf(false) }
     var addNumberOpen by remember { mutableStateOf(false) }
     var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.WelcomeGift?>(null) }
     val rootCtx = androidx.compose.ui.platform.LocalContext.current
@@ -90,7 +91,12 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
         scope.launch {
             runCatching { TelnyxClient.getOffer() }.onSuccess {
                 telnyxOffer = it
-                if (selectedCaller.isBlank() || it.numbers.none { n -> n.phoneNumber == selectedCaller }) selectedCaller = it.numbers.firstOrNull()?.phoneNumber.orEmpty()
+                if (selectedCaller.isNotBlank() && it.numbers.none { n -> n.phoneNumber == selectedCaller }) {
+                    selectedCaller = ""
+                } else if (!initialCallerSelected && selectedCaller.isBlank() && it.numbers.isNotEmpty()) {
+                    selectedCaller = it.numbers.first().phoneNumber
+                    initialCallerSelected = true
+                }
             }
             runCatching { TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         }
