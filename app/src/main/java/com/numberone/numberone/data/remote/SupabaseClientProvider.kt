@@ -19,7 +19,10 @@ object SupabaseClientProvider {
             supabaseUrl = SUPABASE_URL,
             supabaseKey = SUPABASE_PUBLISHABLE_KEY
         ) {
-            install(Auth)
+            install(Auth) {
+            autoLoadFromStorage = true
+            alwaysAutoRefresh = true
+        }
             install(Postgrest)
             install(Storage)
             install(Realtime)
