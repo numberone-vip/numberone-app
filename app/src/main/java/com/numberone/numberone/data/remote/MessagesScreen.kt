@@ -1,9 +1,16 @@
 package com.numberone.numberone.data.remote
 
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.saveable.rememberSaveable
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,6 +66,22 @@ private fun copyToClipboard(ctx: Context, label: String, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
+/** Pulls the one-time code out of a message. Handles "125393" and split forms like "125 393". */
+private fun extractOtp(text: String): String? {
+    Regex("""(?<!\d)(\d{3})[\s-](\d{3})(?!\d)""").find(text)?.let { return it.groupValues[1] + it.groupValues[2] }
+    return Regex("""(?<!\d)\d{4,8}(?!\d)""").find(text)?.value
+}
+
+/**
+ * Display-only fix: some stored numbers carry a trunk "0" after the country code
+ * (e.g. +9630936... for Syria), so the same number appears under two spellings.
+ * Stored data is not changed.
+ */
+private fun displayNumber(raw: String): String {
+    val cleaned = raw.filter { it.isDigit() || it == '+' }
+    return if (cleaned.startsWith("+9630")) "+963" + cleaned.removePrefix("+9630") else cleaned
+}
+
 @Composable
 fun MessagesTab(
     offer: TelnyxOffer?,
@@ -79,6 +102,15 @@ fun MessagesTab(
     var smsText by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    // Conversation view: null = list of numbers, otherwise the number whose messages are open.
+    var openThread: String? by rememberSaveable { mutableStateOf<String?>(null) }
+    val threads = messages
+        .groupBy { displayNumber(it.counterparty) }
+        .toList()
+        .sortedByDescending { (_, list) -> list.maxOf { it.createdAt } }
+    val threadMessages = openThread
+        ?.let { key -> messages.filter { displayNumber(it.counterparty) == key }.sortedBy { it.createdAt } }
+        .orEmpty()
 
     val recipient = normalizeRecipient(toPhone)
     val validRecipient = E164_REGEX.matches(recipient)
@@ -154,14 +186,92 @@ fun MessagesTab(
                         textAlign = TextAlign.Center
                     )
                 }
-            } else {
+            } else if (openThread == null) {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 72.dp)
                 ) {
-                    items(messages) { msg ->
+                    items(threads, key = { it.first }) { (number, list) ->
+                        val last = list.sortedBy { it.createdAt }.last()
+                        val lastIncoming = last.direction.equals("in", true) || last.direction.equals("inbound", true)
+                        Surface(
+                            onClick = { openThread = number },
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                1.dp,
+                                if (lastIncoming) BrandGold.copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.size(44.dp).clip(CircleShape).background(BrandGold.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = BrandGoldSoft)
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        ltr(number),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        (if (lastIncoming) "" else "↗ ") + last.text,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (last.createdAt.isNotBlank()) {
+                                        Text(
+                                            formatDateTime(last.createdAt),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        list.size.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = BrandGoldSoft
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    IconButton(onClick = { openThread = null }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("رجوع"))
+                    }
+                    Text(
+                        ltr(openThread.orEmpty()),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 72.dp)
+                ) {
+                    items(threadMessages) { msg ->
                         val isIncoming = msg.direction.equals("in", true) || msg.direction.equals("inbound", true)
+                        var expanded by remember(msg.text) { mutableStateOf(false) }
+                        val otp = if (isIncoming) extractOtp(msg.text) else null
                         Surface(
                             shape = RoundedCornerShape(16.dp),
                             color = MaterialTheme.colorScheme.surface,
@@ -174,8 +284,8 @@ fun MessagesTab(
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (isIncoming) "📩 ${tr("واردة من")} ${ltr(msg.counterparty)}"
-                                        else "📤 ${tr("صادرة إلى")} ${ltr(msg.counterparty)}",
+                                        if (isIncoming) "📩 ${tr("واردة من")} ${ltr(displayNumber(msg.counterparty))}"
+                                        else "📤 ${tr("صادرة إلى")} ${ltr(displayNumber(msg.counterparty))}",
                                         style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isIncoming) BrandGoldSoft else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -188,7 +298,40 @@ fun MessagesTab(
                                         Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ"), modifier = Modifier.size(16.dp))
                                     }
                                 }
-                                Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                if (otp != null) {
+                                    Surface(
+                                        onClick = { copyToClipboard(ctx, "otp", otp) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = BrandGold.copy(alpha = 0.12f),
+                                        border = BorderStroke(1.dp, BrandGold.copy(alpha = 0.45f)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(tr("رمز التحقق"), style = MaterialTheme.typography.labelSmall, color = BrandGoldSoft)
+                                                Text(
+                                                    otp,
+                                                    style = MaterialTheme.typography.headlineSmall,
+                                                    fontWeight = FontWeight.Black,
+                                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                    color = BrandGoldSoft
+                                                )
+                                            }
+                                            Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ الرمز"), tint = BrandGoldSoft)
+                                        }
+                                    }
+                                    TextButton(onClick = { expanded = !expanded }) {
+                                        Text(if (expanded) tr("إخفاء الرسالة") else tr("عرض الرسالة كاملة"), style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    if (expanded) {
+                                        Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                } else {
+                                    Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                }
                                 if (msg.createdAt.isNotBlank()) {
                                     Text(
                                         formatDateTime(msg.createdAt),
