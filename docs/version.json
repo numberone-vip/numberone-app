@@ -1,8 +1,8 @@
 {
-  "latestVersionCode": 87,
-  "latestVersionName": "1.9.27",
+  "latestVersionCode": 85,
+  "latestVersionName": "1.9.25",
   "forceUpdate": false,
   "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "يتوفر الآن الإصدار 1.9.27 من تطبيق Number One.",
+  "notesAr": "يتوفر الآن الإصدار 1.9.25 من تطبيق Number One.",
   "releaseNotesAr": "تحديث 1.9.27: حفظ جلسة تسجيل الدخول تلقائياً وعدم الحاجة لإعادة إدخال البيانات عند فتح التطبيق أو تحديثه."
 }
