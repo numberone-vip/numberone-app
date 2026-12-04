@@ -1,8 +1,15 @@
 package com.numberone.numberone.data.remote
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.saveable.rememberSaveable
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.material3.ButtonDefaults
+import com.numberone.numberone.core.theme.NumberOneColors
+import androidx.compose.material3.MaterialTheme
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -108,6 +115,19 @@ fun MessagesTab(
         .groupBy { displayNumber(it.counterparty) }
         .toList()
         .sortedByDescending { (_, list) -> list.maxOf { it.createdAt } }
+    val contactsPermission = android.Manifest.permission.READ_CONTACTS
+    var contactsGranted by remember { mutableStateOf(com.numberone.numberone.core.contacts.ContactNameResolver.hasPermission(ctx)) }
+    val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsGranted = granted
+    }
+    // Names are read off the main thread, once per list change.
+    val contactNames by produceState(initialValue = emptyMap<String, String>(), threads, contactsGranted) {
+        value = if (!contactsGranted) emptyMap() else withContext(Dispatchers.IO) {
+            threads.mapNotNull { (number, _) ->
+                com.numberone.numberone.core.contacts.ContactNameResolver.lookup(ctx, number)?.let { number to it }
+            }.toMap()
+        }
+    }
     val threadMessages = openThread
         ?.let { key -> messages.filter { displayNumber(it.counterparty) == key }.sortedBy { it.createdAt } }
         .orEmpty()
@@ -187,8 +207,30 @@ fun MessagesTab(
                     )
                 }
             } else if (openThread == null) {
+                if (!contactsGranted) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(12.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tr("أظهر أسماء جهات الاتصال"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    tr("تُقرأ الأسماء من جهازك لعرضها بجانب الأرقام فقط، ولا تُرسل إلى الخادم."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TextButton(onClick = { contactsLauncher.launch(contactsPermission) }) {
+                                Text(tr("تفعيل"), fontWeight = FontWeight.Bold, color = BrandGoldSoft)
+                            }
+                        }
+                    }
+                }
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 72.dp)
                 ) {
@@ -218,7 +260,7 @@ fun MessagesTab(
                                 }
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        ltr(number),
+                                        contactNames[number] ?: ltr(number),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
@@ -257,7 +299,7 @@ fun MessagesTab(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("رجوع"))
                     }
                     Text(
-                        ltr(openThread.orEmpty()),
+                        openThread?.let { contactNames[it] } ?: ltr(openThread.orEmpty()),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
@@ -358,6 +400,16 @@ fun MessagesTab(
     }
 
     if (composeOpen) {
+        val toastContext = LocalContext.current
+        // Tells the user exactly what is missing instead of a silently disabled button.
+        val sendBlocker: String? = when {
+            ownedNumbers.isEmpty() -> null
+            selectedFrom.isBlank() -> tr("اختر الرقم المرسل أولاً")
+            toPhone.isBlank() -> tr("أدخل رقم المستلم")
+            !validRecipient -> tr("أدخل الرقم بالصيغة الدولية، مثل +12025550143")
+            smsText.isBlank() -> tr("اكتب نص الرسالة")
+            else -> null
+        }
         AlertDialog(
             onDismissRequest = { if (!sending) { composeOpen = false; onClearInitialRecipient() } },
             title = { Text(tr("رسالة SMS دولية"), fontWeight = FontWeight.Black) },
@@ -370,7 +422,7 @@ fun MessagesTab(
                             color = MaterialTheme.colorScheme.error
                         )
                     } else {
-                        Text(tr("الرقم المرسل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(tr("من"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.horizontalScroll(rememberScrollState())
@@ -387,7 +439,7 @@ fun MessagesTab(
                     }
                     OutlinedTextField(
                         value = toPhone,
-                        onValueChange = { toPhone = it },
+                        onValueChange = { toPhone = it.filter { c -> c.isDigit() || c == '+' } },
                         label = { Text(tr("رقم المستلم (مثل +12025550143)")) },
                         textStyle = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                         isError = toPhone.isNotBlank() && !validRecipient,
@@ -411,6 +463,9 @@ fun MessagesTab(
                         color = if (smsText.length >= 1600) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (sendBlocker != null && !sending) {
+                        Text(sendBlocker, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     statusMsg?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
@@ -419,6 +474,13 @@ fun MessagesTab(
             confirmButton = {
                 if (ownedNumbers.isNotEmpty()) {
                     Button(
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NumberOneColors.GoldMid,
+                            contentColor = NumberOneColors.InkOnGold,
+                            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
                         enabled = !sending && selectedFrom.isNotBlank() && validRecipient && smsText.isNotBlank(),
                         onClick = {
                             sending = true
@@ -430,6 +492,7 @@ fun MessagesTab(
                                         smsText = ""
                                         composeOpen = false
                                         onClearInitialRecipient()
+                                        android.widget.Toast.makeText(toastContext, tr("تم إرسال الرسالة"), android.widget.Toast.LENGTH_SHORT).show()
                                         onRefreshAll()
                                     }
                                     .onFailure { err ->
@@ -444,8 +507,11 @@ fun MessagesTab(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { if (!sending) { composeOpen = false; onClearInitialRecipient() } }) {
-                    Text(tr("إلغاء"))
+                TextButton(
+                    onClick = { if (!sending) { composeOpen = false; onClearInitialRecipient() } },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+                ) {
+                    Text(tr("إلغاء"), fontWeight = FontWeight.SemiBold)
                 }
             }
         )
