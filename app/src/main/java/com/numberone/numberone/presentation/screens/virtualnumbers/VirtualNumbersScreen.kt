@@ -168,6 +168,24 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         repository.latestActivation().onSuccess { latest -> if (latest != null && isLive(latest.status)) order = latest }
     }
 
+    LaunchedEffect(selectedService?.code, rentMode) {
+        if (!rentMode) {
+            val svcCode = selectedService?.code?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+            repository.catalog(svcCode).onSuccess { freshCatalog ->
+                if (freshCatalog.countries.isNotEmpty()) {
+                    val mergedServices = if (freshCatalog.services.isNotEmpty()) freshCatalog.services else catalog.services
+                    catalog = freshCatalog.copy(services = mergedServices)
+                    val stillValid = selectedCountry?.countryCode?.let { cur ->
+                        freshCatalog.countries.any { it.countryCode == cur }
+                    } == true
+                    if (!stillValid) {
+                        selectedCountry = freshCatalog.countries.first()
+                    }
+                }
+            }
+        }
+    }
+
     LaunchedEffect(selectedCountry?.countryCode, selectedService?.code, rentMode, rentHours) {
         // A new country or service invalidates the quote and any idempotency key tied to it.
         pendingRequestId = null
@@ -777,7 +795,15 @@ private fun ActivationCard(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                if (code == null) {
+                val rawSms = order.smsText?.trim().orEmpty()
+                if (code == null && rawSms.isNotEmpty()) {
+                    Text(
+                        text = rawSms,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                } else if (code == null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Text(

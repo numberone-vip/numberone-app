@@ -5,7 +5,7 @@ import com.numberone.numberone.domain.model.VirtualNumberOrder
 import com.numberone.numberone.domain.model.VirtualNumberQuote
 
 interface VirtualNumberRepository {
-    suspend fun catalog(): Result<VirtualNumberCatalog>
+    suspend fun catalog(serviceCode: String? = null): Result<VirtualNumberCatalog>
     suspend fun rentCountries(): Result<List<String>>
     suspend fun quote(countryCode: String, serviceCode: String): Result<VirtualNumberQuote>
     suspend fun purchase(countryCode: String, serviceCode: String, operator: String, requestId: String): Result<VirtualNumberOrder>
