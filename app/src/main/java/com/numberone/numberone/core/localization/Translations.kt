@@ -1083,4 +1083,10 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "أدخل الرقم مع رمز الدولة" to "Enter the number with its country code",
         "تعذّر الاتصال بالخادم — يُرجى إيقاف الـ VPN أو التحقق من اتصال الإنترنت ثم المحاولة مجدداً." to "Could not connect to the server — please turn off VPN or check your internet connection and try again.",
         "تعذّر إتمام المكالمة، حاول مرة أخرى." to "Could not complete the call, please try again.",
+        "أرقام مؤقتة لرسائل التحقق" to "Temporary Numbers for Verification Codes",
+        "اختر الدولة والخدمة، واستقبل رسالة التحقق داخل التطبيق خلال لحظات." to "Choose the country and service, and receive your verification SMS inside the app in moments.",
+        "مكالمات دولية بالدقيقة" to "International Calls by the Minute",
+        "اتصل بأرقام في دول أخرى، وتُحسب التكلفة بالدقيقة حسب الدولة من رصيدك." to "Call numbers in other countries, billed per minute by destination from your balance.",
+        "اشحن رصيدك بسهولة" to "Top Up Your Balance Easily",
+        "أرسل طلب إيداع عبر الطرق المتاحة، وتابع حالته من شاشة المحفظة." to "Submit a deposit request via available methods and track its status from the Wallet screen.",
 )

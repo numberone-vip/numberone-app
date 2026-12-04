@@ -104,9 +104,9 @@ fun LoginScreen(
     var obIdx by remember { mutableStateOf(0) }
     if (showOb) {
         val slides = listOf(
-            Triple(tr("أرقام فورية بلمسة واحدة"), tr("استقبل رموز التفعيل لواتساب وتيليجرام خلال ثوانٍ وبشكل تلقائي."), ""),
-            Triple(tr("أرقام خاصة دائمة (VIP)"), tr("أرقام حقيقية مخصصة لك وحدك تقبلها المنصات الحساسة مثل فيسبوك."), ""),
-            Triple(tr("شحن سريع وآمن 100%"), tr("اشحن محفظتك بسهولة عبر USDT (BEP20) أو شام كاش وتابع عملياتك فوراً."), "")
+            Triple(tr("أرقام مؤقتة لرسائل التحقق"), tr("اختر الدولة والخدمة، واستقبل رسالة التحقق داخل التطبيق خلال لحظات."), ""),
+            Triple(tr("مكالمات دولية بالدقيقة"), tr("اتصل بأرقام في دول أخرى، وتُحسب التكلفة بالدقيقة حسب الدولة من رصيدك."), ""),
+            Triple(tr("اشحن رصيدك بسهولة"), tr("أرسل طلب إيداع عبر الطرق المتاحة، وتابع حالته من شاشة المحفظة."), "")
         )
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
