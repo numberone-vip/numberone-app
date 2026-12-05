@@ -148,7 +148,7 @@ class CallEngine(
         if (seconds == null) {
             settle(BitcallBilling.friendly(limit.exceptionOrNull()))
         } else {
-            state.maxSecServer = seconds
+            state.maxSecServer = seconds.coerceAtMost(180)
             state.elapsedSec = 0
             state.phase = CallPhase.ACTIVE
             state.statusText = trf("مكالمة نشطة • {0}", ltr(clean))
