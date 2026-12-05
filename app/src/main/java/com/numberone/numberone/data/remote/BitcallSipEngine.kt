@@ -58,6 +58,7 @@ class BitcallSipEngine {
     private class CallSession(val target: String, val creds: SipCredentials, val callId: String) {
         @Volatile var active = true
         @Volatile var answered = false
+        @Volatile var provisionalSeen = false
         @Volatile var sock: Socket? = null
         @Volatile var media: DatagramSocket? = null
         @Volatile var job: Job? = null
@@ -106,12 +107,8 @@ class BitcallSipEngine {
             try {
                 if (s.answered) {
                     sendBye(s)
-                } else if (s.inviteBranch.isNotEmpty()) {
-                    sendCancel(s)
-                    if (transport(s).equals("UDP", ignoreCase = true)) {
-                        delay(80)
-                        sendCancel(s)
-                    }
+                } else {
+                    cancelInvite(s)
                 }
                 delay(1500)
             } catch (_: Exception) {
@@ -192,13 +189,7 @@ class BitcallSipEngine {
             if (s.active && !s.answered) {
                 s.active = false
                 stopRing()
-                if (s.inviteBranch.isNotEmpty()) {
-                    runCatching { sendCancel(s) }
-                    if (transport(s).equals("UDP", ignoreCase = true)) {
-                        delay(80)
-                        runCatching { sendCancel(s) }
-                    }
-                }
+                cancelInvite(s)
                 delay(1500)
                 runCatching { s.sock?.close() }
                 emitState(s, onState, CallState.ERROR, "no answer")
@@ -206,7 +197,7 @@ class BitcallSipEngine {
             }
 
             val input = BufferedInputStream(sock.getInputStream())
-            while (s.active) {
+            while (true) {
                 val msg = readSip(input) ?: break
                 if (msg.statusCode != null) {
                     handleResponse(s, msg, sdp, serverAddr, scope, onState)
@@ -215,6 +206,7 @@ class BitcallSipEngine {
                     if (msg.method == "BYE") {
                         s.active = false
                         emitState(s, onState, CallState.ENDED)
+                        break
                     }
                 }
             }
@@ -254,7 +246,8 @@ class BitcallSipEngine {
         val code = msg.statusCode ?: return
     s.lastSipStatus = "$code"
         val method = msg.cseqMethod
-        if (method != "INVITE") return // answers to our BYE/INFO/CANCEL need no action
+        if (method != "INVITE") return
+        if (code in 100..199) s.provisionalSeen = true // answers to our BYE/INFO/CANCEL need no action
         // A call already closed (timeout, hang-up, error) must not start media or report CONNECTED.
         if (!s.active) {
             msg.header("to")?.let { to ->
@@ -374,7 +367,24 @@ class BitcallSipEngine {
         })
     }
 
-    // ---------------------------------------------------------------- messages
+        private suspend fun cancelInvite(s: CallSession) {
+        if (s.inviteBranch.isEmpty()) return
+        val deadline = System.currentTimeMillis() + 1000
+        while (!s.provisionalSeen && !s.answered && System.currentTimeMillis() < deadline) {
+            delay(50)
+        }
+        if (s.answered) {
+            runCatching { sendBye(s) }
+            return
+        }
+        runCatching { sendCancel(s) }
+        if (transport(s).equals("UDP", ignoreCase = true)) {
+            delay(80)
+            runCatching { sendCancel(s) }
+        }
+    }
+
+// ---------------------------------------------------------------- messages
 
     private fun buildInvite(s: CallSession, sdp: String, authHeader: String?): String = buildString {
         append("INVITE ${inviteUri(s)} SIP/2.0\r\n")
