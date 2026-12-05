@@ -113,7 +113,7 @@ class BitcallSipEngine {
                         sendCancel(s)
                     }
                 }
-                delay(250)
+                delay(1500)
             } catch (_: Exception) {
                 // The socket may already be gone; closing it below is enough.
             } finally {
@@ -187,13 +187,21 @@ class BitcallSipEngine {
             send(s, buildInvite(s, sdp, null))
             // Ringback starts at once, not only when the network sends 180/183.
             // Watchdog: a silent network must not leave the screen ringing forever.
-            scope.launch {
-                delay(INVITE_TIMEOUT_MS)
-                if (s.active && !s.answered) {
-                    s.active = false
-                    stopRing()
-                    runCatching { s.sock?.close() }
-                    emitState(s, onState, CallState.ERROR, "no answer")
+            scope.launch(Dispatchers.IO) {
+            delay(INVITE_TIMEOUT_MS)
+            if (s.active && !s.answered) {
+                s.active = false
+                stopRing()
+                if (s.inviteBranch.isNotEmpty()) {
+                    runCatching { sendCancel(s) }
+                    if (transport(s).equals("UDP", ignoreCase = true)) {
+                        delay(80)
+                        runCatching { sendCancel(s) }
+                    }
+                }
+                delay(1500)
+                runCatching { s.sock?.close() }
+                emitState(s, onState, CallState.ERROR, "no answer")
                 }
             }
 
@@ -248,7 +256,25 @@ class BitcallSipEngine {
         val method = msg.cseqMethod
         if (method != "INVITE") return // answers to our BYE/INFO/CANCEL need no action
         // A call already closed (timeout, hang-up, error) must not start media or report CONNECTED.
-        if (!s.active) return
+        if (!s.active) {
+            msg.header("to")?.let { to ->
+                Regex("tag=([^;>\\s]+)").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it }
+            }
+            if (code >= 300) {
+                runCatching { send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch)) }
+                return
+            }
+            if (code in 200..299) {
+                msg.header("contact")?.let { c ->
+                    Regex("<([^>]+)>").find(c)?.groupValues?.get(1)?.let { s.remoteContact = it }
+                }
+                val isTelnyx = s.creds.domain.contains("telnyx", ignoreCase = true)
+                val ackTarget = if (isTelnyx) inviteUri(s) else s.remoteContact.ifBlank { inviteUri(s) }
+                runCatching { send(s, buildAck(s, ackTarget, s.cseq, msg.header("to").orEmpty(), "z9hG4bK${branchSuffix()}")) }
+                runCatching { sendBye(s) }
+            }
+            return
+        }
 
         msg.header("to")?.let { to -> Regex("""tag=([^;>\s]+)""").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it } }
 
