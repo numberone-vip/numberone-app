@@ -112,7 +112,7 @@ class CallEngine(
             val feeNotice = "يرجى إطفاء الـ VPN لضمان جودة الصوت والاتصال"
 
             val creds = sipCreds.fetch(callerId).getOrElse { e ->
-                settle(tr("تعذّر إتمام المكالمة: ") + (e.message ?: ""))
+                settle(callErrorMessage(e.message))
                 return@launch
             }
 
@@ -131,7 +131,7 @@ class CallEngine(
                     BitcallSipEngine.CallState.ENDED -> settle(null)
                     BitcallSipEngine.CallState.ERROR -> settle(
                         if (err == "no answer") tr("لم يرد الطرف الآخر")
-                        else tr("تعذّر إتمام المكالمة: ") + (err ?: "")
+                        else callErrorMessage(err)
                     )
                     else -> Unit
                 }

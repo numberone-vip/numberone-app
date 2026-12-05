@@ -129,7 +129,7 @@ object BitcallBilling {
                 tr("التعرفة غير متاحة لهذه الوجهة حالياً")
             else -> {
                 val jsonErr = Regex(""""error"\s*:\s*"([^"]+)"""").find(raw)?.groupValues?.getOrNull(1)
-                if (!jsonErr.isNullOrBlank()) jsonErr else ErrorMapper.toUserMessage(error)
+                if (!jsonErr.isNullOrBlank() && jsonErr.any { it in '\u0600'..'\u06FF' }) jsonErr else ErrorMapper.toUserMessage(error)
             }
         }
     }
