@@ -90,6 +90,7 @@ class CallEngine(
         state.activeDest = clean
         state.statusText = tr("جارٍ تأمين قناة الاتصال الدولية…")
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        audio.isSpeakerphoneOn = false
 
         bg.launch {
             val callRef = UUID.randomUUID()

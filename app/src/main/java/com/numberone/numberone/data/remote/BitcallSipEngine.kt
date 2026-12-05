@@ -175,6 +175,7 @@ class BitcallSipEngine {
             val sdp = buildSdp(s.localIp, media.localPort)
             s.inviteBranch = "z9hG4bK${branchSuffix()}"
             emitState(s, onState, CallState.DIALING)
+            withContext(Dispatchers.Main) { startRing() }
             send(s, buildInvite(s, sdp, null))
             // Ringback starts at once, not only when the network sends 180/183.
             // Watchdog: a silent network must not leave the screen ringing forever.
@@ -533,7 +534,7 @@ private fun viaLine(s: CallSession, branch: String) =
 
     private fun startRing() {
         stopRing()
-        runCatching { toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 95).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } }
+        runCatching { toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 90).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } }
     }
 
     private fun stopRing() {
