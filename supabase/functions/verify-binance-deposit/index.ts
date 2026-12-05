@@ -128,7 +128,7 @@ Deno.serve(async (req) => {
     const query = params.toString();
     const signature = await sign(query, apiSecret);
     const binanceResponse = await fetch(
-      `https://binance.com{query}&signature=${signature}`,
+      `https://api.binance.com/sapi/v1/capital/deposit/hisrec?${query}&signature=${signature}`,
       { headers: { "X-MBX-APIKEY": apiKey }, signal: AbortSignal.timeout(15000) },
     );
     if (!binanceResponse.ok) {

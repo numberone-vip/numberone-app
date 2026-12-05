@@ -14,7 +14,7 @@ const json = (status: number, body: unknown) =>
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
 const MAX_PER_MINUTE = 10;
-const TELNYX_ENDPOINT = "https://telnyx.com";
+const TELNYX_ENDPOINT = "https://api.telnyx.com/v2/messages";
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
