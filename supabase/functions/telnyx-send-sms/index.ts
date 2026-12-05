@@ -1,24 +1,36 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST,OPTIONS",
+};
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
 const E164_RE = /^\+[1-9]\d{6,14}$/;
-const SMS_COST_USDT = 0.35;
 const MAX_PER_MINUTE = 10;
+const TELNYX_ENDPOINT = "https://telnyx.com";
 
-Deno.serve(async (req) => {
-  if (req.method !== "POST") return json({ ok: false, error: "POST required" }, 405);
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json(405, { ok: false, error: "POST required" });
+
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return json({ ok: false, error: "Authentication required" }, 401);
+  if (!authHeader.startsWith("Bearer ")) return json(401, { ok: false, error: "Authentication required" });
 
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const telnyxKey = Deno.env.get("TELNYX_API_KEY") ?? "";
   const messagingProfileId = Deno.env.get("TELNYX_MESSAGING_PROFILE_ID") ?? "";
+
   if (!url || !anonKey || !serviceKey || !telnyxKey) {
-    return json({ ok: false, error: "SMS service is not configured" }, 503);
+    return json(503, { ok: false, error: "SMS service is not configured" });
   }
 
   const userClient = createClient(url, anonKey, {
@@ -26,109 +38,114 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: userData, error: userError } = await userClient.auth.getUser();
-  if (userError || !userData?.user) return json({ ok: false, error: "Invalid session" }, 401);
+  if (userError || !userData?.user) return json(401, { ok: false, error: "Invalid session" });
   const userId = userData.user.id;
 
-  const body = await req.json().catch(() => ({}));
-  const from = String(body?.from ?? "").trim();
-  const to = String(body?.to ?? "").trim();
-  const text = String(body?.text ?? "").trim();
+  let body: any;
+  try { body = await req.json(); } catch { return json(400, { ok: false, error: "Invalid JSON" }); }
+
+  const from = typeof body?.from === "string" ? body.from.trim() : "";
+  const to = typeof body?.to === "string" ? body.to.trim() : "";
+  const messageText = typeof body?.text === "string" ? body.text.trim() : "";
 
   if (!E164_RE.test(from) || !E164_RE.test(to)) {
-    return json({ ok: false, error: "Phone numbers must be in E.164 format (e.g. +1234567890)" }, 400);
+    return json(400, { ok: false, error: "Phone numbers must be in E.164 format (e.g. +1234567890)" });
   }
-  if (!text || text.length > 1600) {
-    return json({ ok: false, error: "Message text must be between 1 and 1600 characters" }, 400);
+  if (!messageText || messageText.length > 1600) {
+    return json(400, { ok: false, error: "Message text must be between 1 and 1600 characters" });
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  // 1. التحقق من ملكية الرقم وصلاحيته
-  const { data: ownedNum } = await admin
+  const { data: telnyxConfig, error: configError } = await admin
+    .from("telnyx_config")
+    .select("outbound_sms_price")
+    .eq("id", true)
+    .maybeSingle();
+  const smsPrice = Number(telnyxConfig?.outbound_sms_price);
+  if (configError || !Number.isFinite(smsPrice) || smsPrice <= 0) {
+    return json(503, { ok: false, error: "SMS pricing is not configured" });
+  }
+
+  const { data: ownedNum, error: ownedError } = await admin
     .from("telnyx_numbers")
-    .select("id, phone_number, status, expires_at")
+    .select("id, phone_number, status, voice_enabled, expires_at")
     .eq("user_id", userId)
     .eq("phone_number", from)
     .eq("status", "active")
     .maybeSingle();
 
+  if (ownedError) return json(500, { ok: false, error: "Unable to validate sender number" });
   const notExpired = !ownedNum?.expires_at || new Date(ownedNum.expires_at).getTime() > Date.now();
-  if (!ownedNum || !notExpired) {
-    return json({ ok: false, error: "Sender number is not active on your account" }, 403);
-  }
+  if (!ownedNum || !notExpired) return json(403, { ok: false, error: "Sender number is not active on your account" });
 
-  // 2. خصم ذري + فحص حد المعدل + إنشاء سجل الرسالة في معاملة PostgreSQL واحدة
   const { data: chargeRes, error: rpcErr } = await admin.rpc("charge_telnyx_outbound_sms", {
-    p_user_id: userId,
-    p_from_number: from,
-    p_to_number: to,
-    p_message_text: text,
-    p_cost: SMS_COST_USDT,
-    p_max_per_min: MAX_PER_MINUTE,
+    p_user_id: userId, p_from_number: from, p_to_number: to, p_message_text: messageText,
+    p_cost: smsPrice, p_max_per_min: MAX_PER_MINUTE,
   });
-
-  if (rpcErr) {
-    console.error("charge_telnyx_outbound_sms rpc error:", rpcErr.message);
-    return json({ ok: false, error: "Billing service error" }, 500);
-  }
+  if (rpcErr) return json(500, { ok: false, error: "Billing service error" });
 
   const chargeObj = Array.isArray(chargeRes) ? chargeRes[0] : chargeRes;
   if (!chargeObj?.ok) {
-    const code = chargeObj?.error === "rate_limit" ? 429 : chargeObj?.error === "insufficient_balance" ? 402 : 400;
-    return json({ ok: false, error: chargeObj?.message || "Unable to charge SMS" }, code);
+    const reason = String(chargeObj?.error ?? "charge_failed");
+    const status = reason === "rate_limit" ? 429 : reason === "insufficient_balance" ? 402 : 400;
+    return json(status, { ok: false, error: reason, message: chargeObj?.message ?? "Unable to charge SMS" });
   }
 
-  const msgId = chargeObj.message_id as string;
+  const messageId = String(chargeObj.message_id ?? "");
+  if (!messageId) return json(500, { ok: false, error: "Message reference missing" });
 
-  // 3. دالة استرداد ذرية (تزيد الرصيد نسبياً balance = balance + SMS_COST_USDT وتحدث حالة الرسالة)
   const atomicRefund = async (reason: string) => {
-    const { error: refErr } = await admin.rpc("refund_telnyx_outbound_sms", {
-      p_user_id: userId,
-      p_message_id: msgId,
-      p_refund_amount: SMS_COST_USDT,
-      p_failure_detail: reason,
+    const { error } = await admin.rpc("refund_telnyx_outbound_sms", {
+      p_user_id: userId, p_message_id: messageId, p_refund_amount: smsPrice,
+      p_failure_detail: reason.slice(0, 500),
     });
-    if (refErr) console.error("refund_telnyx_outbound_sms error:", refErr.message);
+    return !error;
   };
 
-  // 4. إرسال الرسالة عبر Telnyx Messages API مع مهلة 15 ثانية
-  const payload: Record<string, unknown> = { from, to, text };
+  const payload: Record<string, unknown> = { from, to, text: messageText };
   if (messagingProfileId) payload.messaging_profile_id = messagingProfileId;
 
-  const telnyxEndpoint = ["https://telnyx.com", "v2", "messages"].join("/");
   let telnyxRes: Response;
-  let telnyxData: Record<string, unknown> = {};
-
+  let telnyxData: any;
   try {
-    telnyxRes = await fetch(telnyxEndpoint, {
+    telnyxRes = await fetch(TELNYX_ENDPOINT, {
       method: "POST",
-      headers: {
-        "Authorization": `Bearer ${telnyxKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: { Authorization: `Bearer ${telnyxKey}`, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(15000),
     });
-    telnyxData = await telnyxRes.json().catch(() => ({}));
-  } catch (netErr) {
-    const netMsg = netErr instanceof Error ? netErr.message : "Network error contacting Telnyx";
-    await atomicRefund(netMsg);
-    return json({ ok: false, error: "Network error sending SMS, balance refunded" }, 502);
+    const raw = await telnyxRes.text();
+    try { telnyxData = raw ? JSON.parse(raw) : {}; } catch { telnyxData = {}; }
+  } catch {
+    await admin.from("telnyx_outbound_messages").update({
+      state: "uncertain", failure_detail: "network_result_unknown", updated_at: new Date().toISOString(),
+    }).eq("id", messageId).eq("user_id", userId).eq("state", "pending");
+    return json(502, { ok: false, error: "SMS delivery result is uncertain; balance was not refunded", message_id: messageId, refunded: false });
+  }
+
+  if (telnyxRes.status >= 500) {
+    await admin.from("telnyx_outbound_messages").update({
+      state: "uncertain", failure_detail: `telnyx_server_error_${telnyxRes.status}`, updated_at: new Date().toISOString(),
+    }).eq("id", messageId).eq("user_id", userId).eq("state", "pending");
+    return json(502, { ok: false, error: "Telnyx result is uncertain; balance was not refunded", message_id: messageId, refunded: false });
   }
 
   if (!telnyxRes.ok) {
-    const errs = telnyxData?.errors as Array<{ detail?: string }> | undefined;
-    const failMsg = errs?.[0]?.detail || `Telnyx HTTP ${telnyxRes.status}`;
-    await atomicRefund(failMsg);
-    return json({ ok: false, error: failMsg }, 400);
+    const errors = Array.isArray(telnyxData?.errors) ? telnyxData.errors : [];
+    const reason = String(errors[0]?.detail ?? `Telnyx HTTP ${telnyxRes.status}`);
+    const refunded = await atomicRefund(reason);
+    return json(502, { ok: false, error: reason, message_id: messageId, refunded });
   }
 
-  const dataObj = telnyxData?.data as { id?: string } | undefined;
-  const providerId = dataObj?.id ?? null;
-  await admin
-    .from("telnyx_outbound_messages")
-    .update({ state: "sent", telnyx_message_id: providerId, updated_at: new Date().toISOString() })
-    .eq("id", msgId);
+  const providerId = typeof telnyxData?.data?.id === "string" ? telnyxData.data.id : null;
+  const { error: updateError } = await admin.from("telnyx_outbound_messages").update({
+    state: "sent", telnyx_message_id: providerId, failure_detail: null, updated_at: new Date().toISOString(),
+  }).eq("id", messageId).eq("user_id", userId).eq("state", "pending");
 
-  return json({ ok: true, id: providerId });
+  if (updateError) {
+    return json(202, { ok: true, status: "accepted_status_update_pending", message_id: messageId, id: providerId, charged: smsPrice });
+  }
+
+  return json(200, { ok: true, id: providerId, message_id: messageId, charged: smsPrice });
 });

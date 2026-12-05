@@ -54,6 +54,25 @@ Deno.serve(async (req) => {
     const { data: userData, error: userError } = await userClient.auth.getUser(accessToken);
     if (userError || !userData.user) return reply({ error: "Invalid user session" }, 401);
 
+    const secretMap = Deno.env.get("SUPABASE_SECRET_KEYS")
+      ? JSON.parse(required("SUPABASE_SECRET_KEYS"))
+      : null;
+    const serviceRoleKey = secretMap?.default ?? required("SUPABASE_SERVICE_ROLE_KEY");
+    const adminClient = createClient(url, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data: allowed, error: rateError } = await adminClient.rpc("service_consume_rate_limit", {
+      p_user: userData.user.id,
+      p_bucket: "verify-binance-deposit",
+      p_limit: 5,
+      p_window_seconds: 60,
+    });
+    if (rateError) throw rateError;
+    if (allowed !== true) {
+      return reply({ status: "rate_limited", message: "محاولات كثيرة، يرجى الانتظار دقيقة ثم المحاولة مجدداً." }, 429);
+    }
+
     let body: any;
     try { body = await req.json(); } catch { return reply({ error: "Invalid JSON body" }, 400); }
     const requestId = String(body.request_id ?? "");
@@ -61,9 +80,11 @@ Deno.serve(async (req) => {
       return reply({ error: "Invalid request_id" }, 400);
     }
 
-    // Optional legacy path: if the app still sends a TXID, it is checked the old way.
     const legacyHash = String(body.transaction_hash ?? "").trim().toLowerCase();
-    if (legacyHash && !/^[0-9a-f]{64}$/.test(legacyHash)) {
+    if (!legacyHash) {
+      return reply({ status: "txid_required", error: "رقم العملية (TXID) مطلوب" }, 400);
+    }
+    if (!/^[0-9a-f]{64}$/.test(legacyHash)) {
       return reply({ error: "Invalid transaction_hash" }, 400);
     }
 
@@ -107,7 +128,7 @@ Deno.serve(async (req) => {
     const query = params.toString();
     const signature = await sign(query, apiSecret);
     const binanceResponse = await fetch(
-      `https://api.binance.com/sapi/v1/capital/deposit/hisrec?${query}&signature=${signature}`,
+      `https://binance.com{query}&signature=${signature}`,
       { headers: { "X-MBX-APIKEY": apiKey }, signal: AbortSignal.timeout(15000) },
     );
     if (!binanceResponse.ok) {
@@ -124,7 +145,7 @@ Deno.serve(async (req) => {
       String(d.network ?? "").toUpperCase() === "BSC" &&
       String(d.address ?? "").toLowerCase() === depositAddress &&
       toMinor(Number(d.amount)) === requiredMinor &&
-      (!legacyHash || String(d.txId ?? "").toLowerCase() === legacyHash)
+      String(d.txId ?? "").toLowerCase() === legacyHash
     );
 
     if (candidates.length !== 1) {
@@ -139,15 +160,6 @@ Deno.serve(async (req) => {
     const deposit = candidates[0];
     const txHash = String(deposit.txId ?? "").toLowerCase();
     if (!/^[0-9a-f]{64}$/.test(txHash)) throw new Error("Binance returned an invalid txId");
-
-    // Prefer the non-deprecated secret key; fall back to the legacy service role key.
-    const secretMap = Deno.env.get("SUPABASE_SECRET_KEYS")
-      ? JSON.parse(required("SUPABASE_SECRET_KEYS"))
-      : null;
-    const serviceRoleKey = secretMap?.default ?? required("SUPABASE_SERVICE_ROLE_KEY");
-    const adminClient = createClient(url, serviceRoleKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
 
     if (depositRequest.status === "pending") {
       const { error: attachError } = await adminClient.rpc("wallet_attach_matched_deposit", {
@@ -168,7 +180,6 @@ Deno.serve(async (req) => {
     });
     if (creditError) {
       console.error("Wallet credit RPC failed", creditError.message);
-      // A concurrent or repeated check may have credited the request already: report success, not an error.
       const { data: current } = await adminClient
         .from("wallet_deposit_requests")
         .select("status")
@@ -177,7 +188,6 @@ Deno.serve(async (req) => {
       if (current?.status === "credited") {
         return reply({ status: "already_credited", amount: Number(depositRequest.requested_amount), currency: "USDT" });
       }
-      // The submitted transaction hash does not match the verified deposit: the customer must fix it.
       if (current && String(current.status) === "submitted") {
         return reply({
           status: "not_verified",
