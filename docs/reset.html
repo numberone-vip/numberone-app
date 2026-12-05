@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>Number One - كلمة مرور جديدة</title>
+<title>Number One - الحساب</title>
 <style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0b0d;color:#f5f1e6;font-family:system-ui,sans-serif;padding:16px;box-sizing:border-box}
 main{width:100%;max-width:380px;background:#17161b;border:1px solid #3a3420;border-radius:20px;padding:24px}
@@ -37,7 +37,18 @@ let token=hash.get("type")==="recovery"?hash.get("access_token"):null;
 const tokenHash=query.get("type")==="recovery"?query.get("token_hash"):null;
 history.replaceState(null,"",location.pathname);
 const say=t=>$("msg").textContent=t;
+const type=hash.get("type")||query.get("type");
+const confirmHash=["signup","email","email_change"].includes(type)?query.get("token_hash"):null;
+const confirmed=["signup","email_change","magiclink"].includes(type)&&hash.get("access_token");
 if(token||tokenHash) $("f").hidden=false;
+else if(confirmed) say("تم تأكيد بريدك الإلكتروني ✅ افتح التطبيق وسجّل الدخول.");
+else if(hash.get("message")) say("تم قبول الرابط. افتح رابط التأكيد المرسل إلى بريدك الآخر لإكمال التغيير.");
+else if(confirmHash){
+  say("جارٍ تأكيد البريد…");
+  call("/verify","POST",{type,token_hash:confirmHash})
+    .then(()=>say("تم تأكيد بريدك الإلكتروني ✅ افتح التطبيق وسجّل الدخول."))
+    .catch(()=>say("تعذّر التأكيد. قد يكون الرابط منتهي الصلاحية."));
+}
 else say("الرابط غير صالح أو منتهي الصلاحية. اطلب رابطاً جديداً من الدعم.");
 async function call(path,method,body,bearer){
   const h={apikey:KEY,"Content-Type":"application/json"};
