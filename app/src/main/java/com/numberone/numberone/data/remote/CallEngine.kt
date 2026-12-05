@@ -109,7 +109,13 @@ class CallEngine(
             CallForegroundService.start(ctx, clean)
 
             // Shown while ringing: what this attempt costs if the callee does not answer.
-            val feeNotice = "يرجى إطفاء الـ VPN لضمان جودة الصوت والاتصال"
+            val feeNotice = started.getOrNull()?.let { info ->
+                if (info.noAnswerFee > 0.0) {
+                    trf("إن لم يُرد الطرف: رسم {0} USDT (المحاولة {1} اليوم)", formatAmount(info.noAnswerFee), info.attemptNo)
+                } else {
+                    tr("المحاولة الأولى لهذا الرقم اليوم مجانية إن لم يُرد")
+                }
+            }.orEmpty()
 
             val creds = sipCreds.fetch(callerId).getOrElse { e ->
                 settle(tr("تعذّر إتمام المكالمة: ") + (e.message ?: ""))
