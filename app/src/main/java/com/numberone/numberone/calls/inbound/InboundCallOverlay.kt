@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
-import com.numberone.numberone.core.localization.ltr
+import com.numberone.numberone.core.components.ltr
 import com.numberone.numberone.core.localization.tr
 
 /**
