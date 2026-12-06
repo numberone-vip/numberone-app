@@ -229,6 +229,17 @@ fun LoginScreen(
             }
 
             state.errorMessage?.let { AuthNotice(palette, it, isError = true) }
+            if (state.errorMessage != null && !state.isLoading) {
+                LoginFailureHelp(
+                    palette = palette,
+                    onCreateAccount = onCreateAccountClick,
+                    onContactSupport = {
+                        com.numberone.numberone.core.util.SupportContacts.telegramUri()?.let { uri ->
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
+                        }
+                    }
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -474,4 +485,26 @@ private fun LegalDialog(doc: LegalDocument, palette: AuthPalette, onDismiss: () 
             }
         }
     )
+}
+
+/** Shown under a failed sign-in: next steps for the user, without sending anything to anyone. */
+@Composable
+private fun LoginFailureHelp(
+    palette: AuthPalette,
+    onCreateAccount: () -> Unit,
+    onContactSupport: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(
+            tr("تأكد من البريد وكلمة المرور، ثم حاول مرة أخرى."),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.muted
+        )
+        TextButton(onClick = onCreateAccount, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("ما عندك حساب؟ أنشئ حساباً جديداً"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+        }
+        TextButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
