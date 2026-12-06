@@ -52,6 +52,8 @@ class BitcallSipEngine {
 
     @Volatile private var session: CallSession? = null
     private var toneGen: ToneGenerator? = null
+    @Volatile private var ringJob: Job? = null
+    private val ringLock = Any()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sendLock = Any()
 
@@ -278,7 +280,7 @@ class BitcallSipEngine {
                     if (remote != null && !s.mediaStarted) {
                         startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
                     }
-                    withContext(Dispatchers.Main) { if (s.mediaStarted) stopRing() else startRing() }
+                    // Keep local ringback until 200 OK or actual early-media RTP arrives.
                     emitState(s, onState, CallState.RINGING)
                 }
             }
@@ -578,12 +580,28 @@ private fun viaLine(s: CallSession, branch: String) =
 
     private fun startRing() {
         stopRing()
-        runCatching { toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 90).apply { startTone(ToneGenerator.TONE_SUP_RINGTONE) } }
+        ringJob = ioScope.launch {
+            while (kotlin.coroutines.coroutineContext[Job]?.isActive == true) {
+                synchronized(ringLock) {
+                    runCatching {
+                        if (toneGen == null) {
+                            toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 95)
+                        }
+                        toneGen?.startTone(ToneGenerator.TONE_SUP_RINGTONE, 3000)
+                    }
+                }
+                delay(3500)
+            }
+        }
     }
 
     private fun stopRing() {
-        runCatching { toneGen?.stopTone(); toneGen?.release() }
-        toneGen = null
+        ringJob?.cancel()
+        ringJob = null
+        synchronized(ringLock) {
+            runCatching { toneGen?.stopTone(); toneGen?.release() }
+            toneGen = null
+        }
     }
 
     // ---------------------------------------------------------------- media
@@ -654,6 +672,7 @@ private fun viaLine(s: CallSession, branch: String) =
                     if (p.length <= payloadOffset) continue
                     // Ignore packets for a codec other than the one negotiated.
                     if ((rcvBuf[1].toInt() and 0x7F) != pt) continue
+            if (!s.answered) stopRing()
                     val samples = (p.length - payloadOffset).coerceAtMost(outPcm.size)
                     for (i in 0 until samples) outPcm[i] = decode(pt, rcvBuf[payloadOffset + i])
                     track.write(outPcm, 0, samples)
