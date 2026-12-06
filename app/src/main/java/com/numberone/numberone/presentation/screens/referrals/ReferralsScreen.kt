@@ -108,7 +108,7 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(tr("مشاركة مباشرة عبر واتساب"), fontWeight = FontWeight.Bold)
+                    Text(tr("مشاركة رابط الدعوة"), fontWeight = FontWeight.Bold)
                 }
             }
         }

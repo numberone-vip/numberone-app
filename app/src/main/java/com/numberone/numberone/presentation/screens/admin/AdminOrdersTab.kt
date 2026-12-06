@@ -351,7 +351,7 @@ private fun SubscriptionCard(vm: AdminViewModel, sub: AdminSubscription) {
                 title = { Text(tr("إرسال كود SMS للعميل"), fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = sender, onValueChange = { sender = it }, label = { Text(tr("المرسل (مثال: Facebook / WhatsApp)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = sender, onValueChange = { sender = it }, label = { Text(tr("المرسل (مثال: Facebook / Telegram)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text(tr("نص الرسالة أو كود التفعيل")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     }
                 },
