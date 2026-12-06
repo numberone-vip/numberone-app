@@ -90,3 +90,6 @@ release.properties
 
 release.keystore
 release.properties
+
+# Published APK artifacts - distribute via GitHub Releases instead
+*.apk

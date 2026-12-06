@@ -1,4 +1,7 @@
 # Supabase Edge Function settings for Number One.
+# Every deployed function has an explicit verify_jwt entry so a deploy never
+# falls back to platform defaults.
+
 # fivesim-api: called by the signed-in app; Supabase verifies the user JWT, and the function re-checks it.
 [functions.fivesim-api]
 verify_jwt = true
@@ -15,3 +18,24 @@ verify_jwt = false
 # with SHAM_WEBHOOK_SECRET. Without verify_jwt = false, the platform rejects the forwarder.
 [functions.sham-auto-webhook]
 verify_jwt = false
+
+# telnyx-webhook: public receiver for Telnyx events; authenticates each request with the
+# Ed25519 signature and the webhook token, so the JWT check must stay off.
+[functions.telnyx-webhook]
+verify_jwt = false
+
+# telnyx-order: called by the signed-in app for cloud number purchases.
+[functions.telnyx-order]
+verify_jwt = true
+
+# telnyx-send-sms: called by the signed-in app for outbound messages.
+[functions.telnyx-send-sms]
+verify_jwt = true
+
+# telnyx-auto-renew: scheduler; authenticates with the service_verify_telnyx_renewal_cron_secret RPC.
+[functions.telnyx-auto-renew]
+verify_jwt = false
+
+# bitcall-sip-session: called by the signed-in app to open SIP sessions.
+[functions.bitcall-sip-session]
+verify_jwt = true

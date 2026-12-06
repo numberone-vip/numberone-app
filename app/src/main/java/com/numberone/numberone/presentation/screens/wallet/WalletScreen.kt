@@ -320,6 +320,12 @@ private fun BinanceSection(vm: AppViewModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(16.dp)
         )
+        Text(
+            tr("ملاحظة الرسوم: يُخصم رسم ثابت قدره 0.50 USDT من كل إيداع USDT عند اعتماده."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
         NOButton(
             text = tr("إنشاء طلب"),
             onClick = vm::topUp,
@@ -456,6 +462,7 @@ private fun PaymentTicket(
         // Ruled table: label on the start side, value and copy action on the end side.
         Column {
             TicketRow(label = tr("المبلغ"), value = ltr("$amount USDT"), copyValue = amount)
+            TicketRow(label = tr("الرسوم"), value = ltr("0.50 USDT"))
             TicketRow(label = tr("الشبكة"), value = "BEP20")
             if (address != null) {
                 TicketRow(label = tr("العنوان"), value = address, copyValue = address, monospace = true)
