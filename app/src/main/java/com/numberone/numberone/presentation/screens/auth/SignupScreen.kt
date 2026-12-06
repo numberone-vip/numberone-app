@@ -90,6 +90,21 @@ fun SignupScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next)
         )
 
+        val emailFix = suggestEmailFix(state.email)
+        if (emailFix != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    tr("هل تقصد؟") + " " + emailFix,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.accent,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { viewModel.onEmailChange(emailFix) }) {
+                    Text(tr("تصحيح"), color = palette.accent, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
         AuthTextField(
             palette = palette,
             label = tr("كلمة المرور"),

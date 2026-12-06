@@ -257,6 +257,8 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "فعّل عرض المكالمات الواردة فوق الشاشة" to "Allow incoming calls to show over the screen",
         "حتى تظهر المكالمة الواردة بملء الشاشة حتى لو التطبيق مغلق، فعّل إذن الإشعار بملء الشاشة لـ Number One." to "So incoming calls appear full screen even when the app is closed, allow full-screen notifications for Number One.",
         "فتح الإعدادات" to "Open settings",
+        "هل تقصد؟" to "Did you mean?",
+        "تصحيح" to "Fix",
         "السعر النهائي يُحسب ويُتحقق منه على الخادم لحظة الشراء. أرسل طلب التحقق من التطبيق الذي تسجّل فيه، ثم حدّث الرسائل هنا." to "The final price is calculated and verified on the server at the moment of purchase. Request a code from the app you are signing up to, then refresh messages here.",
         "السعر بالـ USDT" to "Price in USDT",
         "السعر غير صالح" to "Invalid price",
