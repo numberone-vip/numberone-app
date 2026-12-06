@@ -1,5 +1,9 @@
 package com.numberone.numberone.notifications
 
+import com.numberone.numberone.calls.inbound.InboundCallController
+import com.numberone.numberone.calls.inbound.InboundCallService
+import android.content.Intent
+import androidx.core.content.ContextCompat
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -27,6 +31,13 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        if (message.data["type"] == "incoming_call") {
+            runCatching {
+                ContextCompat.startForegroundService(this, Intent(this, InboundCallService::class.java))
+            }
+            InboundCallController.start(this)
+            return
+        }
         val activationId = message.data["activation_id"]
         val phone = message.data["phone"]
         val title = tr("وصل رمز تفعيل جديد")

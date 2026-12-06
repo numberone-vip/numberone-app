@@ -514,6 +514,29 @@ Deno.serve(async (req)=>{
       }
     }
   }
+  if (eventType === "call.initiated") {
+    const payload = event.payload ?? event;
+    if (String(payload.direction ?? "").toLowerCase() === "incoming") {
+      const to = firstPhone(payload.to) ?? "";
+      const from = firstPhone(payload.from) ?? "";
+      const nr = await db("GET", `telnyx_numbers?phone_number=eq.${encodeURIComponent(to)}&select=user_id&limit=1`);
+      const userId = nr.data?.[0]?.user_id;
+      if (userId && (await inboundGate(to)) === "routable") {
+        const cfg = await db("GET", "telnyx_config?id=eq.true&select=voice_rate_per_min");
+        const rate = Number(cfg.data?.[0]?.voice_rate_per_min ?? 0.05);
+        const w = await db("GET", `wallets?user_id=eq.${userId}&select=balance`);
+        const balance = Number(w.data?.[0]?.balance ?? 0);
+        if (Number.isFinite(rate) && rate > 0 && balance >= rate) {
+          try { push = await pushIncomingCall(userId, from, to, payload.call_control_id); }
+          catch (e) { console.error("call push error", String(e)); push = { sent: 0, reason: "push_error" }; }
+        } else {
+          inbound = "blocked_insufficient_balance";
+        }
+      } else {
+        inbound = "blocked_or_unknown_number";
+      }
+    }
+  }
   if (eventType === "call.hangup") {
     const payload = event.payload ?? event;
     const from = firstPhone(payload.from);
@@ -553,3 +576,27 @@ Deno.serve(async (req)=>{
     push
   });
 });
+
+
+async function pushIncomingCall(userId: string, from: string, to: string, callId: string) {
+  if (!SERVICE_ACCOUNT_JSON) return { sent: 0, reason: "fcm_not_configured" };
+  const tokensRes = await db("POST", "rpc/virtual_numbers_get_user_fcm_tokens", { p_user_id: userId });
+  const tokens = (Array.isArray(tokensRes.data) ? tokensRes.data : [])
+    .map((r: any) => typeof r === "string" ? r : r?.fcm_token ?? r?.token)
+    .filter((t: any) => typeof t === "string" && t.length > 0);
+  if (tokens.length === 0) return { sent: 0, reason: "no_devices" };
+  let access;
+  try { access = await fcmAccess(); } catch { return { sent: 0, reason: "fcm_auth_failed" }; }
+  let sent = 0;
+  for (const token of tokens) {
+    const r = await fetch(`https://googleapis.com{access.projectId}/messages:send`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${access.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token,
+        data: { type: "incoming_call", from: String(from ?? ""), phone: String(to ?? ""), call_id: String(callId ?? "") },
+        android: { priority: "high", ttl: "30s" } } })
+    });
+    if (r.ok) sent++; else console.error("fcm call push failed", r.status);
+  }
+  return { sent, reason: sent === tokens.length ? "ok" : "partial" };
+}

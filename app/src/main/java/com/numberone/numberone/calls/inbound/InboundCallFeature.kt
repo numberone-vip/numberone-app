@@ -10,7 +10,7 @@ package com.numberone.numberone.calls.inbound
  * real device against a provisioned number.
  */
 object InboundCallFeature {
-    const val ENABLED_IN_BUILD: Boolean = false
+    const val ENABLED_IN_BUILD: Boolean = true
 
     fun isEnabled(): Boolean = ENABLED_IN_BUILD
 }
