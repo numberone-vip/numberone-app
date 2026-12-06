@@ -639,6 +639,24 @@ private fun ShamSection(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             shape = RoundedCornerShape(16.dp)
         )
+        val isUsd = vm.shamMethod == "SHAM_CASH_USD"
+        val paidUsd = vm.shamAmount.trim().toDoubleOrNull()
+        if (isUsd && paidUsd != null && paidUsd > DEPOSIT_FEE_USDT) {
+            Text(
+                tr("سيُضاف لمحفظتك:") + " " + exactUsdt(paidUsd - DEPOSIT_FEE_USDT) + " USDT",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        Text(
+            if (isUsd) tr("الحد الأدنى للدفع 2.20 USD (يشمل الرسم 0.20 USDT).")
+            else tr("الحد الأدنى يعادل 2 USD حسب سعر الصرف اليوم. يُخصم رسم 0.20 USDT."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth()
+        )
         NOButton(
             text = tr("إنشاء الطلب"),
             onClick = vm::createShamTopUp,
