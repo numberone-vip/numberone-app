@@ -321,6 +321,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                item { com.numberone.numberone.calls.inbound.FullScreenIntentNotice() }
                 if (embedded) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

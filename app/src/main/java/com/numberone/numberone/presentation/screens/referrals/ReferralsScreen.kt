@@ -29,7 +29,7 @@ private fun buildReferralShareMessageEn(code: String): String =
     "A double win for both of us in the Number One app!\n\n"+
     "When you deposit 5 USDT or more, you and your friend each get 0.50 USDT instantly.\n\n"+
     "Use my invite code when you sign up:\n $code\n\n"+
-    "Official app download link:\nhttps://t.me/FastDigital_Sy\n\n"+
+    "Official app download link:\nhttps://vip.numberone-vip.aclclouds.online/\n\n"+
     "Open the link, download the app, then enter the code in the Referrals & Rewards section! "
 
 

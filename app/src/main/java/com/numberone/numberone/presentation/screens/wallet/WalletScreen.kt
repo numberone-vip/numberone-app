@@ -325,7 +325,7 @@ private fun BinanceSection(vm: AppViewModel) {
         val typedAmount = vm.amount.trim().toDoubleOrNull()
         if (typedAmount != null && typedAmount > DEPOSIT_FEE_USDT) {
             Text(
-                tr("سيُضاف لمحفظتك:") + " " + exactUsdt(typedAmount - DEPOSIT_FEE_USDT) + " USDT",
+                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.20 USDT"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -643,7 +643,7 @@ private fun ShamSection(
         val paidUsd = vm.shamAmount.trim().toDoubleOrNull()
         if (isUsd && paidUsd != null && paidUsd > DEPOSIT_FEE_USDT) {
             Text(
-                tr("سيُضاف لمحفظتك:") + " " + exactUsdt(paidUsd - DEPOSIT_FEE_USDT) + " USDT",
+                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.20 USDT"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -651,8 +651,8 @@ private fun ShamSection(
             )
         }
         Text(
-            if (isUsd) tr("الحد الأدنى للدفع 2.20 USD (يشمل الرسم 0.20 USDT).")
-            else tr("الحد الأدنى يعادل 2 USD حسب سعر الصرف اليوم. يُخصم رسم 0.20 USDT."),
+            if (isUsd) tr("الحد الأدنى للدفع 5 USD. يُخصم رسم 0.20 USDT.")
+            else tr("الحد الأدنى يعادل 5 USDT حسب سعر الصرف اليوم. يُخصم رسم 0.20 USDT."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()

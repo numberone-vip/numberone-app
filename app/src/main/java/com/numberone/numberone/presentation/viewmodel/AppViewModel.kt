@@ -104,6 +104,20 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    /** Read-only loads: they do not touch the shared busy flag, so opening a screen never blocks a user action. */
+    private fun runRead(task: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                withTimeout(25_000) { task() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = ErrorMapper.toUserMessage(e)
+                if (ErrorMapper.classify(e) == AppError.SessionExpired) SessionEvents.markExpired()
+            }
+        }
+    }
+
     fun refresh() {
         runQuiet {
             val repo = AppContainer.walletRepository
@@ -127,7 +141,7 @@ class AppViewModel : ViewModel() {
 
     /** Everything the main dashboard needs in one request (wallet, history and purchased numbers). */
     fun loadDashboard() {
-        run {
+        runRead {
             val repo = AppContainer.walletRepository
             wallet = repo.getWallet().getOrThrow()
             transactions = repo.getTransactions().getOrThrow()
@@ -137,7 +151,7 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    fun loadStore() { run { services = AppContainer.walletRepository.getServices().getOrThrow() } }
+    fun loadStore() { runRead { services = AppContainer.walletRepository.getServices().getOrThrow() } }
 
     fun topUp() {
         val value = amount.trim().toDoubleOrNull()
@@ -282,7 +296,7 @@ class AppViewModel : ViewModel() {
     fun loadSubscriptionById(subscriptionId: String) {
         val cleanId = subscriptionId.trim()
         if (cleanId.isBlank()) { error = tr("أدخل معرّف الاشتراك (UUID)"); return }
-        run {
+        runRead {
             val sub = AppContainer.subscriptionRepository.getSubscriptionById(cleanId)
             if (sub == null) {
                 message = tr("لم يتم العثور على اشتراك بهذا المعرّف")
@@ -304,7 +318,7 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    fun loadHistory() { run { history = AppContainer.walletRepository.getMyOrders().getOrThrow() } }
+    fun loadHistory() { runRead { history = AppContainer.walletRepository.getMyOrders().getOrThrow() } }
 
     /** Local sign-out always completes, even when the network call fails, so the device never keeps the old account on screen. */
     fun signOut(onDone: () -> Unit) {
