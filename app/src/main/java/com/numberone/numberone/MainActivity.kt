@@ -70,9 +70,17 @@ class MainActivity : FragmentActivity() {
             }
             SideEffect { AppStrings.language = language }
             LaunchedEffect(Unit) { AppAlertMonitor.checkAndNotify(this@MainActivity) }
+            val introSeen by AppContainer.appPreferences.introSeen.collectAsState(initial = true)
+            val introScope = androidx.compose.runtime.rememberCoroutineScope()
             NumberOneTheme(darkTheme = dark, isArabic = language.isArabic) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    AppNavGraph()
+                    if (introSeen) {
+                        AppNavGraph()
+                    } else {
+                        com.numberone.numberone.presentation.screens.intro.ServicesIntroScreen(
+                            onContinue = { introScope.launch { AppContainer.appPreferences.markIntroSeen() } }
+                        )
+                    }
                     com.numberone.numberone.core.util.InAppUpdateDialog()
                 }
             }
