@@ -244,9 +244,11 @@ fun CallsTab(
                                 val num = parts.getOrNull(1).orEmpty()
                                 val sec = parts.getOrNull(2)?.toIntOrNull() ?: 0
                                 val cost = parts.getOrNull(3).orEmpty()
+                                val durationText = if (sec > 0) formatTimer(sec) else tr("لم تُجب")
+                                val costText = if (cost.isNotBlank()) " • $cost USDT" else ""
                                 CallRow(
                                     title = ltr(num),
-                                    subtitle = "$time • ${formatTimer(sec)} • $cost USDT",
+                                    subtitle = "$time • $durationText$costText",
                                     answered = sec > 0,
                                     onCall = { dial(num) },
                                     onMessage = { onOpenMessageTo(num) }
@@ -521,6 +523,12 @@ private fun DialerPanel(dial: String, trialEligible: Boolean, onDigit: (String) 
                 tr("أدخل الرقم مع رمز الدولة"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else if (dial.length < 8) {
+            Text(
+                tr("الرقم قصير، تأكد من رمز الدولة قبل الاتصال"),
+                style = MaterialTheme.typography.labelSmall,
+                color = warningColor()
             )
         }
         DialPad(onKey = onDigit, keySize = 62.dp)
