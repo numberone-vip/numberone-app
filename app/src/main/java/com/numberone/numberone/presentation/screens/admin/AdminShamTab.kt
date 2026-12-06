@@ -111,15 +111,15 @@ private fun ShamReviewCard(
 ) {
     val open = isOpenStatus(topUp.status)
     val canDecide = open && topUp.receiptPath != null
-    // Suggested USDT amount: both currencies pay a flat 0.50 USDT fee (Syrian pounds converted at the live rate first).
+    // Suggested USDT amount: both currencies pay a flat 0.20 USDT fee (Syrian pounds converted at the live rate first).
     val suggestion = remember(topUp.id, sypRate) {
         val cur = topUp.paidCurrency.orEmpty().trim().uppercase()
         when {
-            // Mirrors the server rule for Sham Cash USD: deduct the 0.50 USDT fee, round down to 2 decimals.
+            // Mirrors the server rule for Sham Cash USD: deduct the 0.20 USDT fee, round down to 2 decimals.
             cur == "USD"|| cur == "USDT"|| topUp.paymentMethod == "SHAM_CASH_USD"->
-                formatAmount(kotlin.math.floor((topUp.paidAmount - 0.50) * 100.0) / 100.0)
-            // Syrian pound top-ups: convert at the live rate, then deduct the same 0.50 USDT fee, rounded down to 2 decimals.
-            sypRate > 0.0 -> formatAmount(kotlin.math.floor(((topUp.paidAmount / sypRate) - 0.50) * 100.0) / 100.0)
+                formatAmount(kotlin.math.floor((topUp.paidAmount - 0.20) * 100.0) / 100.0)
+            // Syrian pound top-ups: convert at the live rate, then deduct the same 0.20 USDT fee, rounded down to 2 decimals.
+            sypRate > 0.0 -> formatAmount(kotlin.math.floor(((topUp.paidAmount / sypRate) - 0.20) * 100.0) / 100.0)
             else -> ""
         }
     }
