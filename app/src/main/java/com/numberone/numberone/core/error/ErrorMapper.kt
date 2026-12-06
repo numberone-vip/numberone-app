@@ -28,7 +28,7 @@ object ErrorMapper {
         if (error is AppException) return error.error
         if (error is UserFacingException) return AppError.Localized(error.message.orEmpty())
 
-        val raw = error.message.orEmpty()
+        val raw = stripTechnical(error.message.orEmpty())
         val lower = raw.lowercase()
 
         return when {
@@ -81,6 +81,12 @@ object ErrorMapper {
     }
 
     fun toUserMessage(error: Throwable?): String = classify(error).message(AppLocale.isArabic)
+
+    /** Keeps only the server's own message: drops request URL, headers and JSON wrapper. */
+    fun stripTechnical(raw: String): String {
+        val server = Regex("\"(?:error|message)\"\\s*:\\s*\"([^\"]+)\"").find(raw)?.groupValues?.get(1)
+        return (server ?: raw.substringBefore("URL:").substringBefore("Headers:")).trim()
+    }
 
     private fun containsArabic(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' }
 }

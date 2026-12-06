@@ -95,7 +95,7 @@ fun InAppUpdateDialog() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
-        } catch (e: Exception) { errorMsg = "تعذر فتح التحديث: ${e.message}"}
+        } catch (e: Exception) { errorMsg = "تعذر فتح التحديث، حاول مرة أخرى."}
     }
 
     val info = update
@@ -163,7 +163,7 @@ fun InAppUpdateDialog() {
                                     }
                                     apkFile = downloaded; progress = 100; installApk(downloaded)
                                 } catch (e: Exception) {
-                                    errorMsg = e.message ?: "حدث خطأ أثناء التنزيل"
+                                    errorMsg = "تعذر تنزيل التحديث. تحقق من الإنترنت وحاول مرة أخرى."
                                 } finally { downloading = false }
                             }
                         }

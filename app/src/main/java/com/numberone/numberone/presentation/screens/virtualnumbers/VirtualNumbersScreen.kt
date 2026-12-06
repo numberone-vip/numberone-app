@@ -161,7 +161,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 selectedService = result.services.firstOrNull { it.code.equals("telegram", ignoreCase = true) }
                     ?: result.services.firstOrNull()
             }
-            .onFailure { say(it.message ?: tr("تعذر تحميل كتالوج الأرقام")) }
+            .onFailure { say(com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it)) }
         catalogLoading = false
         repository.rentCountries().onSuccess { list -> allowedRentCountries = list.map { it.lowercase() }.toSet() }
         // Recover the latest activation after navigating away or reopening the screen.
@@ -200,7 +200,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         quoteLoading = true
         (if (rentMode) repository.rentQuote(country.countryCode, rentHours) else repository.quote(country.countryCode, service!!.code))
             .onSuccess { quote = it }
-            .onFailure { say(it.message ?: tr("لا توجد تسعيرة متاحة لهذا الاختيار")) }
+            .onFailure { say(com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it)) }
         quoteLoading = false
     }
 
@@ -244,7 +244,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         vm.loadWallet()
                         say(successMessage)
                     }
-                    .onFailure { val raw = it.message.orEmpty(); val clean = if (raw.contains("403") || raw.contains("html", true)) tr("هذه الباقة غير متاحة حالياً لهذه الدولة. جرّب دولة أخرى.") else raw.lineSequence().firstOrNull().orEmpty().take(90).ifBlank { tr("تعذر تنفيذ العملية") }; say(clean) }
+                    .onFailure { val raw = it.message.orEmpty(); val clean = if (raw.contains("403") || raw.contains("html", true)) tr("هذه الباقة غير متاحة حالياً لهذه الدولة. جرّب دولة أخرى.") else com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it); say(clean) }
             } finally {
                 actionLoading = false
             }

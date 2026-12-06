@@ -83,4 +83,9 @@ class ErrorMapperTest {
     @Test fun user_facing_exception_keeps_its_text() {
         assertEquals(AppError.Localized("نص جاهز"), ErrorMapper.classify(UserFacingException("نص جاهز")))
     }
+
+    @Test fun request_details_are_never_shown_to_the_user() {
+        val error = Exception("{\"ok\":false,\"error\":\"رصيدك غير كافٍ\"}\nURL: https://x/functions/v1/y\nHeaders: {}")
+        assertEquals(AppError.Localized("رصيدك غير كافٍ"), ErrorMapper.classify(error))
+    }
 }

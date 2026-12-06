@@ -48,6 +48,8 @@ import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 import com.numberone.numberone.presentation.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
+import com.numberone.numberone.calls.inbound.InboundCallController
+import com.numberone.numberone.calls.inbound.InboundCallHost
 
 @Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
@@ -95,6 +97,11 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
 
     LaunchedEffect(currentUser) {
         isAdmin = currentUser != null && AppContainer.userRepository.isAdmin().getOrDefault(false)
+    }
+
+    // Inbound calls: register only while signed in. No-op unless InboundCallFeature is enabled.
+    LaunchedEffect(currentUser) {
+        if (currentUser != null) InboundCallController.start(navCtx) else InboundCallController.stop()
     }
 
     fun signOutToLogin() {
@@ -207,4 +214,5 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             }
         }
     }
+    InboundCallHost()
 }
