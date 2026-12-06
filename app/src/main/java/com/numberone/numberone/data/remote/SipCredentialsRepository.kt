@@ -40,7 +40,7 @@ private data class SipSessionResponse(
 class SipCredentialsRepository {
     private val supabase = SupabaseClientProvider.client
 
-    suspend fun fetch(callerId: String = ""): Result<SipCredentials> = runCatching {
+    suspend fun fetch(callerId: String = "", destination: String = ""): Result<SipCredentials> = runCatching {
         val cleanCaller = callerId.trim()
         val isCustomNumber = cleanCaller.isNotBlank()
         val targetFunction = if (isCustomNumber) "telnyx-voice-token" else "bitcall-sip-session"
@@ -53,6 +53,9 @@ class SipCredentialsRepository {
                     put("caller_id", cleanCaller)
                     put("callerId", cleanCaller)
                     put("phone_number", cleanCaller)
+                } else {
+                    // Required by bitcall-sip-session: the destination is priced and checked against the real balance.
+                    put("destination", destination.trim())
                 }
             }
         ).body<SipSessionResponse>()

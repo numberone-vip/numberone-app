@@ -111,7 +111,7 @@ class CallEngine(
             // Shown while ringing: what this attempt costs if the callee does not answer.
             val feeNotice = "يرجى إطفاء الـ VPN لضمان جودة الصوت والاتصال"
 
-            val creds = sipCreds.fetch(callerId).getOrElse { e ->
+            val creds = sipCreds.fetch(callerId, clean).getOrElse { e ->
                 settle(callErrorMessage(e.message))
                 return@launch
             }
