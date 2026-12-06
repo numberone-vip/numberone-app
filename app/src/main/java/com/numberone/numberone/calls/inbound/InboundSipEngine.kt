@@ -1,5 +1,6 @@
 package com.numberone.numberone.calls.inbound
 
+import com.numberone.numberone.calls.audio.RtpJitterBuffer
 import android.annotation.SuppressLint
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -450,9 +451,13 @@ class InboundSipEngine(
         var ts = 0
         try {
             while (s.phase == Phase.ACTIVE) {
-                val read = rec.read(pcm, 0, 160)
-                if (read < 0) break
-                if (read != 160) continue
+                var got = 0
+                while (got < 160) {
+                    val r = rec.read(pcm, got, 160 - got)
+                    if (r < 0) { got = -1; break }
+                    got += r
+                }
+                if (got < 0) break
                 pkt[2] = (seq shr 8).toByte(); pkt[3] = seq.toByte()
                 pkt[4] = (ts shr 24).toByte(); pkt[5] = (ts shr 16).toByte(); pkt[6] = (ts shr 8).toByte(); pkt[7] = ts.toByte()
                 for (i in 0 until 160) {
@@ -479,6 +484,8 @@ class InboundSipEngine(
         runCatching { rtp.soTimeout = 200 }
         val rcvBuf = ByteArray(512)
         val outPcm = ShortArray(512)
+        val jitter = RtpJitterBuffer()
+        val lastPcm = ShortArray(160)
         try {
             while (s.phase == Phase.ACTIVE) {
                 try {
@@ -491,9 +498,17 @@ class InboundSipEngine(
                     val payloadOffset = 12 + 4 * csrcCount
                     if (p.length <= payloadOffset) continue
                     if ((rcvBuf[1].toInt() and 0x7F) != pt) continue
-                    val samples = (p.length - payloadOffset).coerceAtMost(outPcm.size)
-                    for (i in 0 until samples) outPcm[i] = decode(pt, rcvBuf[payloadOffset + i])
-                    track.write(outPcm, 0, samples)
+                    val seqNo = ((rcvBuf[2].toInt() and 0xFF) shl 8) or (rcvBuf[3].toInt() and 0xFF)
+                    for (frame in jitter.push(seqNo, rcvBuf.copyOfRange(payloadOffset, p.length))) {
+                        if (frame == null) {
+                            track.write(lastPcm, 0, lastPcm.size)
+                        } else {
+                            val n = frame.size.coerceAtMost(outPcm.size)
+                            for (k in 0 until n) outPcm[k] = decode(pt, frame[k])
+                            track.write(outPcm, 0, n)
+                            System.arraycopy(outPcm, 0, lastPcm, 0, minOf(n, lastPcm.size))
+                        }
+                    }
                 } catch (_: SocketTimeoutException) {
                 } catch (_: SocketException) {
                     break
