@@ -1102,4 +1102,6 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "ملاحظة الرسوم: يُخصم رسم ثابت قدره 0.20 USDT من كل إيداع USDT عند اعتماده." to "Fee notice: a fixed 0.20 USDT fee is deducted from every USDT deposit upon approval.",
         "سيُضاف لمحفظتك:" to "Will be added to your wallet:",
         "سيُضاف لمحفظتك" to "Will be added to your wallet",
+        "الحد الأدنى للدفع 2.20 USD (يشمل الرسم 0.20 USDT)." to "Minimum payment 2.20 USD (includes the 0.20 USDT fee).",
+        "الحد الأدنى يعادل 2 USD حسب سعر الصرف اليوم. يُخصم رسم 0.20 USDT." to "Minimum equals 2 USD at today's exchange rate. A 0.20 USDT fee is deducted.",
 )
