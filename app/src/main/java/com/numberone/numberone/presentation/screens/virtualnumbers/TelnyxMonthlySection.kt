@@ -125,17 +125,42 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
                     numberType = ""
                 )
             }.onSuccess { res ->
-                state.availableNumbers.value = res.numbers
-                if (res.numbers.isEmpty()) {
-                    state.errorText.value = res.errors.firstOrNull()
-                        ?: tr("لا توجد أرقام متاحة حالياً لهذه الدولة.")
+                    if (res.ok || !res.phoneNumber.isNullOrBlank()) {
+                        state.numberToBuy.value = null
+                        onWalletRefresh()
+                        runCatching { TelnyxClient.getUserActivity() }
+                            .onSuccess { state.ownedActivity.value = it }
+                        onMessage(tr("تم شراء الرقم وتفعيله في حسابك بنجاح!"))
+                    } else {
+                        val error = res.error.orEmpty()
+                        val unavailable =
+                            error.contains("number_unavailable", ignoreCase = true) ||
+                            Regex("""\b409\b""").containsMatchIn(error)
+
+                        onMessage(
+                            if (unavailable) {
+                                tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
+                            } else {
+                                res.error ?: tr("تعذّر إتمام الشراء حالياً")
+                            }
+                        )
+                    }
+                }.onFailure { err ->
+                    val errorDetails = generateSequence(err as Throwable?) { it.cause }
+                        .joinToString(" ") { "${it.message.orEmpty()} $it" }
+
+                    val unavailable =
+                        errorDetails.contains("number_unavailable", ignoreCase = true) ||
+                        Regex("""\b409\b""").containsMatchIn(errorDetails)
+
+                    onMessage(
+                        if (unavailable) {
+                            tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
+                        } else {
+                            ErrorMapper.toUserMessage(err)
+                        }
+                    )
                 }
-            }.onFailure { err ->
-                state.availableNumbers.value = emptyList()
-                state.errorText.value = ErrorMapper.toUserMessage(err)
-            }
-            state.isLoading.value = false
-        }
     }
 
     return state
