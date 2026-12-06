@@ -327,10 +327,23 @@ fun TelnyxPurchaseDialog(
                                     .onSuccess { state.ownedActivity.value = it }
                                 onMessage(tr("تم شراء الرقم وتفعيله في حسابك بنجاح!"))
                             } else {
-                                onMessage(res.error ?: tr("تعذّر إتمام الشراء حالياً"))
+                                val error = res.error.orEmpty()
+                                val unavailable = error.contains("number_unavailable", ignoreCase = true) ||
+                                    Regex("""\b409\b""").containsMatchIn(error)
+                                onMessage(
+                                    if (unavailable) tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
+                                    else res.error ?: tr("تعذّر إتمام الشراء حالياً")
+                                )
                             }
                         }.onFailure { err ->
-                            onMessage(ErrorMapper.toUserMessage(err))
+                            val details = generateSequence(err as Throwable?) { it.cause }
+                                .joinToString(" ") { "${it.message.orEmpty()} $it" }
+                            val unavailable = details.contains("number_unavailable", ignoreCase = true) ||
+                                Regex("""\b409\b""").containsMatchIn(details)
+                            onMessage(
+                                if (unavailable) tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
+                                else ErrorMapper.toUserMessage(err)
+                            )
                         }
                         state.isBuying.value = false
                     }
