@@ -140,6 +140,8 @@ fun CallsTab(
             if (state.maxSecServer > 0 && state.elapsedSec >= state.maxSecServer) {
                 val wasTrial = state.activeIsTrial
                 if (wasTrial) state.trialEnded = true
+                // Server limit reached: end the call here so it cannot run past the paid/trial time.
+                engine.settle(tr("انتهى الوقت المسموح لهذه المكالمة"))
                 break
             }
         }
