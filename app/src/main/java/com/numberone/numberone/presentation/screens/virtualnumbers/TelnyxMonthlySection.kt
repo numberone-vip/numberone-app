@@ -125,42 +125,17 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
                     numberType = ""
                 )
             }.onSuccess { res ->
-                    if (res.ok || !res.phoneNumber.isNullOrBlank()) {
-                        state.numberToBuy.value = null
-                        onWalletRefresh()
-                        runCatching { TelnyxClient.getUserActivity() }
-                            .onSuccess { state.ownedActivity.value = it }
-                        onMessage(tr("تم شراء الرقم وتفعيله في حسابك بنجاح!"))
-                    } else {
-                        val error = res.error.orEmpty()
-                        val unavailable =
-                            error.contains("number_unavailable", ignoreCase = true) ||
-                            Regex("""\b409\b""").containsMatchIn(error)
-
-                        onMessage(
-                            if (unavailable) {
-                                tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
-                            } else {
-                                res.error ?: tr("تعذّر إتمام الشراء حالياً")
-                            }
-                        )
-                    }
-                }.onFailure { err ->
-                    val errorDetails = generateSequence(err as Throwable?) { it.cause }
-                        .joinToString(" ") { "${it.message.orEmpty()} $it" }
-
-                    val unavailable =
-                        errorDetails.contains("number_unavailable", ignoreCase = true) ||
-                        Regex("""\b409\b""").containsMatchIn(errorDetails)
-
-                    onMessage(
-                        if (unavailable) {
-                            tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
-                        } else {
-                            ErrorMapper.toUserMessage(err)
-                        }
-                    )
+                state.availableNumbers.value = res.numbers
+                if (res.numbers.isEmpty()) {
+                    state.errorText.value = res.errors.firstOrNull()
+                        ?: tr("لا توجد أرقام متاحة حالياً لهذه الدولة.")
                 }
+            }.onFailure { err ->
+                state.availableNumbers.value = emptyList()
+                state.errorText.value = ErrorMapper.toUserMessage(err)
+            }
+            state.isLoading.value = false
+        }
     }
 
     return state
@@ -327,23 +302,10 @@ fun TelnyxPurchaseDialog(
                                     .onSuccess { state.ownedActivity.value = it }
                                 onMessage(tr("تم شراء الرقم وتفعيله في حسابك بنجاح!"))
                             } else {
-                                val error = res.error.orEmpty()
-                                val unavailable = error.contains("number_unavailable", ignoreCase = true) ||
-                                    Regex("""\b409\b""").containsMatchIn(error)
-                                onMessage(
-                                    if (unavailable) tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
-                                    else res.error ?: tr("تعذّر إتمام الشراء حالياً")
-                                )
+                                onMessage(res.error ?: tr("تعذّر إتمام الشراء حالياً"))
                             }
                         }.onFailure { err ->
-                            val details = generateSequence(err as Throwable?) { it.cause }
-                                .joinToString(" ") { "${it.message.orEmpty()} $it" }
-                            val unavailable = details.contains("number_unavailable", ignoreCase = true) ||
-                                Regex("""\b409\b""").containsMatchIn(details)
-                            onMessage(
-                                if (unavailable) tr("عذراً، هذا الرقم لم يعد متاحاً. يرجى اختيار رقم آخر")
-                                else ErrorMapper.toUserMessage(err)
-                            )
+                            onMessage(ErrorMapper.toUserMessage(err))
                         }
                         state.isBuying.value = false
                     }
