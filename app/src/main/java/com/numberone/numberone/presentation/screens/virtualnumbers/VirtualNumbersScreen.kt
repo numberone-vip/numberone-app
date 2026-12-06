@@ -826,6 +826,12 @@ private fun ActivationCard(
         }
 
         if (code != null) {
+            Text(
+                tr("وصل الرمز، انسخه الآن قبل انتهاء الصلاحية"),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = successColor()
+            )
             CopyField(label = tr("نسخ الرمز"), value = code)
         }
 
@@ -898,7 +904,11 @@ private fun ExpiryCountdown(expiresAt: String?) {
         },
         style = MaterialTheme.typography.bodySmall,
         fontWeight = FontWeight.SemiBold,
-        color = if (expired) dangerColor() else MaterialTheme.colorScheme.onSurfaceVariant
+        color = when {
+            expired -> dangerColor()
+            remainingSeconds <= 120L -> warningColor()
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        }
     )
 }
 

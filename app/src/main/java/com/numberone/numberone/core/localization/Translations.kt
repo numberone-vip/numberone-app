@@ -251,6 +251,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "الرقم المُسنَد" to "Assigned number",
         "الرقم ورمز الوصول مطلوبان" to "Number and access code are required",
         "السعر الأساسي" to "Base price",
+        "وصل الرمز، انسخه الآن قبل انتهاء الصلاحية" to "The code arrived. Copy it now before it expires",
         "السعر النهائي يُحسب ويُتحقق منه على الخادم لحظة الشراء. أرسل طلب التحقق من التطبيق الذي تسجّل فيه، ثم حدّث الرسائل هنا." to "The final price is calculated and verified on the server at the moment of purchase. Request a code from the app you are signing up to, then refresh messages here.",
         "السعر بالـ USDT" to "Price in USDT",
         "السعر غير صالح" to "Invalid price",
