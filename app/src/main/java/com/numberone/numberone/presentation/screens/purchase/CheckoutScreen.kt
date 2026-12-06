@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -259,7 +260,7 @@ fun CheckoutScreen(
                         androidx.compose.material3.OutlinedTextField(value = promoCodeInput, onValueChange = { promoCodeInput = it.uppercase(); promoPreview = null; promoError = null }, label = { Text(tr("كود الكوبون")) }, singleLine = true, modifier = Modifier.weight(1f))
                         Button(onClick = { promoChecking = true; promoError = null; promoPreview = null; promoScope.launch { com.numberone.numberone.di.AppContainer.engagementRepository.validatePromoCode(promoCodeInput, price).onSuccess { promoPreview = it }.onFailure { promoError = com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it) }; promoChecking = false } }, enabled = promoCodeInput.trim().length >= 2 && !promoChecking, shape = RoundedCornerShape(12.dp)) { Text(if (promoChecking) "..." else tr("تحقق"), fontWeight = FontWeight.Bold) }
                     }
-                    promoPreview?.let { res -> Text(trf("الكوبون صالح ({0}) • الخصم: {1} {3} • المبلغ بعد الخصم: {2} {3}", res.code, formatAmount(res.discountAmount), formatAmount(res.finalAmount), res.currency), style = MaterialTheme.typography.bodySmall, color = successColor(), fontWeight = FontWeight.Bold) }
+                    promoPreview?.let { res -> Text(trf("الكوبون صالح ({0}) • الخصم: {1} • المبلغ بعد الخصم: {2}", res.code, ltr("${formatAmount(res.discountAmount)} ${res.currency}"), ltr("${formatAmount(res.finalAmount)} ${res.currency}")), style = MaterialTheme.typography.bodySmall, color = successColor(), fontWeight = FontWeight.Bold) }
                     promoError?.let { err -> Text(err, style = MaterialTheme.typography.bodySmall, color = dangerColor()) }
                 }
             }
@@ -278,7 +279,11 @@ fun CheckoutScreen(
                     Text(trf("اشترِ الآن من رصيدك • {0} USDT", ltr(priceText)), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
                 }
             }
-            OutlinedButton(onClick = { onManualPayment(selected.id, activeMonths) }, enabled = manualPaymentEnabled, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
+            var lastManualTap by remember { mutableLongStateOf(0L) }
+            OutlinedButton(onClick = {
+                val now = System.currentTimeMillis()
+                if (now - lastManualTap > 1000L) { lastManualTap = now; onManualPayment(selected.id, activeMonths) }
+            }, enabled = manualPaymentEnabled, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(14.dp)) {
                 Icon(Icons.Filled.CurrencyBitcoin, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(tr("أو اطلب بتحويل USDT مباشر"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             }

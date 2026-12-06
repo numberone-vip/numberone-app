@@ -52,7 +52,7 @@ private fun FinanceSummaryBody(d: AdminFinanceOverview) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
         MoneyLine(tr("إجمالي أرصدة المستخدمين"), d.usersBalances, "")
         MoneyLine(tr("إجمالي الإيداعات المعتمدة"), d.depositsTotal, trf("{0} عملية", d.depositsCount))
-        MoneyLine(tr("أرباح رسوم الإيداع (تقديرية 0.20 لكل إيداع)"), d.depositFeeEstimate, "")
+        MoneyLine(tr("أرباح رسوم الإيداع (تقديرية 0.10 لكل إيداع)"), d.depositFeeEstimate, "")
 
         Text(tr("المكالمات الدولية"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         MoneyLine(tr("إيرادات المكالمات"), d.callsRevenue, trf("{0} مكالمة", d.callsCount))

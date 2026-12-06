@@ -524,7 +524,11 @@ internal fun AssignSubscriptionDialog(
                     phone.isBlank() -> formError = tr("رقم الهاتف مطلوب")
                     code.isBlank() -> formError = tr("رمز الوصول مطلوب")
                     dErr != null -> expiryError = dErr
-                    else -> onConfirm(user!!.userId, service!!.id, phone.trim(), code.trim(), expiry.trim())
+                    else -> {
+                        val u = user
+                        val s2 = service
+                        if (u != null && s2 != null) onConfirm(u.userId, s2.id, phone.trim(), code.trim(), expiry.trim())
+                    }
                 }
             }) { Text(tr("إسناد"), color = successColor(), fontWeight = FontWeight.Bold) }
         },

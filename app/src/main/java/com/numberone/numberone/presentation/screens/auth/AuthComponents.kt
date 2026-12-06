@@ -632,11 +632,11 @@ internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss
                 )
                 SupportChannelButton(
                     palette = palette,
-                    text = tr("تواصل عبر تيليجرام"),
+                    text = tr("تواصل عبر واتساب"),
                     icon = Icons.Filled.Call,
                     brand = Color(0xFF25D366),
                     enabled = whatsappUri != null,
-                    onClick = { telegramUri?.let { openLink(context, it) } }
+                    onClick = { whatsappUri?.let { openLink(context, it) } }
                 )
                 SupportChannelButton(
                     palette = palette,

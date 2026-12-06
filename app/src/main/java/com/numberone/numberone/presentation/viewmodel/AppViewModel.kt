@@ -87,12 +87,12 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    private fun run(task: suspend () -> Unit) {
+    private fun run(timeoutMs: Long = 25_000L, task: suspend () -> Unit) {
         if (loading) { message = tr("جاري تنفيذ عملية حالياً، انتظر لحظة…"); return }
         viewModelScope.launch {
             loading = true; error = null; message = null
             try {
-                withTimeout(25_000) { task() }
+                withTimeout(timeoutMs) { task() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -233,7 +233,8 @@ class AppViewModel : ViewModel() {
     }
 
     fun buy(serviceId: String, months: Int = 1) {
-        run {
+        // Longer limit: 5SIM purchases can take a while on slow networks; the server may complete them.
+        run(timeoutMs = 55_000L) {
             val reqKey = "$serviceId:$months"
             val requestId = walletRequestIds.getOrPut(reqKey) { java.util.UUID.randomUUID().toString() }
             val result = try {

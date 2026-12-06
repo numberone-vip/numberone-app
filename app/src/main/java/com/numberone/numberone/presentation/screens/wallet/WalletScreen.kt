@@ -278,7 +278,7 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
 
 
 /** Unique deposit amounts carry 4 decimals (e.g. 15.0437); formatAmount would round them. */
-private const val DEPOSIT_FEE_USDT = 0.20
+private const val DEPOSIT_FEE_USDT = 0.10
 
 private fun exactUsdt(value: Double): String =
     String.format(java.util.Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
@@ -325,7 +325,7 @@ private fun BinanceSection(vm: AppViewModel) {
         val typedAmount = vm.amount.trim().toDoubleOrNull()
         if (typedAmount != null && typedAmount > DEPOSIT_FEE_USDT) {
             Text(
-                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.20 USDT"),
+                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.10 USDT"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -333,7 +333,7 @@ private fun BinanceSection(vm: AppViewModel) {
             )
         }
         Text(
-            tr("ملاحظة الرسوم: يُخصم رسم ثابت قدره 0.20 USDT من كل إيداع USDT عند اعتماده."),
+            tr("ملاحظة الرسوم: يُخصم رسم ثابت قدره 0.10 USDT من كل إيداع USDT عند اعتماده."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
@@ -476,7 +476,7 @@ private fun PaymentTicket(
         // Ruled table: label on the start side, value and copy action on the end side.
         Column {
             TicketRow(label = tr("المبلغ"), value = ltr("$amount USDT"), copyValue = amount)
-            TicketRow(label = tr("الرسوم"), value = ltr("0.20 USDT"))
+            TicketRow(label = tr("الرسوم"), value = ltr("0.10 USDT"))
             TicketRow(label = tr("سيُضاف لمحفظتك"), value = ltr(netAmount + " USDT"))
             TicketRow(label = tr("الشبكة"), value = "BEP20")
             if (address != null) {
@@ -643,7 +643,7 @@ private fun ShamSection(
         val paidUsd = vm.shamAmount.trim().toDoubleOrNull()
         if (isUsd && paidUsd != null && paidUsd > DEPOSIT_FEE_USDT) {
             Text(
-                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.20 USDT"),
+                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.10 USDT"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -651,8 +651,8 @@ private fun ShamSection(
             )
         }
         Text(
-            if (isUsd) tr("الحد الأدنى للدفع 5 USD. يُخصم رسم 0.20 USDT.")
-            else tr("الحد الأدنى يعادل 5 USDT حسب سعر الصرف اليوم. يُخصم رسم 0.20 USDT."),
+            if (isUsd) tr("الحد الأدنى للدفع 5 USD. يُخصم رسم 0.10 USDT.")
+            else tr("الحد الأدنى يعادل 5 USDT حسب سعر الصرف اليوم. يُخصم رسم 0.10 USDT."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()

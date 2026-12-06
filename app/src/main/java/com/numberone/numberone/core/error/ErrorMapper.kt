@@ -3,6 +3,7 @@ package com.numberone.numberone.core.error
 import com.numberone.numberone.core.localization.AppLanguage
 import com.numberone.numberone.core.localization.AppStrings
 import kotlinx.serialization.SerializationException
+import io.ktor.client.plugins.ClientRequestException
 import java.io.IOException
 
 /**
@@ -27,6 +28,8 @@ object ErrorMapper {
         if (error == null) return AppError.Unknown
         if (error is AppException) return error.error
         if (error is UserFacingException) return AppError.Localized(error.message.orEmpty())
+        // Real HTTP 401 is the authoritative session-expiry signal.
+        if (isHttp401(error)) return AppError.SessionExpired
 
         val raw = stripTechnical(error.message.orEmpty())
         val lower = raw.lowercase()
@@ -58,7 +61,7 @@ object ErrorMapper {
             ("weak" in lower && "password" in lower) || "password should" in lower -> AppError.WeakPassword
             "rate limit" in lower || "too many" in lower || "over_request_rate_limit" in lower -> AppError.RateLimited
             "jwt" in lower || "not authenticated" in lower || "refresh_token" in lower ||
-                "session" in lower || "authentication required" in lower -> AppError.SessionExpired
+                "invalid or expired session" in lower || "authentication required" in lower -> AppError.SessionExpired
             "at least 2" in lower || "minimum deposit" in lower || "must be at least" in lower -> AppError.Localized(
                 if (AppLocale.isArabic) "الحد الأدنى للإيداع هو 2.00 USDT (أو ما يعادله بالليرة السورية)."
                 else "Minimum deposit is 2.00 USDT (or equivalent in SYP)."

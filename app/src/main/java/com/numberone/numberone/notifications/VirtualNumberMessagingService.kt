@@ -8,7 +8,6 @@ import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-import com.numberone.numberone.di.AppContainer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,9 +23,9 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        // Fails quietly when no user is signed in; PushTokenRegistrar re-sends on next Home visit.
+        // Saved locally; uploaded only once a session exists (see PushTokenRegistrar).
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            AppContainer.virtualNumberRepository.registerDeviceToken(token)
+            PushTokenRegistrar.onTokenRefreshed(applicationContext, token)
         }
     }
 

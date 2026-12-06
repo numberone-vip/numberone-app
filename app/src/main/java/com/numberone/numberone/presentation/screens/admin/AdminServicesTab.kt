@@ -174,7 +174,7 @@ internal fun ServiceEditorDialog(service: AdminService?, onDismiss: () -> Unit, 
         },
         confirmButton = {
             TextButton(onClick = {
-                val p = price.trim().toDoubleOrNull()
+                val p = price.trim().replace(',', '.').toDoubleOrNull()
                 when {
                     name.isBlank() -> error = tr("اسم الخدمة مطلوب")
                     p == null || !p.isFinite() || p < 0.0 -> error = tr("أدخل سعراً صحيحاً")

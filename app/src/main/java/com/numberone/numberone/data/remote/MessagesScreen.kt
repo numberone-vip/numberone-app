@@ -5,6 +5,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.produceState
+import com.numberone.numberone.core.util.parseInstantOrNull
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.material3.ButtonDefaults
@@ -114,7 +116,7 @@ fun MessagesTab(
     val threads = messages
         .groupBy { displayNumber(it.counterparty) }
         .toList()
-        .sortedByDescending { (_, list) -> list.maxOf { it.createdAt } }
+        .sortedByDescending { (_, list) -> list.mapNotNull { parseInstantOrNull(it.createdAt) }.maxOrNull() ?: Instant.MIN }
     val contactsPermission = android.Manifest.permission.READ_CONTACTS
     var contactsGranted by remember { mutableStateOf(com.numberone.numberone.core.contacts.ContactNameResolver.hasPermission(ctx)) }
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -129,7 +131,7 @@ fun MessagesTab(
         }
     }
     val threadMessages = openThread
-        ?.let { key -> messages.filter { displayNumber(it.counterparty) == key }.sortedBy { it.createdAt } }
+        ?.let { key -> messages.filter { displayNumber(it.counterparty) == key }.sortedBy { parseInstantOrNull(it.createdAt) ?: Instant.MAX } }
         .orEmpty()
 
     val recipient = normalizeRecipient(toPhone)
@@ -235,7 +237,7 @@ fun MessagesTab(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 72.dp)
                 ) {
                     items(threads, key = { it.first }) { (number, list) ->
-                        val last = list.sortedBy { it.createdAt }.last()
+                        val last = list.sortedBy { parseInstantOrNull(it.createdAt) ?: Instant.MIN }.last()
                         val lastIncoming = last.direction.equals("in", true) || last.direction.equals("inbound", true)
                         Surface(
                             onClick = { openThread = number },

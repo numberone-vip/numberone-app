@@ -315,7 +315,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             // Inside the main tabs the shell already handles the system bars.
             contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets
         ) { padding ->
-            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { scope.launch { isRefreshing = true; vm.loadWallet(); repository.catalog().onSuccess { res -> catalog = res }; val c = selectedCountry; val s = selectedService; if (c != null && s != null) repository.quote(c.countryCode, s.code).onSuccess { quote = it }; repository.latestActivation().onSuccess { if (it != null) order = it }; isRefreshing = false } }, modifier = Modifier.fillMaxSize().padding(padding)) {
+            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { scope.launch { isRefreshing = true; vm.loadWallet(); repository.catalog().onSuccess { res -> catalog = res }; val c = selectedCountry; val s = selectedService; if (c != null && s != null) repository.quote(c.countryCode, s.code).onSuccess { quote = it }; repository.latestActivation().onSuccess { order = it }; isRefreshing = false } }, modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
