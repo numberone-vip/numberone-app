@@ -11,7 +11,7 @@ BEGIN
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname = 'wallet_create_deposit_request'
   ) THEN
-    REVOKE ALL ON FUNCTION public.wallet_create_deposit_request() FROM public, anon, authenticated;
+    REVOKE ALL ON FUNCTION public.wallet_create_deposit_request(numeric) FROM public, anon, authenticated;
   END IF;
 END $$;
 
@@ -163,6 +163,6 @@ BEGIN
     SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'public' AND p.proname = 'wallet_create_deposit_request'
   ) THEN
-    REVOKE ALL ON FUNCTION public.wallet_create_deposit_request() FROM public, anon, authenticated;
+    REVOKE ALL ON FUNCTION public.wallet_create_deposit_request(numeric) FROM public, anon, authenticated;
   END IF;
 END $$;
