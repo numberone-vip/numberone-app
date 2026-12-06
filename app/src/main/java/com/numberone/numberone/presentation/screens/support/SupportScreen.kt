@@ -115,7 +115,7 @@ fun SupportScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "WhatsApp: +13343908826",
+                    text = "Telegram: @NumberOneSupport",
                     fontWeight = FontWeight.Bold
                 )
             }
