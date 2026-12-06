@@ -43,7 +43,6 @@ import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
-import com.numberone.numberone.presentation.screens.referrals.ReferralsScreen
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 import com.numberone.numberone.presentation.viewmodel.LoginViewModel
@@ -200,7 +199,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(AppRoutes.NOTIFICATIONS) { NotificationsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
-        composable(AppRoutes.REFERRALS) { ReferralsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.SUPPORT) {
             SupportScreen(onBack = { navController.popBackStack() })
         }

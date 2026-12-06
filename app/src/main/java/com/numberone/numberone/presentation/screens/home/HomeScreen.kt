@@ -39,7 +39,6 @@ import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.*
 import com.numberone.numberone.notifications.PushTokenRegistrar
 import com.numberone.numberone.presentation.navigation.AppRoutes
-import com.numberone.numberone.presentation.screens.referrals.buildReferralShareMessage
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 import io.github.jan.supabase.auth.auth
@@ -101,7 +100,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
             runCatching { TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
         }
     }
-    LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); engagementVm?.loadMyReferralCode(); refreshTelnyx() }
+    LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); refreshTelnyx() }
     LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.remote.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.collect { savedTab = it } }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.drop(1).collect { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
@@ -290,10 +289,6 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
         }
         ActionRow(tr("المعاملات والفواتير"), tr("الشحن، الأرقام، المكالمات الصوتية، والرسائل"), Icons.Filled.ReceiptLong, { txDialogOpen = true })
         ActionRow(tr("حالة الشبكة الصوتية"), if (caller.isNotBlank()) tr("متصلة ومفعّلة (Online)") else tr("جاهزة للاتصال الدولي — اضغط للفتح"), Icons.Filled.CheckCircle, { onOpenBuyNumber() })
-        ActionRow(tr("ادعُ أصدقاءك واربح رصيداً"), tr("مشاركة كود الدعوة والمكافآت"), Icons.Filled.CardGiftcard, {
-            val c = engagementVm?.myReferralCode.orEmpty()
-            if (c.isNotBlank()) { val i = android.content.Intent(android.content.Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, buildReferralShareMessage(c)) }; runCatching { ctx.startActivity(android.content.Intent.createChooser(i, tr("مشاركة كود الدعوة"))) } } else onNavigate(AppRoutes.REFERRALS)
-        })
         ActionRow(tr("الدعم الفني"), tr("تواصل مع فريق الدعم والمساعدة"), Icons.Filled.SupportAgent, { onNavigate(AppRoutes.SUPPORT) })
         ActionRow(tr("الإعدادات"), tr("اللغة، المظهر، والأمان"), Icons.Filled.Settings, { onNavigate(AppRoutes.SETTINGS) })
         if (adminConfirmed) ActionRow(tr("لوحة الإدارة"), tr("إدارة نسب الربح والطلبات والإيداعات"), Icons.Filled.AdminPanelSettings, { onNavigate(AppRoutes.ADMIN) }, highlighted = true)
