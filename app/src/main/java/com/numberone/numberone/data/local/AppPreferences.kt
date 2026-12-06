@@ -36,6 +36,9 @@ class AppPreferences(
 
         private val EXPIRY_NOTIFICATIONS_KEY =
             booleanPreferencesKey("expiry_notifications")
+
+        private val INTRO_SEEN_KEY =
+            booleanPreferencesKey("intro_seen")
     }
 
     private val preferencesFlow =
@@ -74,6 +77,17 @@ class AppPreferences(
         preferencesFlow.map { preferences ->
             preferences[EXPIRY_NOTIFICATIONS_KEY] ?: true
         }
+
+    val introSeen: Flow<Boolean> =
+        preferencesFlow.map { preferences ->
+            preferences[INTRO_SEEN_KEY] ?: false
+        }
+
+    suspend fun markIntroSeen() {
+        context.numberOneDataStore.edit { preferences ->
+            preferences[INTRO_SEEN_KEY] = true
+        }
+    }
 
     suspend fun setLanguage(language: AppLanguage) {
         context.numberOneDataStore.edit { preferences ->

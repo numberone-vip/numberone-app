@@ -111,21 +111,56 @@ private fun ShamReviewCard(
 ) {
     val open = isOpenStatus(topUp.status)
     val canDecide = open && topUp.receiptPath != null
-    // Suggested USDT amount: both currencies pay a flat 0.50 USDT fee (Syrian pounds converted at the live rate first).
+    // Suggested USDT amount: both currencies pay a flat 0.20 USDT fee (Syrian pounds converted at the live rate first).
     val suggestion = remember(topUp.id, sypRate) {
         val cur = topUp.paidCurrency.orEmpty().trim().uppercase()
         when {
-            // Mirrors the server rule for Sham Cash USD: deduct the 0.50 USDT fee, round down to 2 decimals.
+            // Mirrors the server rule for Sham Cash USD: deduct the 0.20 USDT fee, round down to 2 decimals.
             cur == "USD"|| cur == "USDT"|| topUp.paymentMethod == "SHAM_CASH_USD"->
-                formatAmount(kotlin.math.floor((topUp.paidAmount - 0.50) * 100.0) / 100.0)
-            // Syrian pound top-ups: convert at the live rate, then deduct the same 0.50 USDT fee, rounded down to 2 decimals.
-            sypRate > 0.0 -> formatAmount(kotlin.math.floor(((topUp.paidAmount / sypRate) - 0.50) * 100.0) / 100.0)
+                formatAmount(kotlin.math.floor((topUp.paidAmount - 0.20) * 100.0) / 100.0)
+            // Syrian pound top-ups: convert at the live rate, then deduct the same 0.20 USDT fee, rounded down to 2 decimals.
+            sypRate > 0.0 -> formatAmount(kotlin.math.floor(((topUp.paidAmount / sypRate) - 0.20) * 100.0) / 100.0)
             else -> ""
         }
     }
     var usdt by remember(topUp.id, suggestion) { mutableStateOf(suggestion) }
     val parsed = usdt.trim().toDoubleOrNull()
     val valid = parsed != null && parsed.isFinite() && parsed > 0.0 && parsed <= 1_000_000.0
+    var confirmOpen by remember(topUp.id) { mutableStateOf(false) }
+
+    if (confirmOpen && parsed != null) {
+        val mismatch = parsed != suggestion.trim().toDoubleOrNull()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmOpen = false },
+            title = { Text(tr("تأكيد اعتماد الإيداع")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(tr("المبلغ المدفوع") + ": " + ltr(formatAmount(topUp.paidAmount) + " " + topUp.paidCurrency.orEmpty()))
+                    Text(tr("رسوم الإيداع") + ": " + ltr("0.20 USDT"))
+                    Text(
+                        tr("سيُضاف للمحفظة") + ": " + ltr(formatAmount(parsed) + " USDT"),
+                        fontWeight = FontWeight.Bold
+                    )
+                    if (mismatch) {
+                        Text(
+                            tr("المبلغ يختلف عن المقترح، تأكد من الإيصال قبل الاعتماد"),
+                            color = warningColor(),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.Button(onClick = {
+                    confirmOpen = false
+                    onApprove(parsed)
+                }) { Text(tr("اعتماد")) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmOpen = false }) { Text(tr("إلغاء")) }
+            }
+        )
+    }
 
     NOCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -188,7 +223,7 @@ private fun ShamReviewCard(
             approveText = tr("اعتماد"),
             approveEnabled = valid,
             onView = onView,
-            onApprove = { parsed?.let(onApprove) },
+            onApprove = { if (valid) confirmOpen = true },
             onReject = onReject
         )
     }

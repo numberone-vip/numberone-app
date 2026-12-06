@@ -70,9 +70,18 @@ class MainActivity : FragmentActivity() {
             }
             SideEffect { AppStrings.language = language }
             LaunchedEffect(Unit) { AppAlertMonitor.checkAndNotify(this@MainActivity) }
+            val introSeen by AppContainer.appPreferences.introSeen.collectAsState(initial = null)
+            val introScope = androidx.compose.runtime.rememberCoroutineScope()
             NumberOneTheme(darkTheme = dark, isArabic = language.isArabic) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    AppNavGraph()
+                    // Null until the stored flag is read: show nothing rather than flash the wrong screen.
+                    when (introSeen) {
+                        null -> Unit
+                        true -> AppNavGraph()
+                        false -> com.numberone.numberone.presentation.screens.intro.ServicesIntroScreen(
+                            onContinue = { introScope.launch { AppContainer.appPreferences.markIntroSeen() } }
+                        )
+                    }
                     com.numberone.numberone.core.util.InAppUpdateDialog()
                 }
             }
