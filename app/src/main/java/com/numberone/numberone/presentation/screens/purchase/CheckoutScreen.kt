@@ -156,7 +156,7 @@ fun CheckoutScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Text(tr("رقم خاص مخصص لك • يدعم فيسبوك، تيليجرام، وجميع التطبيقات"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
+                Text(tr("رقم خاص مخصص لك • يدعم فيسبوك، واتساب، وتيليجرام"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     run {
                         Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)) {

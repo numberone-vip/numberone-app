@@ -348,7 +348,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 if (!rentMode && catalog.services.isNotEmpty()) {
                     item {
                         Row(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال").forEach { (c, l) ->
+                            listOf("telegram" to "واتساب","telegram" to "تيليجرام","facebook" to "فيسبوك","instagram" to "إنستغرام","google" to "غوغل","tiktok" to "تيك توك","snapchat" to "سناب شات","openai" to "OpenAI","paypal" to "باي بال").forEach { (c, l) ->
                                 catalog.services.firstOrNull { it.code.equals(c, true) || c in it.name.lowercase() }?.let { m ->
                                     FilterChip(selected = selectedService?.code == m.code, onClick = { selectedService = m }, label = { Text(tr(l), fontWeight = FontWeight.Bold) })
                                 }
