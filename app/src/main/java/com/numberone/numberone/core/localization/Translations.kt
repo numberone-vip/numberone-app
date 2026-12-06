@@ -1099,5 +1099,5 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "اتصل بأرقام في دول أخرى، وتُحسب التكلفة بالدقيقة حسب الدولة من رصيدك." to "Call numbers in other countries, billed per minute by destination from your balance.",
         "اشحن رصيدك بسهولة" to "Top Up Your Balance Easily",
         "أرسل طلب إيداع عبر الطرق المتاحة، وتابع حالته من شاشة المحفظة." to "Submit a deposit request via available methods and track its status from the Wallet screen.",
-        "ملاحظة الرسوم: يُخصم رسم ثابت قدره 0.50 USDT من كل إيداع USDT عند اعتماده." to "Fee notice: a fixed 0.50 USDT fee is deducted from every USDT deposit upon approval.",
+        "ملاحظة الرسوم: يُخصم رسم ثابت قدره 0.20 USDT من كل إيداع USDT عند اعتماده." to "Fee notice: a fixed 0.20 USDT fee is deducted from every USDT deposit upon approval.",
 )
