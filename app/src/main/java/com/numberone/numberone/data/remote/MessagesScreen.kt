@@ -458,7 +458,7 @@ fun MessagesTab(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "${smsText.length} / 1600",
+                        "${smsText.length} / 1600 • ${smsSegmentCount(smsText)} ${tr("رسالة")}",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (smsText.length >= 1600) MaterialTheme.colorScheme.error
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -516,4 +516,16 @@ fun MessagesTab(
             }
         )
     }
+}
+
+/**
+ * Number of SMS parts the text will be billed as. Arabic (any non-ASCII character) uses UCS-2:
+ * 70 characters fit one part and 67 per part when split. Plain Latin text uses GSM-7: 160 and 153.
+ */
+internal fun smsSegmentCount(text: String): Int {
+    if (text.isEmpty()) return 1
+    val unicode = text.any { it.code > 127 }
+    val single = if (unicode) 70 else 160
+    val multi = if (unicode) 67 else 153
+    return if (text.length <= single) 1 else (text.length + multi - 1) / multi
 }
