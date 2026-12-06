@@ -599,7 +599,6 @@ internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss
     } else {
         tr("مرحباً، نسيت كلمة المرور لحسابي وأحتاج مساعدة في استعادته.")
     }
-    val whatsappUri = SupportContacts.whatsappUri(message)
     val telegramUri = SupportContacts.telegramUri()
 
     AlertDialog(
@@ -633,20 +632,12 @@ internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss
                 SupportChannelButton(
                     palette = palette,
                     text = tr("تواصل عبر تيليجرام"),
-                    icon = Icons.Filled.Call,
-                    brand = Color(0xFF25D366),
-                    enabled = whatsappUri != null,
-                    onClick = { telegramUri?.let { openLink(context, it) } }
-                )
-                SupportChannelButton(
-                    palette = palette,
-                    text = tr("تواصل عبر تيليجرام"),
                     icon = Icons.AutoMirrored.Filled.Send,
                     brand = Color(0xFF229ED9),
                     enabled = telegramUri != null,
                     onClick = { telegramUri?.let { openLink(context, it) } }
                 )
-                if (whatsappUri == null && telegramUri == null) {
+                if (telegramUri == null) {
                     Text(
                         text = tr("قنوات الدعم غير مهيّأة حالياً. يرجى المحاولة لاحقاً."),
                         style = MaterialTheme.typography.labelSmall
