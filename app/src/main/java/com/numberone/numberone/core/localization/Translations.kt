@@ -1064,7 +1064,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "جارٍ تحميل الملخص المالي…" to "Loading financial summary…",
         "إجمالي أرصدة المستخدمين" to "Total user balances",
         "إجمالي الإيداعات المعتمدة" to "Total approved deposits",
-        "أرباح رسوم الإيداع (تقديرية 0.10 لكل إيداع)" to "Deposit fee income (estimate: 0.20 per deposit)",
+        "أرباح رسوم الإيداع (تقديرية 0.10 لكل إيداع)" to "Deposit fee income (estimate: 0.10 per deposit)",
         "إيرادات المكالمات" to "Call revenue",
         "رسوم عدم الرد" to "No-answer fees",
         "تكلفة المزوّد للمكالمات: غير مُسجّلة بعد" to "Provider cost for calls: not recorded yet",
@@ -1170,5 +1170,4 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
     "تأكيد الشراء" to "Confirm purchase",
     "جارٍ البحث عن الأرقام المتاحة..." to "Searching for available numbers...",
     "تعذر تحميل بيانات الدفع، حاول مرة أخرى لاحقاً" to "Could not load payment details, please try again later",
-    "تواصل عبر واتساب" to "Contact via WhatsApp",
 )
