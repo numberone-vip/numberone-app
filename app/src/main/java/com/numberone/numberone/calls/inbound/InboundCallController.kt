@@ -51,7 +51,7 @@ object InboundCallController {
 
     private val listener = object : InboundSipEngine.Listener {
         override fun onRegistration(phoneNumber: String, registered: Boolean, detail: String?) {
-            android.util.Log.d("INBOUND_BLACKBOX", "INBOUND_SIP", "reg=$registered ($phoneNumber)", detail)
+            android.util.Log.d("INBOUND_SIP", "reg=$registered ($phoneNumber) detail=$detail")
         }
 
         override fun onIncoming(call: InboundSipEngine.InboundCall) {
@@ -62,7 +62,7 @@ object InboundCallController {
             // full-screen incoming-call notification. Android may refuse the start from the
             // background; that is recorded so it can be diagnosed.
             if (!InboundCallService.start(app)) {
-                android.util.Log.d("INBOUND_BLACKBOX", "INBOUND_SVC", "service_start_refused", "callId=${call.callId}")
+                android.util.Log.e("INBOUND_SVC", "service_start_refused callId=${call.callId}")
             }
         }
 
