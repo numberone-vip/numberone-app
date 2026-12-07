@@ -50,6 +50,7 @@ import com.numberone.numberone.presentation.viewmodel.LoginViewModel
 import kotlinx.coroutines.launch
 import com.numberone.numberone.calls.inbound.InboundCallController
 import com.numberone.numberone.calls.inbound.InboundCallHost
+import com.numberone.numberone.notifications.PushTokenRegistrar
 
 @Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
@@ -102,6 +103,12 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     // Inbound calls: register only while signed in. No-op unless InboundCallFeature is enabled.
     LaunchedEffect(currentUser) {
         if (currentUser != null) InboundCallController.start(navCtx) else InboundCallController.stop()
+    }
+
+    // Push token: upload the FCM token as soon as a signed-in session exists (sign-in or restored session).
+    // Without this, a device that signs in and never reaches Home keeps its old token on the server.
+    LaunchedEffect(currentUser) {
+        if (currentUser != null) PushTokenRegistrar.registerCurrent(navCtx)
     }
 
     fun signOutToLogin() {

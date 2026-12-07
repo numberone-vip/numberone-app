@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -26,11 +27,16 @@ import kotlinx.coroutines.launch
  */
 class InboundCallService : Service() {
     private var scope: CoroutineScope? = null
+    private var sawCall = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // The backend sends ACTION_END when the caller hangs up (or the call was answered
+        // elsewhere). Stop immediately instead of waiting for the timeout.
         ensureChannel()
+        // Must be called on every start, including ACTION_END, because the service was started
+        // with startForegroundService and Android requires startForeground() within 5 seconds.
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
@@ -38,15 +44,26 @@ class InboundCallService : Service() {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
         )
 
+        if (intent?.action == ACTION_END) {
+            InboundCallController.endCurrent()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         if (scope == null) {
             val sc = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             scope = sc
+            // Safety net: if no INVITE arrives (for example the SIP line was not registered in
+            // time and Telnyx answered 480), do not keep the foreground notification forever.
             sc.launch {
-                var seenCall = false
+                delay(NO_CALL_TIMEOUT_MS)
+                if (!sawCall) stopSelf()
+            }
+            sc.launch {
                 InboundCallController.incoming.collect { call ->
                     if (call != null) {
-                        seenCall = true
-                    } else if (seenCall) {
+                        sawCall = true
+                    } else if (sawCall) {
                         stopSelf()
                     }
                 }
@@ -112,6 +129,10 @@ class InboundCallService : Service() {
     companion object {
         const val CHANNEL_ID = "inbound_calls"
         const val NOTIFICATION_ID = 7101
+        /** Intent action that ends the service (sent when the server reports the call ended). */
+        const val ACTION_END = "com.numberone.numberone.inbound.END"
+        /** How long to wait for an INVITE before giving up and removing the notification. */
+        const val NO_CALL_TIMEOUT_MS = 20_000L
         private const val REQ_FULL_SCREEN = 1
         private const val REQ_ANSWER = 2
         private const val REQ_DECLINE = 3

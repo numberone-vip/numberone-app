@@ -30,6 +30,15 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        if (message.data["type"] == "call_ended") {
+            runCatching {
+                ContextCompat.startForegroundService(
+                    this,
+                    Intent(this, InboundCallService::class.java).setAction(InboundCallService.ACTION_END)
+                )
+            }
+            return
+        }
         if (message.data["type"] == "incoming_call") {
             runCatching {
                 ContextCompat.startForegroundService(this, Intent(this, InboundCallService::class.java))
