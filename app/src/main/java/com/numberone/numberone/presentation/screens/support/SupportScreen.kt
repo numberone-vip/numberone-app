@@ -30,9 +30,10 @@ import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.util.SupportContacts
 
 @Composable
-fun SupportScreen(onBack: () -> Unit) {
+fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
     val context = LocalContext.current
 
     NOScaffold(title = tr("الدعم والمساعدة"), onBack = onBack) {
@@ -63,61 +64,33 @@ fun SupportScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(14.dp))
 
             Button(
-                onClick = {
-                    val intent = Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/NumbersStore_Sy")
-                    )
-                    runCatching { context.startActivity(intent) }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
+                onClick = onOpenChat,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Send,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Telegram: @NumbersStore_Sy",
-                    fontWeight = FontWeight.Bold
-                )
+                Text(text = tr("الدعم الفني المباشر"), fontWeight = FontWeight.Bold)
             }
 
             Spacer(Modifier.height(10.dp))
 
             OutlinedButton(
                 onClick = {
-                    val intent = Intent(
-                        Intent.ACTION_VIEW,
-                        Uri.parse(
-                            "https://wa.me/13343908826?text=${Uri.encode(tr("مرحباً دعم Number One"))}"
-                        )
-                    )
-                    runCatching { context.startActivity(intent) }
+                    SupportContacts.telegramUri()?.let { uri ->
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+                    }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.Chat,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "Telegram: @NumberOneSupport",
-                    fontWeight = FontWeight.Bold
-                )
+                Text(text = "Telegram: @${SupportContacts.TELEGRAM_USERNAME}", fontWeight = FontWeight.Bold)
             }
         }
 

@@ -62,6 +62,7 @@ import com.numberone.numberone.R
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.components.warningColor
 import com.numberone.numberone.core.util.SupportContacts
+import com.numberone.numberone.presentation.screens.support.GuestSupportDialog
 
 // ---------------------------------------------------------------------------
 // Palette: obsidian + champagne gold. Light and dark variants share the same identity.
@@ -593,73 +594,7 @@ internal fun PasswordStrengthBar(palette: AuthPalette, password: String) {
 
 @Composable
 internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val message = if (email.isNotBlank()) {
-        trf("مرحباً، نسيت كلمة المرور لحسابي المسجّل بالبريد: {0}", email)
-    } else {
-        tr("مرحباً، نسيت كلمة المرور لحسابي وأحتاج مساعدة في استعادته.")
-    }
-    val whatsappUri = SupportContacts.whatsappUri(message)
-    val telegramUri = SupportContacts.telegramUri()
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = palette.card,
-        titleContentColor = palette.onCard,
-        textContentColor = palette.muted,
-        shape = RoundedCornerShape(28.dp),
-        icon = {
-            Icon(
-                Icons.Filled.SupportAgent,
-                contentDescription = null,
-                tint = palette.accent,
-                modifier = Modifier.size(32.dp)
-            )
-        },
-        title = {
-            Text(
-                text = tr("نسيت كلمة المرور؟"),
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = tr("استعادة الحساب تتم عبر فريق الدعم. تواصل معنا وأرسل بريدك الإلكتروني المسجّل لنساعدك في استعادة الوصول إلى حسابك."),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                SupportChannelButton(
-                    palette = palette,
-                    text = tr("تواصل عبر واتساب"),
-                    icon = Icons.Filled.Call,
-                    brand = Color(0xFF25D366),
-                    enabled = whatsappUri != null,
-                    onClick = { whatsappUri?.let { openLink(context, it) } }
-                )
-                SupportChannelButton(
-                    palette = palette,
-                    text = tr("تواصل عبر تيليجرام"),
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    brand = Color(0xFF229ED9),
-                    enabled = telegramUri != null,
-                    onClick = { telegramUri?.let { openLink(context, it) } }
-                )
-                if (whatsappUri == null && telegramUri == null) {
-                    Text(
-                        text = tr("قنوات الدعم غير مهيّأة حالياً. يرجى المحاولة لاحقاً."),
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(tr("إغلاق"), color = palette.accent, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    )
+    GuestSupportDialog(initialEmail = email, onDismiss = onDismiss)
 }
 
 @Composable

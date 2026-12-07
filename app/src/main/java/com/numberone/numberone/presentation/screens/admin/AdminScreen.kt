@@ -50,6 +50,7 @@ internal const val TAB_ORDERS = 1
 internal const val TAB_SHAM = 2
 internal const val TAB_SERVICES = 3
 internal const val TAB_USERS = 4
+internal const val TAB_SUPPORT = 5
 
 /**
  * Admin Command Center: five tabs (Overview, Orders & Subscriptions, Sham Cash & Deposits,
@@ -109,7 +110,8 @@ fun AdminScreen(onBack: () -> Unit) {
                     if (actionOrders > 0) trf("الطلبات والاشتراكات ({0})", actionOrders) else tr("الطلبات والاشتراكات"),
                     if (actionSham > 0) trf("شام كاش والإيداعات ({0})", actionSham) else tr("شام كاش والإيداعات"),
                     tr("الخدمات والأسعار"),
-                    tr("المستخدمون والأرصدة")
+                    tr("المستخدمون والأرصدة"),
+                    tr("الدعم")
                 )
                 labels.forEachIndexed { index, label ->
                     Tab(
@@ -169,6 +171,9 @@ fun AdminScreen(onBack: () -> Unit) {
                             onEdit = { serviceEditor = it; serviceEditorOpen = true },
                             onDelete = { deleteService = it }
                         )
+                    }
+                    TAB_SUPPORT -> {
+                        item(key = "admin-support") { AdminSupportCard() }
                     }
                     else -> userItems(
                         vm = vm,
