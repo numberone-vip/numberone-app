@@ -147,6 +147,44 @@ class AdminViewModel(
         }
     }
 
+    fun setUserBan(userId: String, ban: Boolean) {
+        if (loading) return
+        viewModelScope.launch {
+            loading = true; configNotice = null
+            try {
+                adminRepo.setUserBan(userId, ban).getOrThrow()
+                configNotice = if (ban) tr("تم حظر الحساب") else tr("تم فك حظر الحساب")
+                configNoticeIsError = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                configNotice = describeError(e)
+                configNoticeIsError = true
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun saveVirtualNumberMargin(percent: Double) {
+        if (loading) return
+        viewModelScope.launch {
+            loading = true; configNotice = null
+            try {
+                adminRepo.setVirtualNumberMargin(percent).getOrThrow()
+                configNotice = tr("تم حفظ هامش الربح")
+                configNoticeIsError = false
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                configNotice = describeError(e)
+                configNoticeIsError = true
+            } finally {
+                loading = false
+            }
+        }
+    }
+
     // ---- Services catalog ----------------------------------------------------
 
     fun saveService(draft: ServiceDraft) = run {

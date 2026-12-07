@@ -155,6 +155,7 @@ internal fun LazyListScope.overviewItems(
     item { FinanceReportCard(vm = vm) }
     item { WalletLedgerCard(vm = vm) }
     item { PaymentConfigCard(vm) }
+    item { VirtualNumberMarginCard(vm) }
 }
 
 /** Open orders that have waited longer than a configurable number of hours. Oldest first. */
@@ -395,3 +396,35 @@ private fun ledgerTypeLabel(type: String): String = when (type.trim()) {
     else -> type.replace('_', ' ')
 }
 
+/** Virtual-number margin (admin_set_virtual_number_margin, 0 to 500 percent). */
+@Composable
+private fun VirtualNumberMarginCard(vm: AdminViewModel) {
+    var percent by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    NOCard {
+        SectionTitle(tr("هامش ربح الأرقام المؤقتة"), tr("نسبة من 0 إلى 500 تُطبَّق على الأسعار الجديدة"))
+        OutlinedTextField(
+            value = percent,
+            onValueChange = { percent = it.trim().replace(',', '.'); localError = null },
+            label = { Text(tr("نسبة الهامش %")) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        (localError ?: vm.configNotice)?.let { text ->
+            NoticeBanner(text = text, isError = localError != null || vm.configNoticeIsError)
+        }
+        NOButton(
+            text = tr("حفظ الهامش"),
+            loading = vm.loading,
+            enabled = !vm.loading,
+            onClick = {
+                val value = percent.toDoubleOrNull()
+                if (value == null || value < 0.0 || value > 500.0) {
+                    localError = tr("أدخل نسبة بين 0 و500")
+                } else {
+                    vm.saveVirtualNumberMargin(value)
+                }
+            }
+        )
+    }
+}

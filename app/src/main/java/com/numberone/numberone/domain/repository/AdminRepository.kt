@@ -28,6 +28,8 @@ interface AdminRepository {
     suspend fun listSubscriptions(): Result<List<AdminSubscription>>
     suspend fun getPaymentConfig(): Result<AppPaymentConfig>
     suspend fun updatePaymentConfig(config: AppPaymentConfig): Result<Unit>
+    suspend fun setVirtualNumberMargin(percent: Double): Result<Unit>
+    suspend fun setUserBan(userId: String, ban: Boolean): Result<Unit>
     suspend fun listServices(): Result<List<AdminService>>
     suspend fun upsertService(draft: ServiceDraft): Result<Unit>
     suspend fun deleteService(serviceId: String): Result<Unit>

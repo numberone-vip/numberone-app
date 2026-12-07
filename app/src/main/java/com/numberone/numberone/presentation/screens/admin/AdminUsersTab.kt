@@ -76,12 +76,14 @@ internal fun LazyListScope.userItems(
     }
     items(list, key = { "user-"+ it.userId }) { u ->
         UserCard(u, subsCount = vm.subscriptions.count { it.userId == u.userId }, loading = vm.loading,
-            onAdjust = { onAdjust(u) }, onDetails = { onDetails(u) })
+            onAdjust = { onAdjust(u) }, onDetails = { onDetails(u) },
+            onBanAction = { ban -> vm.setUserBan(u.userId, ban) })
     }
 }
 
 @Composable
-private fun UserCard(user: AdminUser, subsCount: Int, loading: Boolean, onAdjust: () -> Unit, onDetails: () -> Unit) {
+private fun UserCard(user: AdminUser, subsCount: Int, loading: Boolean, onAdjust: () -> Unit, onDetails: () -> Unit, onBanAction: (Boolean) -> Unit) {
+    var banDialogOpen by remember { mutableStateOf(false) }
     NOCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             InitialAvatar(user.email, size = 44.dp)
@@ -109,6 +111,24 @@ private fun UserCard(user: AdminUser, subsCount: Int, loading: Boolean, onAdjust
             OutlinedButton(onClick = onAdjust, enabled = !loading, modifier = Modifier.weight(1f)) { Text(tr("تعديل الرصيد")) }
             OutlinedButton(onClick = onDetails, enabled = !loading, modifier = Modifier.weight(1f)) { Text(trf("الأرقام ({0})", subsCount)) }
         }
+        OutlinedButton(onClick = { banDialogOpen = true }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("حظر / فك حظر الحساب"), color = dangerColor())
+        }
+    }
+    if (banDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { banDialogOpen = false },
+            title = { Text(tr("إدارة حالة الحساب")) },
+            text = { Text(tr("الحظر يمنع العميل من الدخول إلى حسابه حتى يُفك الحظر. اختر الإجراء.")) },
+            confirmButton = {
+                TextButton(onClick = { banDialogOpen = false; onBanAction(true) }) {
+                    Text(tr("حظر الحساب"), color = dangerColor(), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { banDialogOpen = false; onBanAction(false) }) { Text(tr("فك الحظر")) }
+            }
+        )
     }
 }
 

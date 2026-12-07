@@ -1,5 +1,6 @@
 package com.numberone.numberone.data.repository
 
+import io.github.jan.supabase.functions.functions
 import com.numberone.numberone.core.error.AppError
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.log.AppLog
@@ -194,6 +195,21 @@ class AdminRepositoryImpl(
                 put("p_promo_banner_text", config.promoBannerText.trim())
             }
         )
+        Unit
+    }
+
+    override suspend fun setUserBan(userId: String, ban: Boolean): Result<Unit> = runCatching {
+        require(userId.isNotBlank()) { tr("معرّف العميل غير صالح") }
+        SupabaseClientProvider.client.functions.invoke(
+            function = "admin-ban-user",
+            body = buildJsonObject { put("user_id", userId); put("ban", ban) }
+        )
+        Unit
+    }
+
+    override suspend fun setVirtualNumberMargin(percent: Double): Result<Unit> = runCatching {
+        require(percent.isFinite() && percent >= 0.0 && percent <= 500.0) { tr("نسبة الهامش يجب أن تكون بين 0 و500") }
+        rpc.rpcRaw("admin_set_virtual_number_margin", buildJsonObject { put("p_margin_percent", percent) })
         Unit
     }
 
