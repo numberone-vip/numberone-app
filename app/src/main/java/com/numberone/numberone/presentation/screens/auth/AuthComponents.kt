@@ -596,7 +596,7 @@ internal fun PasswordStrengthBar(palette: AuthPalette, password: String) {
 // ---------------------------------------------------------------------------
 
 /** Where the reset link sends the user. Must be listed under Supabase > Auth > URL Configuration. */
-private const val PASSWORD_RESET_REDIRECT_URL = "https://vip.numberone-vip.aclclouds.online"
+private const val PASSWORD_RESET_REDIRECT_URL = "https://vip.numberone-vip.aclclouds.online/reset.html"
 
 @Composable
 internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss: () -> Unit) {
