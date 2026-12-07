@@ -1,21 +1,26 @@
 package com.numberone.numberone.presentation.screens.support
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -29,54 +34,232 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.SupportDataSource
 import com.numberone.numberone.data.remote.SupportMessageDto
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+// ---------------------------------------------------------------------------
+// Shared chat building blocks (also used by the admin inbox).
+// ---------------------------------------------------------------------------
+
+/** One row of the timeline: either a date divider or a message bubble. */
+internal data class ChatEntry(
+    val key: String,
+    val dayLabel: String?,
+    val message: SupportMessageDto?,
+    val time: String
+)
+
+private data class ChatStamp(val dayKey: String, val time: String)
+
+/** Parses a server timestamp (UTC) and returns the local day key and HH:mm. */
+private fun chatStamp(iso: String): ChatStamp {
+    val utc = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    val date: Date = runCatching { utc.parse(iso.take(19)) }.getOrNull() ?: return ChatStamp("", "")
+    return ChatStamp(
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(date),
+        SimpleDateFormat("HH:mm", Locale.US).format(date)
+    )
+}
+
+private fun dayLabel(dayKey: String): String {
+    if (dayKey.isEmpty()) return ""
+    val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val today = fmt.format(Date())
+    val yesterday = fmt.format(Date(System.currentTimeMillis() - 86_400_000L))
+    return when (dayKey) {
+        today -> tr("اليوم")
+        yesterday -> tr("أمس")
+        else -> dayKey
+    }
+}
+
+/** Builds the timeline: a centred date divider whenever the day changes. */
+internal fun chatEntries(messages: List<SupportMessageDto>): List<ChatEntry> {
+    val out = mutableListOf<ChatEntry>()
+    var lastDay: String? = null
+    for (m in messages) {
+        val stamp = chatStamp(m.created_at)
+        if (stamp.dayKey.isNotEmpty() && stamp.dayKey != lastDay) {
+            out += ChatEntry("day-${m.id}", dayLabel(stamp.dayKey), null, "")
+            lastDay = stamp.dayKey
+        }
+        out += ChatEntry(m.id, null, m, stamp.time)
+    }
+    return out
+}
+
+@Composable
+internal fun ChatEntryView(entry: ChatEntry, isMine: (SupportMessageDto) -> Boolean) {
+    val label = entry.dayLabel
+    if (label != null) {
+        DateDivider(label)
+    } else {
+        entry.message?.let { MessageBubble(it, mine = isMine(it), time = entry.time) }
+    }
+}
+
+@Composable
+internal fun DateDivider(label: String) {
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+            Text(
+                label,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MessageBubble(message: SupportMessageDto, mine: Boolean, time: String) {
+    val shape = RoundedCornerShape(
+        topStart = 16.dp,
+        topEnd = 16.dp,
+        bottomStart = if (mine) 16.dp else 4.dp,
+        bottomEnd = if (mine) 4.dp else 16.dp
+    )
+    val textColor = if (mine) Color.Black else MaterialTheme.colorScheme.onSurface
+    val timeColor = if (mine) Color.Black.copy(alpha = 0.6f) else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+    ) {
+        Surface(
+            shape = shape,
+            color = if (mine) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.widthIn(max = 290.dp)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text(message.message_text, style = MaterialTheme.typography.bodyMedium, color = textColor)
+                Text(
+                    if (message.created_at.isEmpty()) "…" else time,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = timeColor,
+                    modifier = Modifier.align(Alignment.End)
+                )
+            }
+        }
+    }
+}
+
+/** Small status line: green dot + text when online, grey dot otherwise. */
+@Composable
+internal fun PresenceLine(online: Boolean, onlineText: String, offlineText: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Surface(
+            shape = CircleShape,
+            color = if (online) Color(0xFF25D366) else Color(0xFF9E9E9E),
+            modifier = Modifier.size(8.dp)
+        ) {}
+        Text(
+            if (online) onlineText else offlineText,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Compact bottom bar: rounded input and a round gold send button. */
+@Composable
+internal fun ChatComposer(draft: String, onDraft: (String) -> Unit, enabled: Boolean, onSend: () -> Unit) {
+    val canSend = enabled && draft.isNotBlank()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { if (it.length <= 2000) onDraft(it) },
+            modifier = Modifier.weight(1f),
+            placeholder = { Text(tr("اكتب رسالة…")) },
+            maxLines = 4,
+            shape = RoundedCornerShape(24.dp)
+        )
+        Surface(
+            onClick = onSend,
+            enabled = canSend,
+            shape = CircleShape,
+            color = if (canSend) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.size(48.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Send,
+                    contentDescription = tr("إرسال"),
+                    tint = if (canSend) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Customer chat screen
+// ---------------------------------------------------------------------------
 
 /**
- * Live support chat. Loads the full history, refreshes every 2 seconds while open,
- * marks admin replies as read, and shows a sent message immediately (before the server confirms).
+ * Live support chat for the customer. Refreshes every 2 seconds, sends presence heartbeats,
+ * marks admin replies as read, and shows a "closed" state with a button to start a new conversation.
  */
 @Composable
 fun SupportChatScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var messages by remember { mutableStateOf<List<SupportMessageDto>>(emptyList()) }
+    var status by remember { mutableStateOf("open") }
+    var adminOnline by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // Live refresh every 2 seconds while the screen is open; unread admin replies are marked read.
     LaunchedEffect(Unit) {
+        var tick = 0
         while (true) {
             try {
                 val fresh = SupportDataSource.myMessages()
                 messages = fresh
+                status = SupportDataSource.myThreadStatus()
+                adminOnline = SupportDataSource.adminOnline()
                 SupportDataSource.markCustomerRead(fresh.filter { it.sender_role == "admin" && !it.is_read }.map { it.id })
                 error = null
             } catch (e: Exception) {
                 error = tr("تعذّر تحميل الرسائل")
             }
+            if (tick % 10 == 0) runCatching { SupportDataSource.heartbeat() }
+            tick++
             delay(2_000)
         }
     }
-    // Keep the newest message in view whenever the list grows.
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
     NOScaffold(title = tr("الدعم الفني المباشر"), onBack = onBack) {
         Column(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                PresenceLine(online = adminOnline, onlineText = tr("متصل الآن"), offlineText = tr("غير متصل"))
+            }
+
             if (messages.isEmpty()) {
-                Column(
-                    modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(
                         tr("ابدأ محادثتك مع فريق الدعم، وسيصلك الرد هنا مباشرة."),
                         style = MaterialTheme.typography.bodyMedium,
@@ -87,40 +270,48 @@ fun SupportChatScreen(onBack: () -> Unit) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    items(messages, key = { it.id }) { ChatBubble(it) }
+                    items(chatEntries(messages), key = { it.key }) { entry ->
+                        ChatEntryView(entry) { it.sender_role == "user" }
+                    }
                 }
             }
 
             error?.let {
-                Text(
-                    it,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                )
+                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp))
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { if (it.length <= 2000) draft = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text(tr("اكتب رسالتك…")) },
-                    maxLines = 4
-                )
-                IconButton(
-                    enabled = draft.isNotBlank() && !sending,
-                    onClick = {
+            if (status == "closed") {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(tr("تم إغلاق المحادثة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+                        Text(
+                            tr("يمكنك بدء محادثة جديدة في أي وقت."),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(
+                            onClick = { status = "none" },
+                            colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.GoldMid, contentColor = Color.Black),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text(tr("بدء محادثة جديدة"), fontWeight = FontWeight.Bold) }
+                    }
+                }
+            } else {
+                ChatComposer(
+                    draft = draft,
+                    onDraft = { draft = it },
+                    enabled = !sending,
+                    onSend = {
                         val text = draft.trim()
                         draft = ""
                         sending = true
-                        // Show the message immediately; the server copy replaces it on the next refresh.
                         val pending = SupportMessageDto(
                             id = "pending-${System.nanoTime()}",
                             sender_role = "user",
@@ -132,6 +323,7 @@ fun SupportChatScreen(onBack: () -> Unit) {
                             try {
                                 SupportDataSource.sendAsCustomer(text)
                                 messages = SupportDataSource.myMessages()
+                                status = SupportDataSource.myThreadStatus()
                                 error = null
                             } catch (e: Exception) {
                                 messages = messages.filterNot { it.id == pending.id }
@@ -142,34 +334,6 @@ fun SupportChatScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = tr("إرسال"))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatBubble(message: SupportMessageDto) {
-    val mine = message.sender_role == "user"
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-        ) {
-            Column(modifier = Modifier.padding(12.dp).widthIn(max = 280.dp)) {
-                Text(
-                    if (mine) tr("أنت") else tr("فريق الدعم"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    message.message_text,
-                    color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                 )
             }
         }

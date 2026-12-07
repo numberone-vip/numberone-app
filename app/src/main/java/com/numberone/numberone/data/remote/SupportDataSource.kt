@@ -16,19 +16,22 @@ data class SupportMessageDto(
     val id: String,
     val user_id: String? = null,
     val contact_email: String? = null,
+    val thread_id: String? = null,
     val sender_role: String,
     val message_text: String,
     val is_read: Boolean = false,
     val created_at: String
 )
 
-/** One conversation row returned to the admin inbox by admin_support_threads(). */
+/** One conversation for the admin inbox (a thread). */
 @Serializable
 data class SupportThreadDto(
+    val thread_id: String,
     val thread_key: String,
     val thread_user_id: String? = null,
     val guest_email: String? = null,
     val customer_email: String? = null,
+    val thread_status: String = "open",
     val last_message: String = "",
     val last_at: String = "",
     val unread_count: Int = 0
@@ -38,16 +41,17 @@ data class SupportThreadDto(
 private data class NewSupportMessage(
     val user_id: String? = null,
     val contact_email: String? = null,
+    val thread_id: String? = null,
     val sender_role: String,
     val message_text: String
 )
 
-/** Support chat data access. RLS and the RPCs below are the security boundary. */
+/** Support chat data access. RLS and the RPCs are the security boundary. */
 object SupportDataSource {
     private const val TABLE = "support_messages"
     private val client get() = SupabaseClientProvider.client
 
-    /** Customer: own messages only (enforced by RLS), oldest first. */
+    /** Customer: own messages across threads, oldest first (RLS). */
     suspend fun myMessages(): List<SupportMessageDto> {
         val uid = client.auth.currentUserOrNull()?.id ?: return emptyList()
         return client.from(TABLE).select {
@@ -61,52 +65,71 @@ object SupportDataSource {
         client.from(TABLE).insert(NewSupportMessage(user_id = uid, sender_role = "user", message_text = text))
     }
 
-    /** Customer: number of admin replies they have not opened yet. */
+    /** Customer: 'open', 'closed' or 'none' for their latest conversation. */
+    suspend fun myThreadStatus(): String =
+        client.postgrest.rpc("support_my_thread_status", buildJsonObject {}).decodeAs<String>()
+
     suspend fun unreadCount(): Int =
         client.postgrest.rpc("support_unread_count", buildJsonObject {}).decodeAs<Int>()
 
-    /** Customer: marks the given admin replies as read (server checks ownership). */
     suspend fun markCustomerRead(ids: List<String>) {
         if (ids.isEmpty()) return
-        client.postgrest.rpc(
-            "support_mark_read_customer",
-            buildJsonObject {
-                putJsonArray("p_ids") { ids.forEach { add(JsonPrimitive(it)) } }
-            }
-        )
+        client.postgrest.rpc("support_mark_read_customer", buildJsonObject {
+            putJsonArray("p_ids") { ids.forEach { add(JsonPrimitive(it)) } }
+        })
     }
 
-    /** Guest (password recovery): goes through the rate-limited RPC. Returns the stored message id. */
+    /** Either side: refresh presence (used for the "online" indicator). */
+    suspend fun heartbeat() {
+        client.postgrest.rpc("support_heartbeat", buildJsonObject {})
+    }
+
+    /** Customer: is the support team active in the last 60 seconds? */
+    suspend fun adminOnline(): Boolean =
+        client.postgrest.rpc("support_admin_online", buildJsonObject {}).decodeAs<Boolean>()
+
+    /** Admin: is this customer active in the last 60 seconds? */
+    suspend fun customerOnline(userId: String): Boolean =
+        client.postgrest.rpc("support_customer_online", buildJsonObject { put("p_user", userId) }).decodeAs<Boolean>()
+
+    /** Guest (password recovery): rate-limited RPC. Returns the stored message id. */
     suspend fun submitGuestMessage(email: String, text: String): String =
-        client.postgrest.rpc(
-            "submit_guest_support_message",
-            buildJsonObject {
-                put("p_email", email)
-                put("p_message", text)
-            }
-        ).decodeAs<String>()
+        client.postgrest.rpc("submit_guest_support_message", buildJsonObject {
+            put("p_email", email)
+            put("p_message", text)
+        }).decodeAs<String>()
 
-    /** Admin: newest messages across all customers and guests (RLS allows admins only). */
-    suspend fun adminRecentMessages(limit: Long = 500): List<SupportMessageDto> =
-        client.from(TABLE).select {
-            order("created_at", Order.DESCENDING)
-            limit(limit)
-        }.decodeList<SupportMessageDto>()
-
-    /** Admin: conversation list with customer emails and unread counts (admin-only RPC). */
+    /** Admin: conversation inbox, newest activity first. */
     suspend fun adminThreads(): List<SupportThreadDto> =
         client.postgrest.rpc("admin_support_threads", buildJsonObject {}).decodeList<SupportThreadDto>()
 
-    suspend fun adminReply(target: SupportMessageDto, text: String) {
+    /** Admin: messages of one conversation, oldest first. */
+    suspend fun threadMessages(threadId: String): List<SupportMessageDto> =
+        client.from(TABLE).select {
+            filter { eq("thread_id", threadId) }
+            order("created_at", Order.ASCENDING)
+        }.decodeList<SupportMessageDto>()
+
+    /** Admin: total unread customer messages (badge on the support tab). */
+    suspend fun adminUnreadTotal(): Int =
+        client.postgrest.rpc("admin_unread_total", buildJsonObject {}).decodeAs<Int>()
+
+    /** Admin: reply inside a conversation. */
+    suspend fun adminReply(thread: SupportThreadDto, text: String) {
         client.from(TABLE).insert(
             NewSupportMessage(
-                user_id = target.user_id,
-                contact_email = target.contact_email,
+                user_id = thread.thread_user_id,
+                contact_email = thread.guest_email,
+                thread_id = thread.thread_id,
                 sender_role = "admin",
                 message_text = text
             )
         )
     }
+
+    /** Admin: close a conversation now. Returns true when it was open. */
+    suspend fun closeThread(threadId: String): Boolean =
+        client.postgrest.rpc("admin_close_support_thread", buildJsonObject { put("p_thread", threadId) }).decodeAs<Boolean>()
 
     suspend fun markRead(id: String) {
         client.from(TABLE).update({ set("is_read", true) }) {

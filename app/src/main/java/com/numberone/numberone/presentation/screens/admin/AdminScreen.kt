@@ -44,6 +44,8 @@ import com.numberone.numberone.presentation.util.needsAdminAction
 import com.numberone.numberone.presentation.util.txidConflict
 import com.numberone.numberone.presentation.util.waitingForCustomer
 import com.numberone.numberone.presentation.viewmodel.AdminViewModel
+import com.numberone.numberone.data.remote.SupportDataSource
+import kotlinx.coroutines.delay
 
 internal const val TAB_OVERVIEW = 0
 internal const val TAB_ORDERS = 1
@@ -63,6 +65,14 @@ fun AdminScreen(onBack: () -> Unit) {
     LaunchedEffect(Unit) { vm.load() }
 
     var tab by remember { mutableIntStateOf(TAB_OVERVIEW) }
+    // Unread customer messages across all support threads, shown as a badge on the support tab.
+    var supportUnread by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            try { supportUnread = SupportDataSource.adminUnreadTotal() } catch (_: Exception) { }
+            delay(5_000)
+        }
+    }
     var orderFilter by remember { mutableStateOf(OrderFilter.ACTION) }
     var orderQuery by remember { mutableStateOf("") }
     var shamPendingOnly by remember { mutableStateOf(true) }
@@ -111,7 +121,7 @@ fun AdminScreen(onBack: () -> Unit) {
                     if (actionSham > 0) trf("شام كاش والإيداعات ({0})", actionSham) else tr("شام كاش والإيداعات"),
                     tr("الخدمات والأسعار"),
                     tr("المستخدمون والأرصدة"),
-                    tr("الدعم")
+                    if (supportUnread > 0) trf("الدعم ({0})", supportUnread) else tr("الدعم")
                 )
                 labels.forEachIndexed { index, label ->
                     Tab(
