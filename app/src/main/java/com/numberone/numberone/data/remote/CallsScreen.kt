@@ -69,6 +69,7 @@ fun CallsTab(
     onOpenBuyNumber: () -> Unit,
     onOpenMessageTo: (String) -> Unit,
     onOpenWallet: () -> Unit,
+    initialDial: String?,
     onRefreshAll: () -> Unit
 ) {
     val ctx = LocalContext.current
@@ -106,6 +107,14 @@ fun CallsTab(
     }
 
     LaunchedEffect(offer?.walletBalance) { offer?.let { state.walletBalance = it.walletBalance } }
+
+    // Number opened from a tel: link: prefill the dialer once, then release it.
+    LaunchedEffect(initialDial) {
+        if (!initialDial.isNullOrBlank()) {
+            state.dial = initialDial
+            com.numberone.numberone.core.util.PendingDial.consume()
+        }
+    }
 
     LaunchedEffect(Unit) {
         engine.loadLogs()

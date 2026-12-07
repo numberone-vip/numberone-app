@@ -3,6 +3,7 @@ package com.numberone.numberone
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +24,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.numberone.numberone.core.localization.AppLanguage
 import com.numberone.numberone.core.localization.AppStrings
 import com.numberone.numberone.core.theme.NumberOneTheme
+import com.numberone.numberone.core.util.PendingDial
 import com.numberone.numberone.di.AppContainer
 import com.numberone.numberone.notifications.AppAlertMonitor
 import com.numberone.numberone.notifications.SmsNotifications
@@ -40,9 +42,22 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDialIntent(intent)
+    }
+
+    private fun handleDialIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme == "tel") PendingDial.offer(uri.schemeSpecificPart.orEmpty())
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Only on a fresh launch: a recreated activity would otherwise re-dial the same number.
+        if (savedInstanceState == null) handleDialIntent(intent)
         SmsNotifications.ensureChannel(this)
 
         if (Build.VERSION.SDK_INT >= 33 &&
