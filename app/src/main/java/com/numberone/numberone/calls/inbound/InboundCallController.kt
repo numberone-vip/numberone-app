@@ -115,12 +115,6 @@ object InboundCallController {
         _incoming.value = null
     }
 
-    /** Ends whatever call is shown: declines it if still ringing, hangs up if connected. */
-    fun endCurrent() {
-        val current = _incoming.value ?: return
-        if (current.connected) hangup() else decline()
-    }
-
     /** Ends an answered call. */
     fun hangup() {
         val current = _incoming.value ?: return

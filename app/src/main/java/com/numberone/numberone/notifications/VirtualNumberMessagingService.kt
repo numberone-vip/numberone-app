@@ -1,6 +1,7 @@
 package com.numberone.numberone.notifications
 
 import com.numberone.numberone.calls.inbound.InboundCallController
+import com.numberone.numberone.calls.inbound.InboundCallFeature
 import com.numberone.numberone.calls.inbound.InboundCallService
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -40,6 +41,8 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
             return
         }
         if (message.data["type"] == "incoming_call") {
+            // Ignore while the inbound feature is off: no notification, no SIP registration.
+            if (!InboundCallFeature.isEnabled()) return
             runCatching {
                 ContextCompat.startForegroundService(this, Intent(this, InboundCallService::class.java))
             }
