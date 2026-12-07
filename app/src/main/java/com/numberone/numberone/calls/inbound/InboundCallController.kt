@@ -5,6 +5,7 @@ import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,7 +52,7 @@ object InboundCallController {
 
     private val listener = object : InboundSipEngine.Listener {
         override fun onRegistration(phoneNumber: String, registered: Boolean, detail: String?) {
-            android.util.Log.d("INBOUND_SIP", "reg=$registered ($phoneNumber) detail=$detail")
+            AppBlackBox.record("INBOUND_SIP", "reg=$registered ($phoneNumber)", detail)
         }
 
         override fun onIncoming(call: InboundSipEngine.InboundCall) {
@@ -62,7 +63,7 @@ object InboundCallController {
             // full-screen incoming-call notification. Android may refuse the start from the
             // background; that is recorded so it can be diagnosed.
             if (!InboundCallService.start(app)) {
-                android.util.Log.e("INBOUND_SVC", "service_start_refused callId=${call.callId}")
+                AppBlackBox.record("INBOUND_SVC", "service_start_refused", "callId=${call.callId}")
             }
         }
 
@@ -95,7 +96,7 @@ object InboundCallController {
             engine = eng
             sc.launch {
                 val lines = runCatching { InboundNumbersRepository.lines() }.getOrDefault(emptyList())
-                android.util.Log.d("INBOUND_BLACKBOX", 
+                AppBlackBox.record(
                     "INBOUND_BOOT",
                     "lines_count=${lines.size}",
                     lines.joinToString { "${it.phoneNumber}@${it.domain}" }
