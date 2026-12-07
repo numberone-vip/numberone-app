@@ -57,6 +57,9 @@ import com.numberone.numberone.presentation.screens.home.TrialShareCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** The unified line shown to the other party. Mirrors app_settings.welcome_outbound_line. */
+private const val UNIFIED_LINE_NUMBER = "+362122000000"
+
 @Composable
 fun CallsTab(
     offer: TelnyxOffer?,
@@ -388,7 +391,7 @@ private fun CallerIdentityPicker(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Language,
                 title = tr("الخط الموحد"),
-                subtitle = tr("اتصال فوري دولي"),
+                subtitle = UNIFIED_LINE_NUMBER,
                 selected = !businessSelected,
                 enabled = enabled,
                 onClick = { onSelect("") }
