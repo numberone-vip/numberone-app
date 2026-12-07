@@ -50,7 +50,7 @@ class InboundCallService : Service() {
         }
 
         if (intent?.action == ACTION_END) {
-            InboundCallController.endCurrent()
+            InboundCallController.hangup()
             stopSelf()
             return START_NOT_STICKY
         }
