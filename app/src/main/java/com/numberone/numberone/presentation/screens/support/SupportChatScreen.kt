@@ -2,8 +2,8 @@ package com.numberone.numberone.presentation.screens.support
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,7 +37,10 @@ import com.numberone.numberone.data.remote.SupportMessageDto
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Live chat between the signed-in customer and support. Refreshes every 5 seconds while open. */
+/**
+ * Live support chat. Loads the full history, refreshes every 2 seconds while open,
+ * marks admin replies as read, and shows a sent message immediately (before the server confirms).
+ */
 @Composable
 fun SupportChatScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -47,30 +50,48 @@ fun SupportChatScreen(onBack: () -> Unit) {
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Live refresh every 2 seconds while the screen is open; unread admin replies are marked read.
     LaunchedEffect(Unit) {
         while (true) {
             try {
-                messages = SupportDataSource.myMessages()
+                val fresh = SupportDataSource.myMessages()
+                messages = fresh
+                SupportDataSource.markCustomerRead(fresh.filter { it.sender_role == "admin" && !it.is_read }.map { it.id })
                 error = null
             } catch (e: Exception) {
                 error = tr("تعذّر تحميل الرسائل")
             }
-            delay(5_000)
+            delay(2_000)
         }
     }
+    // Keep the newest message in view whenever the list grows.
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
     }
 
     NOScaffold(title = tr("الدعم الفني المباشر"), onBack = onBack) {
         Column(modifier = Modifier.fillMaxSize()) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(messages, key = { it.id }) { ChatBubble(it) }
+            if (messages.isEmpty()) {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        tr("ابدأ محادثتك مع فريق الدعم، وسيصلك الرد هنا مباشرة."),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(messages, key = { it.id }) { ChatBubble(it) }
+                }
             }
 
             error?.let {
@@ -97,14 +118,24 @@ fun SupportChatScreen(onBack: () -> Unit) {
                     enabled = draft.isNotBlank() && !sending,
                     onClick = {
                         val text = draft.trim()
+                        draft = ""
                         sending = true
+                        // Show the message immediately; the server copy replaces it on the next refresh.
+                        val pending = SupportMessageDto(
+                            id = "pending-${System.nanoTime()}",
+                            sender_role = "user",
+                            message_text = text,
+                            created_at = ""
+                        )
+                        messages = messages + pending
                         scope.launch {
                             try {
                                 SupportDataSource.sendAsCustomer(text)
-                                draft = ""
                                 messages = SupportDataSource.myMessages()
                                 error = null
                             } catch (e: Exception) {
+                                messages = messages.filterNot { it.id == pending.id }
+                                draft = text
                                 error = tr("تعذّر إرسال الرسالة. حاول مجدداً.")
                             } finally {
                                 sending = false
@@ -130,11 +161,17 @@ private fun ChatBubble(message: SupportMessageDto) {
             shape = RoundedCornerShape(16.dp),
             color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
         ) {
-            Text(
-                message.message_text,
-                modifier = Modifier.padding(12.dp).widthIn(max = 280.dp),
-                color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-            )
+            Column(modifier = Modifier.padding(12.dp).widthIn(max = 280.dp)) {
+                Text(
+                    if (mine) tr("أنت") else tr("فريق الدعم"),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    message.message_text,
+                    color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }

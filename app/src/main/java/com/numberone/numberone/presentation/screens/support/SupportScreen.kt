@@ -21,8 +21,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Color
+import com.numberone.numberone.data.remote.SupportDataSource
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -35,6 +45,14 @@ import com.numberone.numberone.core.util.SupportContacts
 @Composable
 fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
     val context = LocalContext.current
+    var unread by remember { mutableIntStateOf(0) }
+    // Refresh the unread-reply badge every 5 seconds while this screen is visible.
+    LaunchedEffect(Unit) {
+        while (true) {
+            try { unread = SupportDataSource.unreadCount() } catch (_: Exception) { }
+            delay(5_000)
+        }
+    }
 
     NOScaffold(title = tr("الدعم والمساعدة"), onBack = onBack) {
         NOCard {
@@ -75,6 +93,18 @@ fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
                 Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text = tr("الدعم الفني المباشر"), fontWeight = FontWeight.Bold)
+                if (unread > 0) {
+                    Spacer(Modifier.width(8.dp))
+                    Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFFE53935)) {
+                        Text(
+                            unread.toString(),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Black
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(10.dp))
