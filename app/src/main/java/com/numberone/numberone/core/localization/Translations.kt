@@ -5,6 +5,7 @@ package com.numberone.numberone.core.localization
  * Keys are the exact Arabic literals from the screens; values are their English equivalents.
  */
 internal val ENGLISH_TEXT: Map<String, String> = mapOf(
+    "إن أردت رقماً خاصاً بك لاستقبال الرسائل والمكالمات وتفعيل التطبيقات، يمكنك شراء رقم اشتراك شهري من الأسفل." to "If you want your own number to receive messages and calls and activate apps, you can buy a monthly subscription number from below.",
     "فشل تسجيل الدخول إلى الحساب" to "Account login failed",
     "أكواد SMS المؤقتة" to "Temporary SMS Codes",
     "اختر خط الاتصال واكتب الرقم الدولي (مع رمز الدولة) لإرسال رسالة SMS دولية فورية." to "Select your outbound line and enter the international number (with country code) to send an instant international SMS.",
