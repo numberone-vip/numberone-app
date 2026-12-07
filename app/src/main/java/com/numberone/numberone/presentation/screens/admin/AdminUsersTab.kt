@@ -40,6 +40,7 @@ import com.numberone.numberone.core.components.EmptyState
 import com.numberone.numberone.core.components.ExpiryBadge
 import com.numberone.numberone.core.components.InitialAvatar
 import com.numberone.numberone.core.components.NOCard
+import com.numberone.numberone.core.components.NoticeBanner
 import com.numberone.numberone.core.components.StatusChip
 import com.numberone.numberone.core.components.dangerColor
 import com.numberone.numberone.core.components.formatAmount
@@ -66,6 +67,9 @@ internal fun LazyListScope.userItems(
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             modifier = Modifier.fillMaxWidth()
         )
+    }
+    vm.configNotice?.let { text ->
+        item { NoticeBanner(text = text, isError = vm.configNoticeIsError) }
     }
     val q = query.trim().lowercase()
     val list = if (q.isEmpty()) vm.users else vm.users.filter {
