@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Number One | تحميل التطبيق</title>
+  <style>
+    :root { --bg:#09090b; --gold:#d4af37; --gold2:#f3d266; --text:#f5f5f7; --muted:#a1a1aa; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px; background: radial-gradient(circle at top, #17150e 0%, var(--bg) 60%); color: var(--text); text-align: center; }
+    .logo { font-size: 36px; font-weight: 900; background: linear-gradient(135deg, var(--gold), var(--gold2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .btn { display: block; width: min(90vw, 360px); padding: 20px; border-radius: 18px; background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #0b0b0e; font-size: 20px; font-weight: 900; text-decoration: none; box-shadow: 0 12px 28px rgba(212,175,55,.3); }
+    .hint { font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  </style>
+</head>
+<body>
+  <div class="logo">NUMBER ONE</div>
+  <a class="btn" id="dl" href="NumberOne.apk" download>اضغط لتحميل التطبيق</a>
+  <div class="hint" id="hint"></div>
+  <script>
+    var apkUrl = 'NumberOne.apk';
+    var hint = document.getElementById('hint');
+    var btn = document.getElementById('dl');
+
+    // Prefer the official APK URL from version.json when present.
+    fetch('version.json?t=' + Date.now())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.apkUrl) { apkUrl = d.apkUrl; btn.href = apkUrl; } })
+      .catch(function () {});
+
+    // Start the download automatically one second after opening.
+    setTimeout(function () {
+      var a = document.createElement('a');
+      a.href = apkUrl;
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      hint.textContent = 'إن لم يبدأ التحميل، اضغط الزر أعلاه.';
+    }, 1000);
+  </script>
+</body>
+</html>
