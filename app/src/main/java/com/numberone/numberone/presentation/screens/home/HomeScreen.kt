@@ -342,8 +342,8 @@ private fun UnifiedLineNote() {
     }
 }
 
-/** Public site linked from the share message. */
-private const val SHARE_URL = "https://aclclouds.online"
+/** Official Number One website linked from the share message. TODO: replace with the official site URL. */
+private const val SHARE_URL = "https://vip.numberone-vip.aclclouds.online"
 
 @Composable
 private fun ShareAppRow() {
@@ -360,37 +360,44 @@ private fun ShareAppRow() {
 private fun shareApp(ctx: Context) {
     val text = tr("جرّب Number One: أرقام دولية وتفعيل تطبيقات في دقائق.") + "\n" + SHARE_URL
     val chooserTitle = tr("مشاركة Number One")
-    try {
+    val imageIntent: Intent? = runCatching {
         val file = writeAppIcon(ctx)
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.shareprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
+        Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TEXT, text)
             clipData = ClipData.newRawUri("", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        ctx.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (e: Exception) {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        runCatching { ctx.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }.getOrNull()
+    val intent = imageIntent ?: Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
     }
+    val chooser = Intent.createChooser(intent, chooserTitle).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (imageIntent != null) {
+            // The chooser must carry the same clipData and read grant so the target app can open the PNG.
+            clipData = imageIntent.clipData
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+    runCatching { ctx.startActivity(chooser) }
 }
 
-/** Renders the official launcher icon into cacheDir/shared so FileProvider can serve it. */
+/** Renders the official launcher icon (adaptive or legacy) into cacheDir/shared so FileProvider can serve it. */
 private fun writeAppIcon(ctx: Context): File {
     val size = 512
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val drawable = ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
         ?: throw IllegalStateException("launcher icon not found")
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     drawable.setBounds(0, 0, size, size)
     drawable.draw(Canvas(bitmap))
     val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
     val file = File(dir, "number_one_icon.png")
-    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val ok = FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     bitmap.recycle()
+    if (!ok || file.length() == 0L) throw IllegalStateException("icon PNG encoding failed")
     return file
 }
