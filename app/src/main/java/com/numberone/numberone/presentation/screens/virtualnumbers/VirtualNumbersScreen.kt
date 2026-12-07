@@ -115,7 +115,8 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var selectedService by remember { mutableStateOf<VirtualNumberService?>(null) }
     var selectedOperator by remember { mutableStateOf(AUTO_OPERATOR) }
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
-    var rentMode by remember { mutableStateOf(false) }
+    // Monthly subscription is the default tab; the customer can switch to temporary numbers at any time.
+    var rentMode by remember { mutableStateOf(true) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
 
     var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
