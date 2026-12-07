@@ -231,6 +231,8 @@ fun SupportChatScreen(onBack: () -> Unit) {
     val listState = rememberLazyListState()
     var messages by remember { mutableStateOf<List<SupportMessageDto>>(emptyList()) }
     var status by remember { mutableStateOf("open") }
+    // True from "start new conversation" until the first message is sent. While set, a stale "closed" from the poll is ignored.
+    var pinnedOpen by remember { mutableStateOf(false) }
     var adminOnline by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
@@ -243,7 +245,8 @@ fun SupportChatScreen(onBack: () -> Unit) {
             try {
                 val fresh = SupportDataSource.myMessages()
                 messages = fresh
-                status = SupportDataSource.myThreadStatus()
+                val serverStatus = SupportDataSource.myThreadStatus()
+                if (!pinnedOpen || serverStatus != "closed") status = serverStatus
                 adminOnline = SupportDataSource.adminOnline()
                 SupportDataSource.markCustomerRead(fresh.filter { it.sender_role == "admin" && !it.is_read }.map { it.id })
                 error = null
@@ -291,7 +294,10 @@ fun SupportChatScreen(onBack: () -> Unit) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(
-                                onClick = { status = "none" },
+                                onClick = {
+                                    pinnedOpen = true
+                                    status = "none"
+                                },
                                 colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.GoldMid, contentColor = Color.Black),
                                 shape = RoundedCornerShape(14.dp)
                             ) { Text(tr("بدء محادثة جديدة"), fontWeight = FontWeight.Bold) }
@@ -318,6 +324,7 @@ fun SupportChatScreen(onBack: () -> Unit) {
                                     SupportDataSource.sendAsCustomer(text)
                                     messages = SupportDataSource.myMessages()
                                     status = SupportDataSource.myThreadStatus()
+                                    pinnedOpen = false
                                     error = null
                                 } catch (e: Exception) {
                                     messages = messages.filterNot { it.id == pending.id }
