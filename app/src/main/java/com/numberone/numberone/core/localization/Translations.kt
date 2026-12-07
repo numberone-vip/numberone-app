@@ -1170,4 +1170,8 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
     "تأكيد الشراء" to "Confirm purchase",
     "جارٍ البحث عن الأرقام المتاحة..." to "Searching for available numbers...",
     "تعذر تحميل بيانات الدفع، حاول مرة أخرى لاحقاً" to "Could not load payment details, please try again later",
+    "مشاركة التطبيق" to "Share the app",
+    "شارك Number One مع أصدقائك" to "Share Number One with your friends",
+    "جرّب Number One: أرقام دولية وتفعيل تطبيقات في دقائق." to "Try Number One: international numbers and app verification in minutes.",
+    "مشاركة Number One" to "Share Number One"
 )

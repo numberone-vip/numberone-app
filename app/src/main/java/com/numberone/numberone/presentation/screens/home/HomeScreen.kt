@@ -46,6 +46,16 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.numberone.numberone.R
+import java.io.File
+import java.io.FileOutputStream
 
 private const val TAB_HOME = 0
 private const val TAB_CALLS = 1
@@ -294,6 +304,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
         ActionRow(tr("حالة الشبكة الصوتية"), if (caller.isNotBlank()) tr("متصلة ومفعّلة (Online)") else tr("جاهزة للاتصال الدولي — اضغط للفتح"), Icons.Filled.CheckCircle, { onOpenBuyNumber() })
         ActionRow(tr("الدعم الفني"), tr("تواصل مع فريق الدعم والمساعدة"), Icons.Filled.SupportAgent, { onNavigate(AppRoutes.SUPPORT) })
         ActionRow(tr("الإعدادات"), tr("اللغة، المظهر، والأمان"), Icons.Filled.Settings, { onNavigate(AppRoutes.SETTINGS) })
+        ShareAppRow()
         if (adminConfirmed) ActionRow(tr("لوحة الإدارة"), tr("إدارة نسب الربح والطلبات والإيداعات"), Icons.Filled.AdminPanelSettings, { onNavigate(AppRoutes.ADMIN) }, highlighted = true)
         TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text(tr("تسجيل الخروج"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
     }
@@ -329,4 +340,57 @@ private fun UnifiedLineNote() {
             }
         }
     }
+}
+
+/** Public site linked from the share message. */
+private const val SHARE_URL = "https://aclclouds.online"
+
+@Composable
+private fun ShareAppRow() {
+    val ctx = LocalContext.current
+    ActionRow(
+        tr("مشاركة التطبيق"),
+        tr("شارك Number One مع أصدقائك"),
+        Icons.Filled.Share,
+        { shareApp(ctx) }
+    )
+}
+
+/** Shares the launcher icon as a PNG with a promo text; falls back to text only if the image cannot be shared. */
+private fun shareApp(ctx: Context) {
+    val text = tr("جرّب Number One: أرقام دولية وتفعيل تطبيقات في دقائق.") + "\n" + SHARE_URL
+    val chooserTitle = tr("مشاركة Number One")
+    try {
+        val file = writeAppIcon(ctx)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.shareprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, text)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        ctx.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        runCatching { ctx.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
+/** Renders the official launcher icon into cacheDir/shared so FileProvider can serve it. */
+private fun writeAppIcon(ctx: Context): File {
+    val size = 512
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val drawable = ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
+        ?: throw IllegalStateException("launcher icon not found")
+    drawable.setBounds(0, 0, size, size)
+    drawable.draw(Canvas(bitmap))
+    val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+    val file = File(dir, "number_one_icon.png")
+    FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bitmap.recycle()
+    return file
 }
