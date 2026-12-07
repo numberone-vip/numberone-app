@@ -91,5 +91,8 @@ object ErrorMapper {
         return (server ?: raw.substringBefore("URL:").substringBefore("Headers:")).trim()
     }
 
+    private fun isHttp401(error: Throwable): Boolean =
+        error is ClientRequestException && error.response.status.value == 401
+
     private fun containsArabic(text: String): Boolean = text.any { it in '\u0600'..'\u06FF' }
 }

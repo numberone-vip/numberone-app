@@ -6,6 +6,7 @@ import com.google.firebase.messaging.FirebaseMessaging
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
