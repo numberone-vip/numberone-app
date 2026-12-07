@@ -107,13 +107,18 @@ fun MessagesTab(
 
     var composeOpen by remember { mutableStateOf(!initialRecipient.isNullOrBlank()) }
     var selectedFrom by remember(ownedNumbers) { mutableStateOf(ownedNumbers.firstOrNull()?.phoneNumber.orEmpty()) }
+    // Only messages of the selected custom number: outbound by from_number, inbound by to_number. Unknown numbers stay visible.
+    val scopedMessages = messages.filter { msg ->
+        val own = if (msg.direction == "in" || msg.direction == "inbound") msg.toNumber else msg.fromNumber
+        own.isNullOrBlank() || own == selectedFrom
+    }
     var toPhone by remember(initialRecipient) { mutableStateOf(initialRecipient.orEmpty()) }
     var smsText by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     // Conversation view: null = list of numbers, otherwise the number whose messages are open.
     var openThread: String? by rememberSaveable { mutableStateOf<String?>(null) }
-    val threads = messages
+    val threads = scopedMessages
         .groupBy { displayNumber(it.counterparty) }
         .toList()
         .sortedByDescending { (_, list) -> list.mapNotNull { parseInstantOrNull(it.createdAt) }.maxOrNull() ?: Instant.MIN }
@@ -131,7 +136,7 @@ fun MessagesTab(
         }
     }
     val threadMessages = openThread
-        ?.let { key -> messages.filter { displayNumber(it.counterparty) == key }.sortedBy { parseInstantOrNull(it.createdAt) ?: Instant.MAX } }
+        ?.let { key -> scopedMessages.filter { displayNumber(it.counterparty) == key }.sortedBy { parseInstantOrNull(it.createdAt) ?: Instant.MAX } }
         .orEmpty()
 
     val recipient = normalizeRecipient(toPhone)
