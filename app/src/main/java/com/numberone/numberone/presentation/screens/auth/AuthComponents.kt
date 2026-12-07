@@ -62,6 +62,9 @@ import com.numberone.numberone.R
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.components.warningColor
 import com.numberone.numberone.core.util.SupportContacts
+import com.numberone.numberone.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.launch
 import com.numberone.numberone.presentation.screens.support.GuestSupportDialog
 
 // ---------------------------------------------------------------------------
@@ -592,9 +595,94 @@ internal fun PasswordStrengthBar(palette: AuthPalette, password: String) {
 // Forgot password: account recovery goes through support (WhatsApp / Telegram)
 // ---------------------------------------------------------------------------
 
+/** Where the reset link sends the user. Must be listed under Supabase > Auth > URL Configuration. */
+private const val PASSWORD_RESET_REDIRECT_URL = "https://github.io"
+
 @Composable
 internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss: () -> Unit) {
-    GuestSupportDialog(initialEmail = email, onDismiss = onDismiss)
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(email) }
+    var sending by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = { if (!sending) onDismiss() },
+        containerColor = palette.card,
+        titleContentColor = palette.onCard,
+        textContentColor = palette.muted,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Text(
+                text = tr("نسيت كلمة المرور؟"),
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (sent) {
+                    Text(
+                        tr("أرسلنا رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني. افتح الرسالة واتبع التعليمات، وتفقّد مجلد الرسائل غير المرغوب فيها إن لم تجدها."),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Text(
+                        tr("أدخل بريدك الإلكتروني المسجّل وسنرسل إليك رابط إعادة التعيين."),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        label = { Text(tr("البريد الإلكتروني")) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    error?.let {
+                        Text(it, color = palette.danger, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (sent) {
+                TextButton(onClick = onDismiss) {
+                    Text(tr("إغلاق"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                TextButton(
+                    enabled = !sending && address.isNotBlank(),
+                    onClick = {
+                        sending = true
+                        error = null
+                        scope.launch {
+                            try {
+                                SupabaseClientProvider.client.auth.resetPasswordForEmail(
+                                    email = address.trim(),
+                                    redirectUrl = PASSWORD_RESET_REDIRECT_URL
+                                )
+                                sent = true
+                            } catch (e: Exception) {
+                                error = tr("تعذّر إرسال الرابط. تحقق من البريد وحاول مجدداً.")
+                            } finally {
+                                sending = false
+                            }
+                        }
+                    }
+                ) {
+                    Text(tr("إرسال"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        dismissButton = {
+            if (!sent) {
+                TextButton(onClick = onDismiss, enabled = !sending) {
+                    Text(tr("إلغاء"), color = palette.muted)
+                }
+            }
+        }
+    )
 }
 
 @Composable
