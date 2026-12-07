@@ -26,7 +26,7 @@ object SelfHealingEngine {
 
                 // 1. Auto-recover stuck audio mode when no call is active
                 val outboundActive = OutboundCallBusy.active
-                val inboundActive = InboundCallController.incomingCall.value != null
+                val inboundActive = InboundCallController.incoming.value != null
                 if (!outboundActive && !inboundActive) {
                     healStuckAudioMode(appContext)
                 }
