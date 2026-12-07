@@ -38,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.SupportDataSource
@@ -49,6 +48,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.Scaffold
+import com.numberone.numberone.core.components.NOTopBar
 
 // ---------------------------------------------------------------------------
 // Shared chat building blocks (also used by the admin inbox).
@@ -211,14 +213,11 @@ internal fun ChatComposer(draft: String, onDraft: (String) -> Unit, enabled: Boo
     }
 }
 
+
 // ---------------------------------------------------------------------------
-// Customer chat screen
+// Customer chat screen (full-screen Scaffold: top bar, scrolling timeline, bottom input)
 // ---------------------------------------------------------------------------
 
-/**
- * Live support chat for the customer. Refreshes every 2 seconds, sends presence heartbeats,
- * marks admin replies as read, and shows a "closed" state with a button to start a new conversation.
- */
 @Composable
 fun SupportChatScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -230,6 +229,7 @@ fun SupportChatScreen(onBack: () -> Unit) {
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // Live refresh every 2 seconds; admin replies are marked read; presence heartbeat every ~20 seconds.
     LaunchedEffect(Unit) {
         var tick = 0
         while (true) {
@@ -248,92 +248,111 @@ fun SupportChatScreen(onBack: () -> Unit) {
             delay(2_000)
         }
     }
+    // Keep the newest message in view whenever the timeline grows.
     LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+        // Index 0 is the welcome bubble; the last timeline entry is at index chatEntries(messages).size.
+        if (messages.isNotEmpty()) listState.animateScrollToItem(chatEntries(messages).size)
     }
 
-    NOScaffold(title = tr("الدعم الفني المباشر"), onBack = onBack) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
-                PresenceLine(online = adminOnline, onlineText = tr("متصل الآن"), offlineText = tr("غير متصل"))
-            }
-
-            if (messages.isEmpty()) {
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        tr("ابدأ محادثتك مع فريق الدعم، وسيصلك الرد هنا مباشرة."),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    items(chatEntries(messages), key = { it.key }) { entry ->
-                        ChatEntryView(entry) { it.sender_role == "user" }
-                    }
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Column {
+                NOTopBar(title = tr("الدعم الفني المباشر"), onBack = onBack)
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    PresenceLine(online = adminOnline, onlineText = tr("متصل الآن"), offlineText = tr("غير متصل"))
                 }
             }
-
-            error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp))
-            }
-
-            if (status == "closed") {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(tr("تم إغلاق المحادثة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
-                        Text(
-                            tr("يمكنك بدء محادثة جديدة في أي وقت."),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Button(
-                            onClick = { status = "none" },
-                            colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.GoldMid, contentColor = Color.Black),
-                            shape = RoundedCornerShape(14.dp)
-                        ) { Text(tr("بدء محادثة جديدة"), fontWeight = FontWeight.Bold) }
-                    }
+        },
+        bottomBar = {
+            Column(modifier = Modifier.imePadding()) {
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 14.dp))
                 }
-            } else {
-                ChatComposer(
-                    draft = draft,
-                    onDraft = { draft = it },
-                    enabled = !sending,
-                    onSend = {
-                        val text = draft.trim()
-                        draft = ""
-                        sending = true
-                        val pending = SupportMessageDto(
-                            id = "pending-${System.nanoTime()}",
-                            sender_role = "user",
-                            message_text = text,
-                            created_at = ""
-                        )
-                        messages = messages + pending
-                        scope.launch {
-                            try {
-                                SupportDataSource.sendAsCustomer(text)
-                                messages = SupportDataSource.myMessages()
-                                status = SupportDataSource.myThreadStatus()
-                                error = null
-                            } catch (e: Exception) {
-                                messages = messages.filterNot { it.id == pending.id }
-                                draft = text
-                                error = tr("تعذّر إرسال الرسالة. حاول مجدداً.")
-                            } finally {
-                                sending = false
-                            }
+                if (status == "closed") {
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(tr("تم إغلاق المحادثة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+                            Text(
+                                tr("يمكنك بدء محادثة جديدة في أي وقت."),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(
+                                onClick = { status = "none" },
+                                colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.GoldMid, contentColor = Color.Black),
+                                shape = RoundedCornerShape(14.dp)
+                            ) { Text(tr("بدء محادثة جديدة"), fontWeight = FontWeight.Bold) }
                         }
                     }
+                } else {
+                    ChatComposer(
+                        draft = draft,
+                        onDraft = { draft = it },
+                        enabled = !sending,
+                        onSend = {
+                            val text = draft.trim()
+                            draft = ""
+                            sending = true
+                            val pending = SupportMessageDto(
+                                id = "pending-${System.nanoTime()}",
+                                sender_role = "user",
+                                message_text = text,
+                                created_at = ""
+                            )
+                            messages = messages + pending
+                            scope.launch {
+                                try {
+                                    SupportDataSource.sendAsCustomer(text)
+                                    messages = SupportDataSource.myMessages()
+                                    status = SupportDataSource.myThreadStatus()
+                                    error = null
+                                } catch (e: Exception) {
+                                    messages = messages.filterNot { it.id == pending.id }
+                                    draft = text
+                                    error = tr("تعذّر إرسال الرسالة. حاول مجدداً.")
+                                } finally {
+                                    sending = false
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            item(key = "welcome") { WelcomeBubble() }
+            items(chatEntries(messages), key = { it.key }) { entry ->
+                ChatEntryView(entry) { it.sender_role == "user" }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeBubble() {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.widthIn(max = 290.dp)
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(tr("فريق الدعم"), style = MaterialTheme.typography.labelSmall, color = NumberOneColors.GoldLight)
+                Text(
+                    tr("مرحباً بك في الدعم الفني. اكتب استفسارك هنا وسنرد عليك في أقرب وقت."),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }

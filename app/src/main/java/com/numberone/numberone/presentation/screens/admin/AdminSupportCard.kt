@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
@@ -47,13 +50,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Admin support inbox. The list shows conversations newest first with the customer's email and an
- * unread badge. Opening one shows the bubble timeline, customer presence, a reply bar and a close button.
- * Refreshes every 2 seconds; the admin heartbeat keeps the "online" indicator accurate for customers.
+ * Admin support inbox: conversation list (newest first, unread badges) and, when opened, a real
+ * bubble timeline with customer presence, a gold send button and a close action. Refreshes every 2 seconds.
  */
 @Composable
 fun AdminSupportCard() {
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
     var threads by remember { mutableStateOf<List<SupportThreadDto>>(emptyList()) }
     var selectedId by remember { mutableStateOf<String?>(null) }
     var messages by remember { mutableStateOf<List<SupportMessageDto>>(emptyList()) }
@@ -62,7 +65,7 @@ fun AdminSupportCard() {
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // Inbox refresh + admin heartbeat.
+    // Inbox refresh every 2 seconds, plus the admin heartbeat.
     LaunchedEffect(Unit) {
         var tick = 0
         while (true) {
@@ -96,6 +99,11 @@ fun AdminSupportCard() {
         }
     }
 
+    // Keep the newest bubble in view.
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
     val selected = threads.firstOrNull { it.thread_id == selectedId }
 
     NOCard {
@@ -122,7 +130,7 @@ fun AdminSupportCard() {
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (selected.customer_email != null || selected.thread_user_id != null) {
+                    if (selected.thread_user_id != null) {
                         PresenceLine(online = customerOnline, onlineText = tr("العميل متصل الآن"), offlineText = tr("العميل غير متصل"))
                     }
                 }
@@ -143,7 +151,11 @@ fun AdminSupportCard() {
             }
             error?.let { Text(it, color = dangerColor(), style = MaterialTheme.typography.bodySmall) }
 
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Scrollable bubble timeline with a fixed height inside the card.
+            Column(
+                modifier = Modifier.fillMaxWidth().height(380.dp).verticalScroll(scrollState).padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 chatEntries(messages).forEach { entry ->
                     ChatEntryView(entry) { it.sender_role == "admin" }
                 }
@@ -184,11 +196,10 @@ fun AdminSupportCard() {
     }
 }
 
-/** One inbox row: avatar initial, customer email, last message, time and unread badge. */
+/** Inbox row: avatar initial, customer email, last message, time and unread badge. */
 @Composable
 private fun ThreadRow(t: SupportThreadDto, onClick: () -> Unit) {
     val title = t.customer_email ?: t.guest_email ?: t.thread_user_id.orEmpty()
-    val time = chatTimeOf(t.last_at)
     Row(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -208,7 +219,7 @@ private fun ThreadRow(t: SupportThreadDto, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(chatTimeOf(t.last_at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
