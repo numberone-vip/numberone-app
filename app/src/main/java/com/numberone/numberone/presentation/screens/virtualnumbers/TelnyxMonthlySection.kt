@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -43,7 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.localization.tr
@@ -207,6 +210,7 @@ fun TelnyxPurchaseDialog(
     onWalletRefresh: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val selectedMonths = remember { mutableIntStateOf(1) }
     val num = state.numberToBuy.value ?: return
 
     AlertDialog(
@@ -255,23 +259,11 @@ fun TelnyxPurchaseDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        tr("الاشتراك الشهري"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        String.format(Locale.US, "%.2f USDT", num.customerPrice),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        color = NumberOneColors.GoldMid
-                    )
-                }
+                TelnyxPlanSelector(
+                    monthlyPrice = num.customerPrice,
+                    selectedMonths = selectedMonths.intValue,
+                    onSelect = { selectedMonths.intValue = it }
+                )
 
                 Text(
                     tr("يشمل مكالمات صوتية واستقبال وإرسال رسائل SMS."),
@@ -293,7 +285,7 @@ fun TelnyxPurchaseDialog(
                     state.isBuying.value = true
                     scope.launch {
                         runCatching {
-                            TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = stableOrderKey)
+                            TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = stableOrderKey, months = selectedMonths.intValue)
                         }.onSuccess { res ->
                             if (res.ok || !res.phoneNumber.isNullOrBlank()) {
                                 state.numberToBuy.value = null
@@ -334,6 +326,104 @@ fun TelnyxPurchaseDialog(
             }
         }
     )
+}
+
+private data class TelnyxPlan(val months: Int, val discountPercent: Int, val title: String)
+
+private val TelnyxPlans = listOf(
+    TelnyxPlan(1, 0, "شهر واحد"),
+    TelnyxPlan(3, 10, "3 أشهر"),
+    TelnyxPlan(6, 15, "6 أشهر"),
+    TelnyxPlan(12, 20, "سنة كاملة")
+)
+
+/** Plan picker: each card shows the price before and after the automatic discount. */
+@Composable
+fun TelnyxPlanSelector(
+    monthlyPrice: Double,
+    selectedMonths: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            tr("مدة الاشتراك"),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Black,
+            color = NumberOneColors.GoldLight
+        )
+        TelnyxPlans.forEach { plan ->
+            val active = plan.months == selectedMonths
+            val before = monthlyPrice * plan.months
+            val after = before * (1 - plan.discountPercent / 100.0)
+            Surface(
+                onClick = { onSelect(plan.months) },
+                shape = RoundedCornerShape(18.dp),
+                color = if (active) NumberOneColors.GoldMid.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(
+                    if (active) 2.dp else 1.dp,
+                    if (active) NumberOneColors.GoldMid else MaterialTheme.colorScheme.outlineVariant
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (active) NumberOneColors.GoldMid else Color.Transparent,
+                        border = BorderStroke(2.dp, NumberOneColors.GoldMid),
+                        modifier = Modifier.size(20.dp)
+                    ) {}
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                tr(plan.title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Black
+                            )
+                            if (plan.discountPercent > 0) {
+                                Surface(shape = RoundedCornerShape(8.dp), color = NumberOneColors.GoldMid.copy(alpha = 0.2f)) {
+                                    Text(
+                                        "${tr("خصم")} ${plan.discountPercent}%",
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Black,
+                                        color = NumberOneColors.GoldLight
+                                    )
+                                }
+                            }
+                            if (plan.months == 12) {
+                                Text(tr("الأوفر"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = NumberOneColors.GoldMid)
+                            }
+                        }
+                        if (plan.discountPercent > 0) {
+                            Text(
+                                String.format(Locale.US, "%.2f USDT", before),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textDecoration = TextDecoration.LineThrough
+                            )
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            String.format(Locale.US, "%.2f USDT", after),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            color = NumberOneColors.GoldMid
+                        )
+                        Text(
+                            String.format(Locale.US, "%.2f / شهر", after / plan.months),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 fun LazyListScope.telnyxMonthlyItems(

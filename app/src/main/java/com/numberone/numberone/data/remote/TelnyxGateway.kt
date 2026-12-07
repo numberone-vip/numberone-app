@@ -67,11 +67,12 @@ object TelnyxClient {
             if (contains.isNotBlank()) put("contains", contains)
             if (numberType.isNotBlank()) put("number_type", numberType)
         }).body()
-    suspend fun orderNumber(cc: String, phone: String?, key: String): TelnyxOrderResult =
+    suspend fun orderNumber(cc: String, phone: String?, key: String, months: Int = 1): TelnyxOrderResult =
         sb.functions.invoke("telnyx-order", buildJsonObject {
             put("p_country_code", cc)
             if (!phone.isNullOrBlank()) put("p_phone_number", phone)
             put("p_idempotency_key", key)
+            put("p_months", months)
         }).body()
     suspend fun sendSms(fromNumber: String, toNumber: String, text: String): Result<Unit> = runCatching {
         val res = sb.functions.invoke(
