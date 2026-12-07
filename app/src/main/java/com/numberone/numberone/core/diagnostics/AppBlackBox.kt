@@ -22,8 +22,8 @@ object AppBlackBox {
     private const val MAX_QUEUE_SIZE = 100
     private const val DEDUP_WINDOW_MS = 15_000L
 
-    private const val SUPABASE_URL = "https://supabase.co"
-    private const val SUPABASE_KEY = "sb_publishable_OJhFHaNWnVPY-Sj1de4Usg_RIFs941D"
+    private const val SUPABASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co"
+    private const val SUPABASE_KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD"
 
     @Volatile
     private var appContext: Context? = null
@@ -125,8 +125,14 @@ object AppBlackBox {
             }
             conn.outputStream.use { it.write(jsonPayload.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
+            if (code !in 200..299) {
+                val err = runCatching { conn.errorStream?.bufferedReader()?.readText() }.getOrNull()
+                Log.e("AppBlackBox", "Supabase HTTP $code: $err")
+            }
             conn.disconnect()
             code in 200..299
+        }.onFailure {
+            Log.e("AppBlackBox", "Send failed: ${it.message}")
         }.getOrDefault(false)
     }
 }
