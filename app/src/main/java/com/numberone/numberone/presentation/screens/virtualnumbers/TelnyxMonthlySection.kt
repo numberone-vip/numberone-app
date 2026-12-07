@@ -46,6 +46,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOCard
@@ -328,16 +330,16 @@ fun TelnyxPurchaseDialog(
     )
 }
 
-private data class TelnyxPlan(val months: Int, val discountPercent: Int, val title: String)
+private data class TelnyxPlan(val months: Int, val discountPercent: Int, val title: String, val isBest: Boolean = false)
 
 private val TelnyxPlans = listOf(
     TelnyxPlan(1, 0, "شهر واحد"),
     TelnyxPlan(3, 10, "3 أشهر"),
     TelnyxPlan(6, 15, "6 أشهر"),
-    TelnyxPlan(12, 20, "سنة كاملة")
+    TelnyxPlan(12, 20, "سنة كاملة", isBest = true)
 )
 
-/** Plan picker: each card shows the price before and after the automatic discount. */
+/** Plan picker: prices before/after the automatic discount, savings in USDT, and a highlighted best-value plan. */
 @Composable
 fun TelnyxPlanSelector(
     monthlyPrice: Double,
@@ -346,83 +348,123 @@ fun TelnyxPlanSelector(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            tr("مدة الاشتراك"),
+            tr("اختر مدة الاشتراك"),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Black,
-            color = NumberOneColors.GoldLight
+            color = NumberOneColors.GoldLight,
+            maxLines = 1,
+            softWrap = false
         )
         TelnyxPlans.forEach { plan ->
             val active = plan.months == selectedMonths
             val before = monthlyPrice * plan.months
             val after = before * (1 - plan.discountPercent / 100.0)
+            val savings = before - after
+            val border = when {
+                plan.isBest -> Brush.horizontalGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid))
+                active -> Brush.horizontalGradient(listOf(NumberOneColors.GoldMid, NumberOneColors.GoldMid))
+                else -> Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.outlineVariant, MaterialTheme.colorScheme.outlineVariant))
+            }
             Surface(
                 onClick = { onSelect(plan.months) },
                 shape = RoundedCornerShape(18.dp),
-                color = if (active) NumberOneColors.GoldMid.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(
-                    if (active) 2.dp else 1.dp,
-                    if (active) NumberOneColors.GoldMid else MaterialTheme.colorScheme.outlineVariant
-                ),
+                color = if (active) NumberOneColors.GoldMid.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
+                border = BorderStroke(if (active || plan.isBest) 2.dp else 1.dp, border),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (active) NumberOneColors.GoldMid else Color.Transparent,
-                        border = BorderStroke(2.dp, NumberOneColors.GoldMid),
-                        modifier = Modifier.size(20.dp)
-                    ) {}
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column {
+                    if (plan.isBest) {
+                        Surface(color = NumberOneColors.GoldMid, modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                tr(plan.title),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Black
-                            )
-                            if (plan.discountPercent > 0) {
-                                Surface(shape = RoundedCornerShape(8.dp), color = NumberOneColors.GoldMid.copy(alpha = 0.2f)) {
-                                    Text(
-                                        "${tr("خصم")} ${plan.discountPercent}%",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Black,
-                                        color = NumberOneColors.GoldLight
-                                    )
-                                }
-                            }
-                            if (plan.months == 12) {
-                                Text(tr("الأوفر"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = NumberOneColors.GoldMid)
-                            }
-                        }
-                        if (plan.discountPercent > 0) {
-                            Text(
-                                String.format(Locale.US, "%.2f USDT", before),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textDecoration = TextDecoration.LineThrough
+                                tr("الخيار الأفضل"),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            String.format(Locale.US, "%.2f USDT", after),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black,
-                            color = NumberOneColors.GoldMid
-                        )
-                        Text(
-                            String.format(Locale.US, "%.2f / شهر", after / plan.months),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(
+                        modifier = Modifier.padding(14.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (active) NumberOneColors.GoldMid else Color.Transparent,
+                            border = BorderStroke(2.dp, NumberOneColors.GoldMid),
+                            modifier = Modifier.size(20.dp)
+                        ) {}
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    tr(plan.title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (plan.discountPercent > 0) DiscountChip(plan.discountPercent)
+                            }
+                            if (plan.discountPercent > 0) {
+                                Text(
+                                    "${tr("وفّرت")} ${String.format(Locale.US, "%.2f USDT", savings)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NumberOneColors.GoldLight,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                Text(
+                                    String.format(Locale.US, "%.2f USDT", before),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textDecoration = TextDecoration.LineThrough,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                String.format(Locale.US, "%.2f USDT", after),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Black,
+                                color = NumberOneColors.GoldMid,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Text(
+                                String.format(Locale.US, "%.2f / شهر", after / plan.months),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DiscountChip(percent: Int) {
+    Surface(shape = RoundedCornerShape(8.dp), color = NumberOneColors.GoldMid.copy(alpha = 0.2f)) {
+        Text(
+            "${tr("خصم")} $percent%",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Black,
+            color = NumberOneColors.GoldLight,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
