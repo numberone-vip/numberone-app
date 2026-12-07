@@ -21,9 +21,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the app alive while an inbound call rings or is connected.
- * It is started by the incoming-call push, so it only runs when a call actually exists.
- * It stops by itself once the call has ended.
+ * Keeps the app alive while an inbound call rings or is connected, and shows the
+ * full-screen incoming-call notification. It stops by itself once the call has ended.
  */
 class InboundCallService : Service() {
     private var scope: CoroutineScope? = null
@@ -32,17 +31,23 @@ class InboundCallService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // The backend sends ACTION_END when the caller hangs up (or the call was answered
-        // elsewhere). Stop immediately instead of waiting for the timeout.
         ensureChannel()
-        // Must be called on every start, including ACTION_END, because the service was started
-        // with startForegroundService and Android requires startForeground() within 5 seconds.
-        ServiceCompat.startForeground(
-            this,
-            NOTIFICATION_ID,
-            buildNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
-        )
+
+        // Android requires startForeground() within 5 seconds of startForegroundService().
+        // It is called on every start, including ACTION_END. If it fails (for example the
+        // phone-call foreground permission is missing), stop instead of crashing the app.
+        val started = runCatching {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                buildNotification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+            )
+        }.isSuccess
+        if (!started) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         if (intent?.action == ACTION_END) {
             InboundCallController.endCurrent()
@@ -53,8 +58,7 @@ class InboundCallService : Service() {
         if (scope == null) {
             val sc = CoroutineScope(SupervisorJob() + Dispatchers.Main)
             scope = sc
-            // Safety net: if no INVITE arrives (for example the SIP line was not registered in
-            // time and Telnyx answered 480), do not keep the foreground notification forever.
+            // Safety net: if no INVITE arrives in time, do not keep the notification forever.
             sc.launch {
                 delay(NO_CALL_TIMEOUT_MS)
                 if (!sawCall) stopSelf()
@@ -137,9 +141,12 @@ class InboundCallService : Service() {
         private const val REQ_ANSWER = 2
         private const val REQ_DECLINE = 3
 
-        /** Starts the service in the foreground for a ringing call. */
-        fun start(context: Context) {
+        /**
+         * Starts the service for a ringing call. Returns false when Android refuses the start
+         * (background restrictions), so the caller can record it instead of crashing.
+         */
+        fun start(context: Context): Boolean = runCatching {
             context.startForegroundService(Intent(context, InboundCallService::class.java))
-        }
+        }.isSuccess
     }
 }

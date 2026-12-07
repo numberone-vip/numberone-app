@@ -37,14 +37,33 @@ object InboundCallController {
     private var appContext: Context? = null
     private var ringtone: Ringtone? = null
 
+    /**
+     * Reports whether an outbound call is active. While it returns true, an incoming INVITE is
+     * answered with 486 Busy. Defaults to false; the outbound side can set it with
+     * [setOutboundBusyProvider]. Audio mode is deliberately not used for this check, because a
+     * stale audio mode from any app would reject every incoming call.
+     */
+    @Volatile private var outboundBusy: () -> Boolean = { false }
+
+    fun setOutboundBusyProvider(provider: () -> Boolean) {
+        outboundBusy = provider
+    }
+
     private val listener = object : InboundSipEngine.Listener {
         override fun onRegistration(phoneNumber: String, registered: Boolean, detail: String?) {
-            // Registration status is internal for now; the overlay only reacts to calls.
+            android.util.Log.d("INBOUND_BLACKBOX", "INBOUND_SIP", "reg=$registered ($phoneNumber)", detail)
         }
 
         override fun onIncoming(call: InboundSipEngine.InboundCall) {
             _incoming.value = Ui(call.callId, call.phoneNumber, call.fromNumber, connected = false)
-            appContext?.let { startRingtone(it) }
+            val app = appContext ?: return
+            startRingtone(app)
+            // Without this, a backgrounded app never shows the call: the service posts the
+            // full-screen incoming-call notification. Android may refuse the start from the
+            // background; that is recorded so it can be diagnosed.
+            if (!InboundCallService.start(app)) {
+                android.util.Log.d("INBOUND_BLACKBOX", "INBOUND_SVC", "service_start_refused", "callId=${call.callId}")
+            }
         }
 
         override fun onConnected(callId: String) {
@@ -70,13 +89,17 @@ object InboundCallController {
             if (engine != null) return
             val app = context.applicationContext
             appContext = app
-            val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val sc = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             scope = sc
-            val eng = InboundSipEngine(sc, listener) { audio.mode != AudioManager.MODE_NORMAL }
+            val eng = InboundSipEngine(sc, listener) { outboundBusy() }
             engine = eng
             sc.launch {
                 val lines = runCatching { InboundNumbersRepository.lines() }.getOrDefault(emptyList())
+                android.util.Log.d("INBOUND_BLACKBOX", 
+                    "INBOUND_BOOT",
+                    "lines_count=${lines.size}",
+                    lines.joinToString { "${it.phoneNumber}@${it.domain}" }
+                )
                 if (lines.isNotEmpty()) eng.start(lines)
             }
         }
@@ -84,6 +107,7 @@ object InboundCallController {
 
     /** Stops registration and clears any ringing call. Call on sign-out. */
     fun stop() {
+        val hadCall = _incoming.value != null
         synchronized(lock) {
             engine?.stop()
             engine = null
@@ -92,7 +116,7 @@ object InboundCallController {
         }
         stopRingtone()
         _incoming.value = null
-        appContext?.let { setInCommunication(false) }
+        if (hadCall) setInCommunication(false)
     }
 
     /** Answers the ringing call. The caller must have the microphone permission. */

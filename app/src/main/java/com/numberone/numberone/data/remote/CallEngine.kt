@@ -9,6 +9,7 @@ import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.*
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.core.util.DeviceId
+import com.numberone.numberone.calls.inbound.InboundCallController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +50,11 @@ class CallUiState {
     val isActive: Boolean get() = phase == CallPhase.ACTIVE
 }
 
+/** Thread-safe busy flag: true while an outbound call is in progress. Written on Main, read from any thread. */
+object OutboundCallBusy {
+    @Volatile var active: Boolean = false
+}
+
 /**
  * Owns the call lifecycle: start, answer, settle and hang-up.
  * Settlement runs on its own scope so it finishes even if the screen was left mid-call.
@@ -63,6 +69,11 @@ class CallEngine(
 ) {
     private val bg = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val prefs get() = ctx.getSharedPreferences(CALL_PREFS, Context.MODE_PRIVATE)
+
+    init {
+        // Lets inbound calls get 486 Busy while an outbound call is active.
+        InboundCallController.setOutboundBusyProvider { OutboundCallBusy.active }
+    }
 
     fun loadLogs() {
         state.localLogs = prefs.getStringSet("list", emptySet())?.toList()?.sortedDescending().orEmpty()
@@ -85,6 +96,7 @@ class CallEngine(
         state.dial = clean
         state.endedSummary = null
         state.phase = CallPhase.CONNECTING
+        OutboundCallBusy.active = true
         state.elapsedSec = 0
         state.maxSecServer = 0
         state.activeDest = clean
@@ -181,6 +193,7 @@ class CallEngine(
         sipEngine.stopCall()
         CallForegroundService.stop(ctx)
         state.phase = CallPhase.IDLE
+        OutboundCallBusy.active = false
         state.muted = false
         state.speaker = false
         state.elapsedSec = 0
