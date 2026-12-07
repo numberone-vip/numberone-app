@@ -73,6 +73,8 @@ class InboundSipEngine(
         @Volatile var registered = false
         @Volatile var localIp = ""
         @Volatile var localPort = 0
+        @Volatile var publicIp = ""
+        @Volatile var publicPort = 0
         @Volatile var cseq = 1
         @Volatile var authAttempts = 0
         val fromTag = Random.nextInt(100000, 999999).toString()
@@ -218,6 +220,8 @@ class InboundSipEngine(
         ssl.soTimeout = 0
         reg.localIp = ssl.localAddress.hostAddress ?: ""
         reg.localPort = ssl.localPort
+        reg.publicIp = ""
+        reg.publicPort = 0
         reg.socket = ssl
     }
 
@@ -226,6 +230,9 @@ class InboundSipEngine(
         val uri = "sip:${reg.line.domain}"
         val user = reg.line.username
         val auth = challenge?.let { digestHeader(reg, it, status, "REGISTER", uri) }
+        // Contact uses the public address Telnyx saw (Via received/rport) once known; otherwise the local address.
+        val contactIp = if (reg.publicIp.isNotEmpty()) reg.publicIp else reg.localIp
+        val contactPort = if (reg.publicPort > 0) reg.publicPort else reg.localPort
         val text = buildString {
             append("REGISTER $uri SIP/2.0\r\n")
             append("Via: SIP/2.0/TLS ${reg.localIp}:${reg.localPort};rport;branch=z9hG4bK${digits()}\r\n")
@@ -234,7 +241,8 @@ class InboundSipEngine(
             append("To: <sip:$user@${reg.line.domain}>\r\n")
             append("Call-ID: ${reg.callId}\r\n")
             append("CSeq: $cseq REGISTER\r\n")
-            append("Contact: <sip:$user@${reg.localIp}:${reg.localPort};transport=tls>\r\n")
+            append("Contact: <sip:$user@$contactIp:$contactPort;transport=tls>\r\n")
+            append("X-Telnyx-Username: $user\r\n")
             append("Expires: $REGISTER_EXPIRES_S\r\n")
             auth?.let { append("$it\r\n") }
             append("User-Agent: NumberOne\r\n")
@@ -284,9 +292,17 @@ class InboundSipEngine(
                 listener.onRegistration(reg.line.phoneNumber, true, null)
             }
             (code == 401 || code == 407) && reg.authAttempts < 2 -> {
+                // First challenge: learn our public address from Via (received / rport) before answering.
+                captureReceivedAddress(reg, msg)
                 reg.authAttempts++
                 val challenge = msg.header(if (code == 407) "proxy-authenticate" else "www-authenticate").orEmpty()
                 sendRegister(reg, challenge, code)
+            }
+            code == 401 || code == 407 -> {
+                // Authentication retries are used up: report it clearly and let the reconnect loop try again.
+                reg.registered = false
+                listener.onRegistration(reg.line.phoneNumber, false, "auth_failed_$code")
+                throw IOException("auth rejected $code after ${reg.authAttempts} attempts")
             }
             code >= 300 -> {
                 reg.registered = false
@@ -294,6 +310,15 @@ class InboundSipEngine(
                 throw IOException("register rejected $code")
             }
         }
+    }
+
+        /** Reads received= and rport= from the top Via of a response and stores them as this device's public address. */
+    private fun captureReceivedAddress(reg: Registration, msg: SipMessage) {
+        val via = msg.allHeaders("via").firstOrNull() ?: return
+        val received = Regex("""received=([0-9A-Fa-f:.]+)""").find(via)?.groupValues?.get(1)
+        val rport = Regex("""rport=(\d+)""").find(via)?.groupValues?.get(1)?.toIntOrNull()
+        if (!received.isNullOrEmpty()) reg.publicIp = received
+        if (rport != null && rport > 0) reg.publicPort = rport
     }
 
     // ---------------------------------------------------------------- requests
