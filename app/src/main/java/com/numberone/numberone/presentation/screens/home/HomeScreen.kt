@@ -127,7 +127,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(padding), beyondViewportPageCount = 1) { page ->
             when (page) {
                 TAB_HOME -> DashboardTab(vm, userEmail, telnyxOffer, selectedCaller, engagementVm?.unreadCount ?: 0, welcomeGift = welcomeGift, trialReason = trialReason, onTrialUnlocked = { trialReason = "ok"}, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { selectedCaller = it; goTo(TAB_CALLS) }, onNavigate) { vm.loadDashboard(); refreshTelnyx() }
-                TAB_CALLS -> CallsTab(pendingDial, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }, { onNavigate(AppRoutes.WALLET) }, pendingDial) { vm.loadDashboard(); refreshTelnyx() }
+                TAB_CALLS -> CallsTab(telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }, { onNavigate(AppRoutes.WALLET) }, pendingDial) { vm.loadDashboard(); refreshTelnyx() }
                 TAB_MESSAGES -> MessagesTab(telnyxOffer, telnyxActivity, composeRecipient, { composeRecipient = null }, { onNavigate(AppRoutes.SMS_INBOX) }) { vm.loadDashboard(); refreshTelnyx() }
                 else -> AccountTab(vm, engagementVm, userEmail, isAdmin, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, onNavigate, onLogout)
             }
