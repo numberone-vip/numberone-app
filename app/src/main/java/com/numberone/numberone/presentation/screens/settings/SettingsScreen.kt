@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.numberone.numberone.ThemeMode
+import com.numberone.numberone.ThemeModeState
 import com.numberone.numberone.core.components.InitialAvatar
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.components.NOScaffold
@@ -50,7 +52,9 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
 
     val prefs = AppContainer.appPreferences
     val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
-    val theme by prefs.appTheme.collectAsState(initial = "dark")
+    val storedTheme by prefs.appTheme.collectAsState(initial = null)
+    // Same source MainActivity uses, so the highlighted chip always matches the real theme.
+    val themeMode = ThemeModeState.current ?: ThemeMode.fromKey(storedTheme)
 
     // Live status of the three system permissions: each button shows a check mark once it is active.
     val setup by rememberSetupStatus()
@@ -105,10 +109,18 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
         NOCard {
             SectionTitle(tr("المظهر"), tr("اختر الوضع الأنسب لعينيك"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system" to tr("حسب الجهاز"), "light" to tr("فاتح"), "dark" to tr("داكن")).forEach { (value, label) ->
+                listOf(
+                    ThemeMode.SYSTEM to tr("حسب الجهاز"),
+                    ThemeMode.LIGHT to tr("فاتح"),
+                    ThemeMode.DARK to tr("داكن")
+                ).forEach { (mode, label) ->
                     FilterChip(
-                        selected = theme == value,
-                        onClick = { scope.launch { prefs.setTheme(value) } },
+                        selected = themeMode == mode,
+                        onClick = {
+                            // Apply instantly app-wide, then persist for the next launch.
+                            ThemeModeState.current = mode
+                            scope.launch { prefs.setTheme(mode.key) }
+                        },
                         label = { Text(label) }
                     )
                 }
@@ -213,4 +225,3 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
         }
     }
 }
-

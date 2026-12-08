@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -49,6 +50,46 @@ private val NumberOneDarkColorScheme = darkColorScheme(
     onErrorContainer = NumberOneColors.OnErrorContainer
 )
 
+// Royal Ivory: pearl/ivory page, warm-white cards, deep warm ink, antique-gold accents.
+// Gold text and buttons use the deeper Bronze/RoyalGold tones so they stay readable on ivory.
+private val NumberOneLightColorScheme = lightColorScheme(
+    primary = NumberOneColors.Bronze,
+    onPrimary = NumberOneColors.WarmWhite,
+    primaryContainer = NumberOneColors.SchemeLightPrimaryContainer,
+    onPrimaryContainer = NumberOneColors.SchemeLightOnPrimaryContainer,
+    inversePrimary = NumberOneColors.Champagne,
+    secondary = NumberOneColors.RoyalGold,
+    onSecondary = NumberOneColors.WarmWhite,
+    secondaryContainer = NumberOneColors.SchemeLightSecondaryContainer,
+    onSecondaryContainer = NumberOneColors.SchemeLightOnSecondaryContainer,
+    tertiary = NumberOneColors.EmeraldDeep,
+    onTertiary = NumberOneColors.WarmWhite,
+    tertiaryContainer = NumberOneColors.LightEmeraldContainer,
+    onTertiaryContainer = NumberOneColors.LightOnEmeraldContainer,
+    background = NumberOneColors.LightBackground,
+    onBackground = NumberOneColors.LightInk,
+    surface = NumberOneColors.LightSurface,
+    onSurface = NumberOneColors.LightInk,
+    surfaceVariant = NumberOneColors.LightSurfaceHigh,
+    onSurfaceVariant = NumberOneColors.LightMutedText,
+    surfaceTint = NumberOneColors.GoldMid,
+    inverseSurface = NumberOneColors.SchemeLightInverseSurface,
+    inverseOnSurface = NumberOneColors.SchemeLightInverseOnSurface,
+    surfaceBright = NumberOneColors.LightSurface,
+    surfaceDim = NumberOneColors.LightSurfaceHighest,
+    surfaceContainerLowest = NumberOneColors.WarmWhite,
+    surfaceContainerLow = NumberOneColors.LightSurfaceLow,
+    surfaceContainer = NumberOneColors.LightSurface,
+    surfaceContainerHigh = NumberOneColors.LightSurfaceHigh,
+    surfaceContainerHighest = NumberOneColors.LightSurfaceHighest,
+    outline = NumberOneColors.SchemeLightOutline,
+    outlineVariant = NumberOneColors.LightBorder,
+    error = NumberOneColors.LightError,
+    onError = NumberOneColors.WarmWhite,
+    errorContainer = NumberOneColors.LightErrorContainer,
+    onErrorContainer = NumberOneColors.LightOnErrorContainer
+)
+
 // Generous, soft radii for a premium feel
 private val NumberOneShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
@@ -60,15 +101,19 @@ private val NumberOneShapes = Shapes(
 
 @Composable
 fun NumberOneTheme(
-    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = true, // kept for callers; the app is dark only
+    darkTheme: Boolean = true,
     isArabic: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    // Set before the content composes so shared gradients match this frame's scheme (no flash).
+    if (NumberOneThemeState.isDark != darkTheme) NumberOneThemeState.isDark = darkTheme
+
+    val colorScheme = if (darkTheme) NumberOneDarkColorScheme else NumberOneLightColorScheme
     val layoutDirection = if (isArabic) LayoutDirection.Rtl else LayoutDirection.Ltr
 
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         MaterialTheme(
-            colorScheme = NumberOneDarkColorScheme,
+            colorScheme = colorScheme,
             typography = getNumberOneTypography(isArabic),
             shapes = NumberOneShapes,
             content = content

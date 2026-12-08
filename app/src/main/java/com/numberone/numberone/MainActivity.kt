@@ -1,16 +1,21 @@
 package com.numberone.numberone
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -26,6 +31,27 @@ import com.numberone.numberone.notifications.SmsNotifications
 import com.numberone.numberone.presentation.navigation.AppNavGraph
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** App appearance chosen in Settings. [key] is the value stored in preferences. */
+enum class ThemeMode(val key: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark");
+
+    companion object {
+        fun fromKey(key: String?): ThemeMode = values().firstOrNull { it.key == key } ?: SYSTEM
+    }
+}
+
+/**
+ * Process-wide observable theme choice. Settings writes it on tap, so the whole app recomposes
+ * instantly without waiting for the preferences write/read round-trip; the stored value is
+ * still persisted and seeds this state on the next launch.
+ */
+object ThemeModeState {
+    /** Null until the user picks a mode in this session or the stored value is loaded. */
+    var current by mutableStateOf<ThemeMode?>(null)
+}
 
 /**
  * Runtime permissions and special system settings (notifications, microphone, contacts, battery,
@@ -63,12 +89,29 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val language by AppContainer.appPreferences.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
-            val theme by AppContainer.appPreferences.appTheme.collectAsState(initial = "system")
-            val dark = when (theme) {
-                "dark" -> true
-                "light" -> false
-                else -> isSystemInDarkTheme()
+
+            // Stored theme (null until read). Sync it into the shared state whenever it changes.
+            val storedTheme by AppContainer.appPreferences.appTheme.collectAsState(initial = null)
+            LaunchedEffect(storedTheme) {
+                storedTheme?.let { ThemeModeState.current = ThemeMode.fromKey(it) }
             }
+            val themeMode = ThemeModeState.current ?: ThemeMode.fromKey(storedTheme)
+            val systemDark = isSystemInDarkTheme()
+            val dark = when (themeMode) {
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+                ThemeMode.SYSTEM -> systemDark
+            }
+
+            // Keep status/navigation bar icons readable when the theme flips.
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark }
+                )
+                onDispose { }
+            }
+
             SideEffect { AppStrings.language = language }
             LaunchedEffect(Unit) { AppAlertMonitor.checkAndNotify(this@MainActivity) }
             val introSeen by AppContainer.appPreferences.introSeen.collectAsState(initial = null)
@@ -87,5 +130,10 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        val LIGHT_SCRIM = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)
+        val DARK_SCRIM = Color.argb(0x80, 0x1B, 0x1B, 0x1B)
     }
 }
