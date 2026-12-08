@@ -719,7 +719,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "أرسل المبلغ الظاهر بالضبط، فهو ما يربط تحويلك بطلبك" to "Send the exact amount shown; it is what links your transfer to your request",
         "أرسل المبلغ بالضبط كما يظهر، عبر شبكة BEP20، ثم اضغط «تحقق من الإيداع»." to "Send the exact amount as shown, over the BEP20 network, then tap \"Verify deposit\".",
         "أرسل تنبيهاً فورياً لجميع العملاء أو لعميل محدد" to "Send an instant notification to all customers or a specific customer",
-        "أرقام تفعيل فورية" to "Instant activation numbers",
+        "أرقام مؤقتة للتطبيقات" to "Instant activation numbers",
         "أرقام حقيقية مخصصة لك وحدك تقبلها المنصات الحساسة مثل فيسبوك." to "Dedicated real numbers only for you, accepted by sensitive platforms such as Facebook.",
         "أرقام خاصة دائمة (VIP)" to "Permanent VIP numbers",
         "أرقام فورية بلمسة واحدة" to "Instant numbers with one tap",

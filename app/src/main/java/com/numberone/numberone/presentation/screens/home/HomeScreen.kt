@@ -186,7 +186,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                     modifier = Modifier.weight(1f).fillMaxHeight()
                 )
                 LuxuryActionCard(
-                    title = tr("أرقام تفعيل فورية"),
+                    title = tr("أرقام مؤقتة للتطبيقات"),
                     subtitle = tr("رمزك يصل خلال ثوانٍ"),
                     icon = Icons.Filled.Bolt,
                     onClick = { VirtualNumbersLaunch.openTemporary(); onNavigate(AppRoutes.VIRTUAL_NUMBERS) },
