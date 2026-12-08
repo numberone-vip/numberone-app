@@ -335,6 +335,7 @@ class InboundSipEngine(
     }
 
     private fun onInvite(reg: Registration, msg: SipMessage) {
+        AppBlackBox.record("INBOUND_INVITE", "invite_received", "from=\${msg.header("from")}")
         val callId = msg.header("call-id").orEmpty()
         if (callId.isEmpty()) {
             reply(reg, msg, 400, "Bad Request", null)

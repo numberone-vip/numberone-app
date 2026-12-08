@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.numberone.numberone.core.log.AppLog
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
 import io.github.jan.supabase.auth.auth
@@ -37,6 +38,7 @@ object PushTokenRegistrar {
         } catch (e: Throwable) {
             // Firebase unavailable or delayed: never crash, but record why.
             AppLog.warn("Push", "push registration skipped", e)
+            AppBlackBox.record("PUSH_REG_ERR", "fetch_token_failed", e.message)
         }
     }
 
@@ -71,7 +73,8 @@ object PushTokenRegistrar {
                     prefs(context).edit().remove(KEY_PENDING_TOKEN).apply()
                 }
             }
-            .onFailure { AppLog.warn("Push", "device token registration failed", it) }
+            .onSuccess { AppBlackBox.record("PUSH_REG_OK", "token_registered", "len=\${token.length}") }
+            .onFailure { AppLog.warn("Push", "device token registration failed", it); AppBlackBox.record("PUSH_REG_ERR", "api_register_failed", it.message) }
     }
 
     private suspend fun fetchToken(): String? = withTimeoutOrNull(TOKEN_TIMEOUT_MS) {
