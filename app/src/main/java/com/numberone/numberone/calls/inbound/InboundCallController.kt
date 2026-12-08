@@ -172,7 +172,7 @@ object InboundCallController {
             appContext = app
             val sc = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             scope = sc
-            val eng = InboundSipEngine(sc, listener, appContext = app) { outboundBusy() || CallForegroundService.isActive }
+            val eng = InboundSipEngine(scope = sc, listener = listener, isBusy = { outboundBusy() || CallForegroundService.isActive }, appContext = app)
             engine = eng
             sc.launch {
                 val lines = runCatching { InboundNumbersRepository.lines() }.getOrDefault(emptyList())
