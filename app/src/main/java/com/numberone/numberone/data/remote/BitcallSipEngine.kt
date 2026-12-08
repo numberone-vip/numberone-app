@@ -49,6 +49,8 @@ class BitcallSipEngine {
 
     /** Give up if the callee never answers and the network sends no final response. */
     private val INVITE_TIMEOUT_MS = 45_000L
+    /** Send a silence packet when nothing has gone out for this long, to keep NAT and VPN mappings open. */
+    private val RTP_KEEPALIVE_MS = 15_000L
 
     val muted = AtomicBoolean(false)
 
@@ -77,6 +79,10 @@ class BitcallSipEngine {
         @Volatile var mediaStarted = false
         @Volatile var lastSipStatus: String = ""
         @Volatile var activeTransport: String = "TLS"
+        /** Where RTP is sent. Starts at the SDP address and follows the source of received packets (symmetric RTP). */
+        @Volatile var mediaAddr: InetAddress? = null
+        @Volatile var mediaPort = 0
+        @Volatile var lastRtpSentMs = 0L
         val localTag = Random.nextInt(100000, 999999).toString()
     }
 
@@ -625,11 +631,14 @@ private fun viaLine(s: CallSession, branch: String) =
         val media = s.media ?: return
         s.mediaStarted = true
         s.payloadType = payloadType
-        scope.launch(Dispatchers.IO) { sendRtp(s, media, addr, port, payloadType) }
+        s.mediaAddr = addr
+        s.mediaPort = port
+        scope.launch(Dispatchers.IO) { sendRtp(s, media, payloadType) }
         scope.launch(Dispatchers.IO) { receiveRtp(s, media, payloadType) }
+        scope.launch(Dispatchers.IO) { rtpKeepAlive(s, media, payloadType) }
     }
 
-    private fun sendRtp(s: CallSession, media: DatagramSocket, dst: InetAddress, dstPort: Int, pt: Int) {
+    private fun sendRtp(s: CallSession, media: DatagramSocket, pt: Int) {
         val minRec = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
         val rec = runCatching {
             AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minRec)
@@ -657,7 +666,12 @@ private fun viaLine(s: CallSession, branch: String) =
                 for (i in 0 until 160) {
                     pkt[12 + i] = if (muted.get()) silenceFor(pt) else encode(pt, pcm[i])
                 }
-                runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, dstPort)) }
+                val dst = s.mediaAddr
+                if (dst != null) {
+                    // 160 samples at 8 kHz = 20 ms; 12-byte header + 160 bytes = 172 bytes, well under the MTU.
+                    runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, s.mediaPort)) }
+                    s.lastRtpSentMs = System.currentTimeMillis()
+                }
                 seq = (seq + 1) and 0xFFFF
                 ts += 160
             }
@@ -692,6 +706,12 @@ private fun viaLine(s: CallSession, branch: String) =
                     if (p.length <= payloadOffset) continue
                     // Ignore packets for a codec other than the one negotiated.
                     if ((rcvBuf[1].toInt() and 0x7F) != pt) continue
+                    // Symmetric RTP: follow the address the audio really comes from (NAT or VPN rebinding).
+                    val src: InetAddress? = p.address
+                    if (src != null && p.port > 0 && (s.mediaAddr != src || s.mediaPort != p.port)) {
+                        s.mediaAddr = src
+                        s.mediaPort = p.port
+                    }
             if (!s.answered) stopRing()
                     val seqNo = ((rcvBuf[2].toInt() and 0xFF) shl 8) or (rcvBuf[3].toInt() and 0xFF)
                     for (frame in jitter.push(seqNo, rcvBuf.copyOfRange(payloadOffset, p.length))) {
@@ -711,6 +731,22 @@ private fun viaLine(s: CallSession, branch: String) =
             }
         } finally {
             runCatching { track.stop(); track.release() }
+        }
+    }
+
+    /** RTP keep-alive: silence whenever nothing was sent for a while, so NAT and VPN mappings stay open. */
+    private suspend fun rtpKeepAlive(s: CallSession, media: DatagramSocket, pt: Int) {
+        val pkt = ByteArray(172)
+        pkt[0] = 0x80.toByte()
+        pkt[1] = pt.toByte()
+        java.util.Arrays.fill(pkt, 12, pkt.size, silenceFor(pt))
+        while (s.active) {
+            delay(RTP_KEEPALIVE_MS)
+            if (!s.active) break
+            if (System.currentTimeMillis() - s.lastRtpSentMs < RTP_KEEPALIVE_MS) continue
+            val dst = s.mediaAddr ?: continue
+            runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, s.mediaPort)) }
+            s.lastRtpSentMs = System.currentTimeMillis()
         }
     }
 
