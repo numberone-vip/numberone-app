@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
@@ -667,11 +668,17 @@ private fun RoyalNumberCard(number: TelnyxAvailableNumber, flag: String, onBuy: 
                 ) {
                     Box(contentAlignment = Alignment.Center) { Text(flag, style = MaterialTheme.typography.titleLarge) }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // The number is the star of the card: bold, large, with air between the digits.
                     Text(
-                        number.phoneNumber,
-                        style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr),
-                        fontWeight = FontWeight.Black,
+                        text = number.phoneNumber,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            textDirection = TextDirection.Ltr,
+                            fontSize = 25.sp,
+                            lineHeight = 32.sp,
+                            letterSpacing = 1.sp
+                        ),
+                        fontWeight = FontWeight.Bold,
                         color = NumberOneColors.GoldLight,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

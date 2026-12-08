@@ -284,9 +284,13 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     val currentQuote = quote
     val availableOperators = currentQuote?.operators.orEmpty().filter { it.availableQty > 0 }
-    val bestOperator = availableOperators.maxByOrNull { it.successRate }
+    // Automatic choice = the cheapest route that is in stock; ties go to the higher success rate.
+    val cheapestOperator = availableOperators.minWithOrNull(
+        compareBy<VirtualNumberOperator> { currentQuote?.finalPrice(it) ?: Double.MAX_VALUE }
+            .thenByDescending { it.successRate }
+    )
     val chosenOperator = if (selectedOperator == AUTO_OPERATOR) {
-        bestOperator
+        cheapestOperator
     } else {
         availableOperators.firstOrNull { it.name == selectedOperator }
     }
@@ -430,7 +434,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                                     action = {
                                         val requestId = pendingRequestId
                                             ?: UUID.randomUUID().toString().also { pendingRequestId = it }
-                                        if (rentMode) repository.purchaseRent(country.countryCode, rentHours, requestId) else repository.purchase(country.countryCode, service.code, if (selectedOperator == AUTO_OPERATOR) AUTO_OPERATOR else operator.name, requestId)
+                                        if (rentMode) repository.purchaseRent(country.countryCode, rentHours, requestId) else repository.purchase(country.countryCode, service.code, operator.name, requestId)
                                     },
                                     successMessage = tr("تم شراء الرقم وخصم المبلغ من المحفظة"),
                                     afterSuccess = { pendingRequestId = null }

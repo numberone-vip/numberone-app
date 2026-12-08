@@ -239,7 +239,10 @@ fun CallsTab(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (state.localLogs.isEmpty() && calls.isEmpty()) {
+                            // The same call can be stored locally and on the server: each call is shown once.
+                            val localRows = state.localLogs.distinctBy { it.split("|").take(2) }
+                            val serverRows = calls.distinctBy { Triple(it.createdAt, it.description, it.amount) }
+                            if (localRows.isEmpty() && serverRows.isEmpty()) {
                                 item {
                                     NOCard {
                                         Text(
@@ -250,26 +253,27 @@ fun CallsTab(
                                     }
                                 }
                             }
-                            items(state.localLogs) { raw ->
+                            items(localRows) { raw ->
                                 val parts = raw.split("|")
                                 val time = parts.getOrNull(0).orEmpty()
                                 val num = parts.getOrNull(1).orEmpty()
                                 val sec = parts.getOrNull(2)?.toIntOrNull() ?: 0
                                 val cost = parts.getOrNull(3).orEmpty()
-                                val durationText = if (sec > 0) formatTimer(sec) else tr("لم تُجب")
-                                val costText = if (cost.isNotBlank()) " • $cost USDT" else ""
+                                val status = if (sec > 0) tr("مكالمة صادرة") else tr("مكالمة صادرة لم تُجب")
+                                val durationText = if (sec > 0) formatTimer(sec) else ""
+                                val costText = if (cost.isNotBlank()) "$cost USDT" else ""
                                 CallRow(
                                     title = ltr(num),
-                                    subtitle = "$time • $durationText$costText",
+                                    subtitle = listOf(status, durationText, time, costText).filter { it.isNotBlank() }.joinToString(" • "),
                                     answered = sec > 0,
                                     onCall = { dial(num) },
                                     onMessage = { onOpenMessageTo(num) }
                                 )
                             }
-                            items(calls) { c ->
+                            items(serverRows) { c ->
                                 CallRow(
                                     title = c.description.ifBlank { tr("مكالمة صوتية دولية") },
-                                    subtitle = "${formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}",
+                                    subtitle = "${tr("مكالمة صادرة")} • ${formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}",
                                     answered = true,
                                     onCall = null,
                                     onMessage = null
@@ -471,17 +475,21 @@ private fun CallerCard(
                 Icon(icon, null, tint = if (selected) BrandInk else BrandGold, modifier = Modifier.size(20.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
+                // Single line for numbers: never wraps, so +15642228694 stays on one row.
                 Text(
                     title,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     color = if (selected) BrandInk else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     subtitle,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     color = if (selected) BrandInk.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
                 )

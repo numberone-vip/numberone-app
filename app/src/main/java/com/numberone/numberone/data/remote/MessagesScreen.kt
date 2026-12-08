@@ -17,6 +17,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.draw.clip
@@ -28,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Create
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Refresh
@@ -124,8 +126,23 @@ fun MessagesTab(
         .sortedByDescending { (_, list) -> list.mapNotNull { parseInstantOrNull(it.createdAt) }.maxOrNull() ?: Instant.MIN }
     val contactsPermission = android.Manifest.permission.READ_CONTACTS
     var contactsGranted by remember { mutableStateOf(com.numberone.numberone.core.contacts.ContactNameResolver.hasPermission(ctx)) }
+
+    // Contact picker state for the SMS compose dialog.
+    var pickerOpen by remember { mutableStateOf(false) }
+    var pickerContacts by remember { mutableStateOf<List<PhoneContactItem>>(emptyList()) }
+    var pickerQuery by remember { mutableStateOf("") }
+    var pendingPicker by remember { mutableStateOf(false) }
+
     val contactsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         contactsGranted = granted
+        // If the customer asked for the picker before granting permission, open it now.
+        if (granted && pendingPicker) {
+            scope.launch {
+                pickerContacts = withContext(Dispatchers.IO) { loadDeviceContacts(ctx) }
+                pickerOpen = true
+            }
+        }
+        pendingPicker = false
     }
     // Names are read off the main thread, once per list change.
     val contactNames by produceState(initialValue = emptyMap<String, String>(), threads, contactsGranted) {
@@ -406,6 +423,56 @@ fun MessagesTab(
         }
     }
 
+    if (pickerOpen) {
+        val filteredPick = pickerContacts.filter { c ->
+            pickerQuery.isBlank() || c.name.contains(pickerQuery, true) || c.phone.contains(pickerQuery)
+        }
+        AlertDialog(
+            onDismissRequest = { pickerOpen = false; pickerQuery = "" },
+            title = { Text(tr("اختر من جهات الاتصال"), fontWeight = FontWeight.Black) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = pickerQuery,
+                        onValueChange = { pickerQuery = it },
+                        singleLine = true,
+                        placeholder = { Text(tr("بحث بالاسم أو الرقم…")) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (filteredPick.isEmpty()) {
+                        Text(tr("لا توجد جهات مطابقة"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
+                        items(filteredPick) { person ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        // Fills the recipient field with the chosen number and closes the picker.
+                                        toPhone = person.phone.filter { ch -> ch.isDigit() || ch == '+' }
+                                        pickerOpen = false
+                                        pickerQuery = ""
+                                    }
+                                    .padding(vertical = 10.dp, horizontal = 4.dp)
+                            ) {
+                                Text(person.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    ltr(person.phone),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pickerOpen = false; pickerQuery = "" }) { Text(tr("إغلاق")) }
+            }
+        )
+    }
+
     if (composeOpen) {
         val toastContext = LocalContext.current
         // Tells the user exactly what is missing instead of a silently disabled button.
@@ -448,6 +515,21 @@ fun MessagesTab(
                         value = toPhone,
                         onValueChange = { toPhone = it.filter { c -> c.isDigit() || c == '+' } },
                         label = { Text(tr("رقم المستلم (مثل +12025550143)")) },
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                if (contactsGranted) {
+                                    scope.launch {
+                                        pickerContacts = withContext(Dispatchers.IO) { loadDeviceContacts(ctx) }
+                                        pickerOpen = true
+                                    }
+                                } else {
+                                    pendingPicker = true
+                                    contactsLauncher.launch(contactsPermission)
+                                }
+                            }) {
+                                Icon(Icons.Filled.Contacts, contentDescription = tr("اختر من جهات الاتصال"))
+                            }
+                        },
                         textStyle = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                         isError = toPhone.isNotBlank() && !validRecipient,
                         supportingText = {

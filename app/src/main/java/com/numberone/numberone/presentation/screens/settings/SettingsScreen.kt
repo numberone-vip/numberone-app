@@ -1,6 +1,5 @@
 package com.numberone.numberone.presentation.screens.settings
 
-import com.numberone.numberone.core.localization.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +24,7 @@ import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.localization.AppLanguage
+import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.di.AppContainer
 import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +32,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalContext
 import com.numberone.numberone.core.system.SystemOptimizationHelper
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 
 
 @Composable
@@ -134,6 +138,21 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(tr("🔋 تفعيل استقبال المكالمات في الخلفية (البطارية)"))
+            }
+            // Android 14+: lets the incoming-call screen open full-screen over the lock screen.
+            OutlinedButton(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                            data = Uri.parse("package:${context.packageName}")
+                        }
+                        runCatching { context.startActivity(intent) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(tr("📞 تفعيل فتح المكالمات الواردة بملء الشاشة"))
             }
             Text(
                 tr("تنبيه: يتحمل المستخدم المسؤولية القانونية الكاملة عن استخدام الخدمة، ويُمنع استخدامها للإزعاج أو مخالفة القوانين."),
