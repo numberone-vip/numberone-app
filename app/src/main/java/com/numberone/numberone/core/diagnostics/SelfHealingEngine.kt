@@ -52,11 +52,9 @@ object SelfHealingEngine {
 
                 // 3. إعادة إنعاش تسجيل SIP تلقائياً إذا انقطع في الخلفية (كل 40 ثانية)
                 if (tickCount % 2 == 0 && InboundCallFeature.isEnabled() && !outboundActive && !inboundActive) {
-                    if (!InboundCallController.registered.value) {
-                        runCatching {
+                                            runCatching {
                             InboundCallController.start(appContext)
                             AppBlackBox.record("SELF_HEAL", "sip_auto_reconnected", "Triggered SIP re-registration from watchdog")
-                        }
                     }
                 }
 
