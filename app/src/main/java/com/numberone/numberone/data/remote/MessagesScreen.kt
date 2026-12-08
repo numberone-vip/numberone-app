@@ -15,8 +15,10 @@ import androidx.compose.material3.MaterialTheme
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,18 +39,32 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.*
 import kotlinx.coroutines.launch
 import java.io.IOException
 
 private val E164_REGEX = Regex("""^\+[1-9]\d{6,14}$""")
+
+/** Gold hairline for the OTP plate and incoming bubbles. */
+private val OtpEdgeBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldLight.copy(alpha = 0.55f), NumberOneColors.GoldDeep.copy(alpha = 0.35f))
+)
+
+/** Gold wash over the card gradient, used behind the OTP code. */
+private val OtpTintBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldMid.copy(alpha = 0.18f), NumberOneColors.Onyx)
+)
 
 private fun normalizeRecipient(raw: String): String {
     val cleaned = raw.trim().replace(" ", "").replace("-", "")
@@ -77,8 +93,11 @@ private fun copyToClipboard(ctx: Context, label: String, text: String) {
     cm.setPrimaryClip(ClipData.newPlainText(label, text))
 }
 
-/** Pulls the one-time code out of a message. Handles "125393" and split forms like "125 393". */
-private fun extractOtp(text: String): String? {
+/**
+ * Pulls the one-time code out of a message. A 3+3 split form such as "125 393" is joined first,
+ * then the first run of 4 to 8 digits that is not part of a longer number is returned.
+ */
+internal fun extractOtp(text: String): String? {
     Regex("""(?<!\d)(\d{3})[\s-](\d{3})(?!\d)""").find(text)?.let { return it.groupValues[1] + it.groupValues[2] }
     return Regex("""(?<!\d)\d{4,8}(?!\d)""").find(text)?.value
 }
@@ -91,6 +110,44 @@ private fun extractOtp(text: String): String? {
 private fun displayNumber(raw: String): String {
     val cleaned = raw.filter { it.isDigit() || it == '+' }
     return if (cleaned.startsWith("+9630")) "+963" + cleaned.removePrefix("+9630") else cleaned
+}
+
+/**
+ * The verification code, shown as a gold-edged plate with one prominent gold button.
+ * One tap copies the code and confirms with a short toast.
+ */
+@Composable
+private fun OtpCodeBlock(code: String, onCopy: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(OtpTintBrush)
+            .border(1.dp, OtpEdgeBrush, shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            tr("رمز التحقق"),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = NumberOneColors.GoldLight
+        )
+        Text(
+            text = code,
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                textDirection = TextDirection.Ltr,
+                letterSpacing = 4.sp
+            ),
+            fontWeight = FontWeight.Black,
+            color = NumberOneColors.Champagne,
+            textAlign = TextAlign.Center
+        )
+        RoyalButton(text = tr("نسخ الرمز"), onClick = onCopy)
+    }
 }
 
 @Composable
@@ -347,7 +404,7 @@ fun MessagesTab(
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(14.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(14.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         if (isIncoming) "📩 ${tr("واردة من")} ${ltr(displayNumber(msg.counterparty))}"
@@ -365,32 +422,19 @@ fun MessagesTab(
                                     }
                                 }
                                 if (otp != null) {
-                                    Surface(
-                                        onClick = { copyToClipboard(ctx, "otp", otp) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = BrandGold.copy(alpha = 0.12f),
-                                        border = BorderStroke(1.dp, BrandGold.copy(alpha = 0.45f)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(tr("رمز التحقق"), style = MaterialTheme.typography.labelSmall, color = BrandGoldSoft)
-                                                Text(
-                                                    otp,
-                                                    style = MaterialTheme.typography.headlineSmall,
-                                                    fontWeight = FontWeight.Black,
-                                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                                    color = BrandGoldSoft
-                                                )
-                                            }
-                                            Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ الرمز"), tint = BrandGoldSoft)
+                                    OtpCodeBlock(
+                                        code = otp,
+                                        onCopy = {
+                                            copyToClipboard(ctx, "otp", otp)
+                                            Toast.makeText(ctx, tr("تم نسخ الرمز"), Toast.LENGTH_SHORT).show()
                                         }
-                                    }
+                                    )
                                     TextButton(onClick = { expanded = !expanded }) {
-                                        Text(if (expanded) tr("إخفاء الرسالة") else tr("عرض الرسالة كاملة"), style = MaterialTheme.typography.labelMedium)
+                                        Text(
+                                            if (expanded) tr("إخفاء الرسالة") else tr("عرض الرسالة كاملة"),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = BrandGoldSoft
+                                        )
                                     }
                                     if (expanded) {
                                         Text(msg.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -581,7 +625,7 @@ fun MessagesTab(
                                         smsText = ""
                                         composeOpen = false
                                         onClearInitialRecipient()
-                                        android.widget.Toast.makeText(toastContext, tr("تم إرسال الرسالة"), android.widget.Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(toastContext, tr("تم إرسال الرسالة"), Toast.LENGTH_SHORT).show()
                                         onRefreshAll()
                                     }
                                     .onFailure { err ->
