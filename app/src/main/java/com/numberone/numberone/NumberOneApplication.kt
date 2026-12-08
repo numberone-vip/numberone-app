@@ -1,6 +1,8 @@
 package com.numberone.numberone
 
 import android.app.Application
+import com.numberone.numberone.core.diagnostics.SelfHealingEngine
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import android.content.pm.ApplicationInfo
 import android.content.Intent
 import android.os.Process
@@ -19,7 +21,8 @@ import kotlinx.coroutines.launch
 
 class NumberOneApplication : Application() {
     override fun onCreate() {
-        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            AppBlackBox.recordFatal(t, e)
             val trace = Log.getStackTraceString(e)
             runCatching {
                 File(getExternalFilesDir(null), "crash_log.txt").writeText(trace)
@@ -35,6 +38,8 @@ class NumberOneApplication : Application() {
             Process.killProcess(Process.myPid())
         }
         super.onCreate()
+        AppBlackBox.init(this)
+        SelfHealingEngine.start(this)
         ErrorPresentation.showTechnicalDetails = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         AppLog.sink = { level, tag, message, t ->
             when (level) {

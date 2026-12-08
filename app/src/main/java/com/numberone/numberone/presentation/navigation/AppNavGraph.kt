@@ -1,5 +1,9 @@
 package com.numberone.numberone.presentation.navigation
 
+import com.numberone.numberone.calls.inbound.FullScreenIntentNotice
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import com.numberone.numberone.data.remote.SupabaseClientProvider
@@ -159,14 +163,23 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(AppRoutes.HOME) {
-            HomeScreen(
-                vm = appViewModel,
-                engagementVm = engagementViewModel,
-                userEmail = currentUser?.email,
-                isAdmin = isAdmin,
-                onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
-                onLogout = { signOutToLogin() }
-            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                HomeScreen(
+                    vm = appViewModel,
+                    engagementVm = engagementViewModel,
+                    userEmail = currentUser?.email,
+                    isAdmin = isAdmin,
+                    onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
+                    onLogout = { signOutToLogin() }
+                )
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(16.dp)
+                ) {
+                    FullScreenIntentNotice()
+                }
+            }
         }
         composable(AppRoutes.WALLET) {
             WalletScreen(vm = appViewModel, onBack = { navController.popBackStack() })

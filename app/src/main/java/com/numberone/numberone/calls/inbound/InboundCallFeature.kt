@@ -3,11 +3,11 @@ package com.numberone.numberone.calls.inbound
 /**
  * Feature flag for inbound voice calls on owned Telnyx numbers.
  *
- * Off by default. While this is false, no inbound SIP registration is made and no inbound
- * code path runs, so outbound calling behaves exactly as before.
+ * Off by default. While this is false, no inbound SIP registration is made, no service is
+ * started and no inbound UI is composed, so outbound calling behaves exactly as before.
  *
- * Turn it on only for internal test builds, after the inbound engine has been tested on a
- * real device against a provisioned number.
+ * To test inbound calls, set [ENABLED_IN_BUILD] to true in an internal test build only, and
+ * set it back to false before any release build.
  */
 object InboundCallFeature {
     const val ENABLED_IN_BUILD: Boolean = true

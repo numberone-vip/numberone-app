@@ -23,9 +23,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SupportAgent
 import androidx.compose.material.icons.filled.Warning
@@ -68,7 +68,8 @@ import kotlinx.coroutines.launch
 import com.numberone.numberone.presentation.screens.support.GuestSupportDialog
 
 // ---------------------------------------------------------------------------
-// Palette: obsidian + champagne gold. Light and dark variants share the same identity.
+// Palette: obsidian, warm black and champagne gold. Every surface is painted
+// from the same royal gradients used by RoyalSurfaces and NumberOneComponents.
 // ---------------------------------------------------------------------------
 
 internal data class AuthPalette(
@@ -81,25 +82,31 @@ internal data class AuthPalette(
     val accent: Color,
     val accentSoft: Color,
     val danger: Color,
-    val success: Color
+    val success: Color,
+    val backgroundBrush: Brush = SolidColor(Color.Unspecified),
+    val cardBrush: Brush = SolidColor(Color.Unspecified),
+    val fieldBrush: Brush = SolidColor(Color.Unspecified)
 )
 
 internal val AuthAccent = NumberOneColors.Champagne
 
-/** Navy to indigo header, identical in both modes. */
+/** Deep obsidian header that melts into warm gold at its base, the same tone as the hero cards. */
 internal val AuthHeaderBrush: Brush = Brush.verticalGradient(
-    listOf(NumberOneColors.Obsidian, NumberOneColors.WarmBlack, NumberOneColors.GoldMid)
+    listOf(NumberOneColors.Obsidian, NumberOneColors.WarmBlack, NumberOneColors.GoldDeep)
 )
 
-/** Indigo gradient used for hairline borders and accents. */
+/** Gold hairline used on emblems, outlined buttons and card edges. */
 internal val AuthAccentBrush: Brush = Brush.linearGradient(
     listOf(NumberOneColors.Champagne, NumberOneColors.GoldMid, NumberOneColors.GoldDeep)
 )
 
-/** Indigo to purple gradient for the primary action. */
-internal val AuthButtonBrush: Brush = Brush.linearGradient(
-    listOf(NumberOneColors.GoldMid, NumberOneColors.GoldDeep)
+/** Subtle gold edge that fades into the dark border tone, shared with RoyalCard. */
+internal val AuthHairlineBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldDeep.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
 )
+
+/** Primary action: the signature gold gradient. Text on it is always InkOnGold. */
+internal val AuthButtonBrush: Brush = NumberOneColors.GoldGradient
 
 @Composable
 internal fun authPalette(): AuthPalette {
@@ -115,7 +122,10 @@ internal fun authPalette(): AuthPalette {
             accent = NumberOneColors.Champagne,
             accentSoft = NumberOneColors.Champagne.copy(alpha = 0.12f),
             danger = NumberOneColors.DangerOnDark,
-            success = NumberOneColors.Emerald
+            success = NumberOneColors.Emerald,
+            backgroundBrush = NumberOneColors.BackgroundGradient,
+            cardBrush = NumberOneColors.CardGradient,
+            fieldBrush = NumberOneColors.CardGradient
         )
     } else {
         AuthPalette(
@@ -128,7 +138,10 @@ internal fun authPalette(): AuthPalette {
             accent = NumberOneColors.GoldMid,
             accentSoft = NumberOneColors.GoldMid.copy(alpha = 0.09f),
             danger = NumberOneColors.LightError,
-            success = NumberOneColors.EmeraldDeep
+            success = NumberOneColors.EmeraldDeep,
+            backgroundBrush = SolidColor(NumberOneColors.LightBackground),
+            cardBrush = SolidColor(Color.White),
+            fieldBrush = SolidColor(NumberOneColors.LightSurfaceLow)
         )
     }
 }
@@ -141,7 +154,7 @@ internal tailrec fun Context.findActivity(): Activity? = when (this) {
 
 // ---------------------------------------------------------------------------
 // Page scaffold: obsidian header with gold ornaments, emblem straddling the edge,
-// and a floating card with a hairline gold edge.
+// and a floating royal card with a hairline gold edge.
 // ---------------------------------------------------------------------------
 
 @Composable
@@ -162,11 +175,12 @@ internal fun AuthScaffold(
     WhiteStatusBarIcons()
     val emblemSize = 92.dp
     val overlap = emblemSize / 2
+    val cardShape = RoundedCornerShape(32.dp)
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.background)
+            .background(palette.backgroundBrush)
             .imePadding()
             .verticalScroll(rememberScrollState())
     ) {
@@ -221,15 +235,14 @@ internal fun AuthScaffold(
                     .padding(top = headerHeight - overlap)
                     .padding(horizontal = 20.dp)
             ) {
-                Surface(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = overlap),
-                    color = palette.card,
-                    contentColor = palette.onCard,
-                    shape = RoundedCornerShape(32.dp),
-                    shadowElevation = 16.dp,
-                    border = BorderStroke(1.dp, palette.fieldBorder.copy(alpha = 0.7f))
+                        .padding(top = overlap)
+                        .shadow(16.dp, cardShape, ambientColor = Color.Black, spotColor = NumberOneColors.GoldDeep)
+                        .clip(cardShape)
+                        .background(palette.cardBrush)
+                        .border(1.dp, AuthHairlineBrush, cardShape)
                 ) {
                     Column(
                         modifier = Modifier
@@ -331,7 +344,7 @@ internal fun AuthEmblem(
     }
 }
 
-/** Gold-tinted "secure connection"pill shown in the header. */
+/** Gold-tinted "secure connection" pill shown in the header. */
 @Composable
 internal fun SecurePill(text: String, tint: Color = NumberOneColors.Champagne) {
     Row(
@@ -392,14 +405,14 @@ internal fun AuthTextField(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            color = palette.muted
+            color = if (focused) palette.accent else palette.muted
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 58.dp)
                 .clip(shape)
-                .background(palette.fieldBg)
+                .background(palette.fieldBrush)
                 .border(if (focused) 1.5.dp else 1.dp, borderColor, shape)
                 .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -444,7 +457,7 @@ internal fun AuthTextField(
     }
 }
 
-/** Gold gradient primary button with dark text, the signature action of the app. */
+/** Gold gradient primary button with ink text, the signature action of the app. */
 @Composable
 internal fun AuthPrimaryButton(
     palette: AuthPalette,
@@ -455,7 +468,7 @@ internal fun AuthPrimaryButton(
     enabled: Boolean = true,
     brush: Brush = AuthButtonBrush,
     glow: Color = NumberOneColors.GoldMid,
-    contentColor: Color = Color.White
+    contentColor: Color = NumberOneColors.InkOnGold
 ) {
     val shape = RoundedCornerShape(18.dp)
     val active = enabled && !loading
@@ -466,6 +479,7 @@ internal fun AuthPrimaryButton(
             .shadow(if (active) 14.dp else 0.dp, shape, ambientColor = glow, spotColor = glow)
             .clip(shape)
             .background(brush)
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
             .clickable(enabled = active, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -502,8 +516,9 @@ internal fun AuthSquareIconButton(
         modifier = Modifier
             .size(56.dp)
             .alpha(if (enabled) 1f else 0.5f)
+            .shadow(8.dp, shape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldDeep)
             .clip(shape)
-            .background(palette.accentSoft)
+            .background(palette.cardBrush)
             .border(1.dp, brush, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
@@ -608,7 +623,7 @@ internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss
 
     AlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
-        containerColor = palette.card,
+        containerColor = NumberOneColors.Onyx,
         titleContentColor = palette.onCard,
         textContentColor = palette.muted,
         shape = RoundedCornerShape(28.dp),
@@ -632,12 +647,14 @@ internal fun ForgotPasswordDialog(palette: AuthPalette, email: String, onDismiss
                         tr("أدخل بريدك الإلكتروني المسجّل وسنرسل إليك رابط إعادة التعيين."),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    OutlinedTextField(
+                    AuthTextField(
+                        palette = palette,
+                        label = tr("البريد الإلكتروني"),
+                        hint = tr("أدخل بريدك الإلكتروني"),
                         value = address,
                         onValueChange = { address = it },
-                        label = { Text(tr("البريد الإلكتروني")) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        icon = Icons.Filled.Email,
+                        keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email)
                     )
                     error?.let {
                         Text(it, color = palette.danger, style = MaterialTheme.typography.labelSmall)
@@ -701,7 +718,7 @@ private fun SupportChannelButton(
             .height(54.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
-            .background(brand.copy(alpha = 0.12f))
+            .background(palette.cardBrush)
             .border(1.dp, brand.copy(alpha = 0.55f), shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),

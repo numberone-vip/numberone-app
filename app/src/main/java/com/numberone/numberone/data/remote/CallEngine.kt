@@ -9,6 +9,7 @@ import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.*
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.core.util.DeviceId
+import com.numberone.numberone.calls.inbound.InboundCallController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,6 +50,11 @@ class CallUiState {
     val isActive: Boolean get() = phase == CallPhase.ACTIVE
 }
 
+/** Thread-safe busy flag: true while an outbound call is in progress. Written on Main, read from any thread. */
+object OutboundCallBusy {
+    @Volatile var active: Boolean = false
+}
+
 /**
  * Owns the call lifecycle: start, answer, settle and hang-up.
  * Settlement runs on its own scope so it finishes even if the screen was left mid-call.
@@ -63,6 +69,11 @@ class CallEngine(
 ) {
     private val bg = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val prefs get() = ctx.getSharedPreferences(CALL_PREFS, Context.MODE_PRIVATE)
+
+    init {
+        // Lets inbound calls get 486 Busy while an outbound call is active.
+        InboundCallController.setOutboundBusyProvider { OutboundCallBusy.active }
+    }
 
     fun loadLogs() {
         state.localLogs = prefs.getStringSet("list", emptySet())?.toList()?.sortedDescending().orEmpty()
@@ -85,6 +96,7 @@ class CallEngine(
         state.dial = clean
         state.endedSummary = null
         state.phase = CallPhase.CONNECTING
+        OutboundCallBusy.active = true
         state.elapsedSec = 0
         state.maxSecServer = 0
         state.activeDest = clean
@@ -112,7 +124,8 @@ class CallEngine(
             val feeNotice = "يرجى إطفاء الـ VPN لضمان جودة الصوت والاتصال"
 
             val creds = sipCreds.fetch(callerId, clean).getOrElse { e ->
-                settle(callErrorMessage(e.message))
+                CallFailureReason.log(CallFailureReason.CREDS_PREFIX + e.message.orEmpty(), clean, 0)
+                settle(callErrorMessage(e.message), reason = CallFailureReason.describe(CallFailureReason.CREDS_PREFIX))
                 return@launch
             }
 
@@ -128,11 +141,8 @@ class CallEngine(
                         state.statusText = trf("يرن الآن: {0}", ltr(clean))
                     }
                     BitcallSipEngine.CallState.CONNECTED -> bg.launch { onAnswered(callRef, clean) }
-                    BitcallSipEngine.CallState.ENDED -> settle(null)
-                    BitcallSipEngine.CallState.ERROR -> settle(
-                        if (err == "no answer") tr("لم يرد الطرف الآخر")
-                        else callErrorMessage(err)
-                    )
+                    BitcallSipEngine.CallState.ENDED -> settle(null, reason = "أنهى الطرف الآخر المكالمة")
+                    BitcallSipEngine.CallState.ERROR -> settleFailed(err, clean)
                     else -> Unit
                 }
             }
@@ -155,7 +165,21 @@ class CallEngine(
         }
     }
 
-    fun hangup() = settle(tr("تم إنهاء المكالمة"))
+    fun hangup() {
+        val reason = if (state.isActive) "أنهى المستخدم المكالمة بعد الرد"
+        else "ألغى المستخدم المكالمة قبل الرد"
+        settle(tr("تم إنهاء المكالمة"), reason = reason)
+    }
+
+    /** Records a failed attempt in AppBlackBox, then ends the call with the real reason. */
+    private fun settleFailed(err: String?, destination: String) {
+        CallFailureReason.log(err, destination, state.elapsedSec)
+        val userMessage = when {
+            err == "no answer" -> tr("لم يرد الطرف الآخر")
+            else -> callErrorMessage(CallFailureReason.userText(err))
+        }
+        settle(userMessage, reason = CallFailureReason.describe(err))
+    }
 
     fun toggleMute() {
         state.muted = !state.muted
@@ -172,7 +196,11 @@ class CallEngine(
         if (state.isActive) sipEngine.sendDtmf(digit) else sipEngine.playKeyTone(digit)
     }
 
-    fun settle(msg: String?) {
+    /**
+     * Ends the call. [msg] is the text shown to the user; [reason] is what is stored in hangup_reason.
+     * When [reason] is omitted, [msg] is used, so no call site can silently store a generic text.
+     */
+    fun settle(msg: String?, reason: String? = null) {
         val dur = state.elapsedSec
         val destNum = state.activeDest
         val refId = state.activeCallRef
@@ -181,6 +209,7 @@ class CallEngine(
         sipEngine.stopCall()
         CallForegroundService.stop(ctx)
         state.phase = CallPhase.IDLE
+        OutboundCallBusy.active = false
         state.muted = false
         state.speaker = false
         state.elapsedSec = 0
@@ -197,8 +226,10 @@ class CallEngine(
         bg.launch {
             var newBalance: Double? = null
             for (attempt in 1..3) {
-                val reason = (msg?.takeIf { it.isNotBlank() } ?: "screen_closed").take(120)
-                val result = runCatching { BitcallBilling.settle(refId, reason) }
+                val hangupReason = (reason?.takeIf { it.isNotBlank() }
+                    ?: msg?.takeIf { it.isNotBlank() }
+                    ?: "انتهت المكالمة بدون سبب محدد").take(120)
+                val result = runCatching { BitcallBilling.settle(refId, hangupReason) }
                 newBalance = result.getOrNull()
                 if (newBalance != null) break
                 AppLog.warn(BILLING_TAG, "call settlement attempt $attempt failed", result.exceptionOrNull())
@@ -259,3 +290,4 @@ suspend fun loadDeviceContacts(ctx: Context): List<PhoneContactItem> = withConte
     }
     list
 }
+

@@ -1,6 +1,7 @@
 package com.numberone.numberone.data.remote
 
 import com.numberone.numberone.calls.audio.RtpJitterBuffer
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -48,6 +49,8 @@ class BitcallSipEngine {
 
     /** Give up if the callee never answers and the network sends no final response. */
     private val INVITE_TIMEOUT_MS = 45_000L
+    /** Send a silence packet when nothing has gone out for this long, to keep NAT and VPN mappings open. */
+    private val RTP_KEEPALIVE_MS = 15_000L
 
     val muted = AtomicBoolean(false)
 
@@ -76,6 +79,10 @@ class BitcallSipEngine {
         @Volatile var mediaStarted = false
         @Volatile var lastSipStatus: String = ""
         @Volatile var activeTransport: String = "TLS"
+        /** Where RTP is sent. Starts at the SDP address and follows the source of received packets (symmetric RTP). */
+        @Volatile var mediaAddr: InetAddress? = null
+        @Volatile var mediaPort = 0
+        @Volatile var lastRtpSentMs = 0L
         val localTag = Random.nextInt(100000, 999999).toString()
     }
 
@@ -183,9 +190,7 @@ class BitcallSipEngine {
             val sdp = buildSdp(s.localIp, media.localPort)
             s.inviteBranch = "z9hG4bK${branchSuffix()}"
             emitState(s, onState, CallState.DIALING)
-            withContext(Dispatchers.Main) { startRing() }
             send(s, buildInvite(s, sdp, null))
-            // Ringback starts at once, not only when the network sends 180/183.
             // Watchdog: a silent network must not leave the screen ringing forever.
             scope.launch(Dispatchers.IO) {
             delay(INVITE_TIMEOUT_MS)
@@ -233,7 +238,7 @@ class BitcallSipEngine {
                 } else {
                     rawMsg.ifBlank { "تعذّر إتمام المكالمة، حاول مرة أخرى." }
                 }
-                emitState(s, onState, CallState.ERROR, friendly)
+                emitState(s, onState, CallState.ERROR, CallFailureReason.NET_PREFIX + friendly)
             }
         }
     }
@@ -258,6 +263,14 @@ class BitcallSipEngine {
             }
             if (code >= 300) {
                 runCatching { send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch)) }
+                // 487 is the expected reply to our own CANCEL, so it is not a failure worth recording.
+                if (code != 487) {
+                    AppBlackBox.record(
+                        "OUTBOUND_SIP_FAIL",
+                        "LATE_SIP_$code",
+                        "late final response after call closed | dest=${CallFailureReason.maskNumber(s.target)} | transport=${s.activeTransport}"
+                    )
+                }
                 return
             }
             if (code in 200..299) {
@@ -278,10 +291,13 @@ class BitcallSipEngine {
             code in 100..199 -> {
                 if (code == 180 || code == 183) {
                     val remote = parseRemoteMedia(msg.body)
+                    // Early media (183 or 180 with SDP): the network's own audio is used, so no local tone.
                     if (remote != null && !s.mediaStarted) {
                         startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
                     }
-                    // Keep local ringback until 200 OK or actual early-media RTP arrives.
+                    val earlyMedia = s.mediaStarted
+                    // A real 180 Ringing without early audio: play the local ringback until answered.
+                    if (code == 180 && !earlyMedia && ringJob?.isActive != true) startRing()
                     emitState(s, onState, CallState.RINGING)
                 }
             }
@@ -326,6 +342,8 @@ class BitcallSipEngine {
         state: CallState,
         detail: String? = null,
     ) {
+        // Local ringback ends as soon as the far end rings, answers, or the call closes.
+        if (state == CallState.CONNECTED || state == CallState.ENDED || state == CallState.ERROR) stopRing()
         withContext(Dispatchers.Main) { if (session === s) onState(state, detail) }
     }
 
@@ -586,7 +604,7 @@ private fun viaLine(s: CallSession, branch: String) =
                 synchronized(ringLock) {
                     runCatching {
                         if (toneGen == null) {
-                            toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 95)
+                            toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 95)
                         }
                         toneGen?.startTone(ToneGenerator.TONE_SUP_RINGTONE, 3000)
                     }
@@ -612,11 +630,14 @@ private fun viaLine(s: CallSession, branch: String) =
         val media = s.media ?: return
         s.mediaStarted = true
         s.payloadType = payloadType
-        scope.launch(Dispatchers.IO) { sendRtp(s, media, addr, port, payloadType) }
+        s.mediaAddr = addr
+        s.mediaPort = port
+        scope.launch(Dispatchers.IO) { sendRtp(s, media, payloadType) }
         scope.launch(Dispatchers.IO) { receiveRtp(s, media, payloadType) }
+        scope.launch(Dispatchers.IO) { rtpKeepAlive(s, media, payloadType) }
     }
 
-    private fun sendRtp(s: CallSession, media: DatagramSocket, dst: InetAddress, dstPort: Int, pt: Int) {
+    private fun sendRtp(s: CallSession, media: DatagramSocket, pt: Int) {
         val minRec = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
         val rec = runCatching {
             AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minRec)
@@ -644,7 +665,12 @@ private fun viaLine(s: CallSession, branch: String) =
                 for (i in 0 until 160) {
                     pkt[12 + i] = if (muted.get()) silenceFor(pt) else encode(pt, pcm[i])
                 }
-                runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, dstPort)) }
+                val dst = s.mediaAddr
+                if (dst != null) {
+                    // 160 samples at 8 kHz = 20 ms; 12-byte header + 160 bytes = 172 bytes, well under the MTU.
+                    runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, s.mediaPort)) }
+                    s.lastRtpSentMs = System.currentTimeMillis()
+                }
                 seq = (seq + 1) and 0xFFFF
                 ts += 160
             }
@@ -679,6 +705,12 @@ private fun viaLine(s: CallSession, branch: String) =
                     if (p.length <= payloadOffset) continue
                     // Ignore packets for a codec other than the one negotiated.
                     if ((rcvBuf[1].toInt() and 0x7F) != pt) continue
+                    // Symmetric RTP: follow the address the audio really comes from (NAT or VPN rebinding).
+                    val src: InetAddress? = p.address
+                    if (src != null && p.port > 0 && (s.mediaAddr != src || s.mediaPort != p.port)) {
+                        s.mediaAddr = src
+                        s.mediaPort = p.port
+                    }
             if (!s.answered) stopRing()
                     val seqNo = ((rcvBuf[2].toInt() and 0xFF) shl 8) or (rcvBuf[3].toInt() and 0xFF)
                     for (frame in jitter.push(seqNo, rcvBuf.copyOfRange(payloadOffset, p.length))) {
@@ -698,6 +730,22 @@ private fun viaLine(s: CallSession, branch: String) =
             }
         } finally {
             runCatching { track.stop(); track.release() }
+        }
+    }
+
+    /** RTP keep-alive: silence whenever nothing was sent for a while, so NAT and VPN mappings stay open. */
+    private suspend fun rtpKeepAlive(s: CallSession, media: DatagramSocket, pt: Int) {
+        val pkt = ByteArray(172)
+        pkt[0] = 0x80.toByte()
+        pkt[1] = pt.toByte()
+        java.util.Arrays.fill(pkt, 12, pkt.size, silenceFor(pt))
+        while (s.active) {
+            delay(RTP_KEEPALIVE_MS)
+            if (!s.active) break
+            if (System.currentTimeMillis() - s.lastRtpSentMs < RTP_KEEPALIVE_MS) continue
+            val dst = s.mediaAddr ?: continue
+            runCatching { media.send(DatagramPacket(pkt, pkt.size, dst, s.mediaPort)) }
+            s.lastRtpSentMs = System.currentTimeMillis()
         }
     }
 
@@ -760,5 +808,85 @@ private fun viaLine(s: CallSession, branch: String) =
             else -> { t += 0x108; t = t shl (seg - 1) }
         }
         return (if ((v and 0x80) != 0) t else -t).toShort()
+    }
+}
+
+
+/**
+ * Turns the engine's raw failure detail into a stable, privacy-safe reason.
+ * Destination numbers are never returned from here; logs only ever carry masked numbers.
+ */
+object CallFailureReason {
+    /** Prefix the engine uses for network failures, so they are never confused with SIP codes. */
+    const val NET_PREFIX = "NET:"
+    /** Prefix for failures while fetching SIP credentials from the server (set by CallEngine). */
+    const val CREDS_PREFIX = "CREDS:"
+
+    private val SIP_CODE = Regex("""\b([1-6]\d{2})\b""")
+    private val PHONE_LIKE = Regex("""\+?\d{6,}""")
+
+    /** Masks a phone number for logs: keeps only the last two digits. */
+    fun maskNumber(number: String): String =
+        if (number.length <= 2) "**" else "*".repeat(number.length - 2) + number.takeLast(2)
+
+    /** Masks any phone-like digit run that appears inside free text. */
+    fun scrub(text: String): String = PHONE_LIKE.replace(text) { maskNumber(it.value) }
+
+    /** Short code used as the AppBlackBox title, so each distinct failure is stored separately. */
+    fun code(detail: String?): String = when {
+        detail.isNullOrBlank() -> "UNKNOWN"
+        detail.startsWith(NET_PREFIX) -> "NET_FAIL"
+        detail.startsWith(CREDS_PREFIX) -> "CREDS_FETCH"
+        detail.startsWith("SIP ") -> "SIP " + detail.removePrefix("SIP ").trim()
+        detail == "no answer" -> "NO_ANSWER"
+        detail.startsWith("connection closed") -> {
+            val last = SIP_CODE.find(detail.substringAfter("last:", ""))?.groupValues?.get(1)
+            if (last != null) "CLOSED_AFTER_SIP_$last" else "CLOSED_BEFORE_ANSWER"
+        }
+        detail == "invalid number" -> "INVALID_NUMBER"
+        else -> "ERROR"
+    }
+
+    /** Human-readable reason stored in hangup_reason. Contains no destination number. */
+    fun describe(detail: String?): String = when {
+        detail.isNullOrBlank() -> "سبب غير معروف"
+        detail.startsWith(NET_PREFIX) -> "تعذّر الاتصال بالشبكة"
+        detail.startsWith(CREDS_PREFIX) -> "فشل الحصول على بيانات الاتصال من الخادم"
+        detail.startsWith("SIP ") -> when (val c = detail.removePrefix("SIP ").trim()) {
+            "402" -> "رفض المزوّد: SIP 402 (الدفع مطلوب)"
+            "403" -> "رفض المزوّد: SIP 403 (ممنوع)"
+            "404" -> "رفض المزوّد: SIP 404 (الوجهة غير موجودة)"
+            "480" -> "الطرف الآخر غير متاح: SIP 480"
+            "486" -> "الخط مشغول: SIP 486"
+            "503" -> "خدمة المزوّد غير متاحة: SIP 503"
+            else -> "رفض المزوّد: SIP $c"
+        }
+        detail == "no answer" -> "لم يُجب الطرف الآخر (انتهت المهلة)"
+        detail.startsWith("connection closed") -> {
+            val last = SIP_CODE.find(detail.substringAfter("last:", ""))?.groupValues?.get(1)
+            if (last != null) "انقطع الاتصال قبل الرد (آخر رد: SIP $last)" else "انقطع الاتصال قبل الرد"
+        }
+        detail == "invalid number" -> "رقم غير صالح"
+        else -> "فشل غير متوقع في الاتصال"
+    }
+
+    /** Text for the user: the network prefix is removed so callErrorMessage sees the friendly message. */
+    fun userText(detail: String?): String? = detail?.removePrefix(NET_PREFIX)
+
+    /**
+     * Records a failed outbound call in AppBlackBox under OUTBOUND_SIP_FAIL.
+     * The destination is masked and the raw detail is scrubbed of phone-like digits.
+     */
+    fun log(detail: String?, destination: String, elapsedSec: Int) {
+        AppBlackBox.record(
+            "OUTBOUND_SIP_FAIL",
+            code(detail),
+            buildString {
+                append(describe(detail))
+                append(" | raw=").append(scrub(detail.orEmpty()).take(200))
+                append(" | dest=").append(maskNumber(destination))
+                append(" | elapsed=").append(elapsedSec).append("s")
+            }
+        )
     }
 }

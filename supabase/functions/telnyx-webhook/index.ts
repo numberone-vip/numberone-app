@@ -280,6 +280,66 @@ async function pushSms(userId, sender, text, phone, subscriptionId) {
     reason: sent === tokens.length ? "ok" : "partial"
   };
 }
+const TELNYX_BASE = "https://api.telnyx.com/v2";
+const SIP_DOMAIN = "sip.telnyx.com";
+
+async function telnyxCall(method: string, path: string, body?: unknown) {
+  const res = await fetch(`${TELNYX_BASE}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${TELNYX_API_KEY}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(10000)
+  });
+  let data: any = null;
+  try { data = await res.json(); } catch { data = null; }
+  return { ok: res.ok, status: res.status, data };
+}
+
+// The SIP username is the one Telnyx generated for the credential bound to this number.
+async function sipUsernameFor(phone: string): Promise<{ username?: string; reason?: string }> {
+  const nr = await db("GET", `telnyx_numbers?phone_number=eq.${encodeURIComponent(phone)}&select=sip_credential_id&limit=1`);
+  const credId = nr.data?.[0]?.sip_credential_id;
+  if (!credId) return { reason: "no_sip_credential" };
+  const c = await telnyxCall("GET", `/telephony_credentials/${encodeURIComponent(String(credId))}`);
+  const username = c.data?.data?.sip_username;
+  if (!c.ok || typeof username !== "string" || !username) return { reason: "credential_lookup_failed" };
+  return { username };
+}
+
+// Runs after the webhook has already returned 200, so Telnyx does not retry it.
+// Answers the call, then transfers it to the user's SIP credential. The app wakes from the
+// FCM push and registers on SIP; the transfer is retried until it succeeds or the deadline passes.
+async function routeIncomingCall(callControlId: string, username: string) {
+  const id = encodeURIComponent(callControlId);
+  const answer = await telnyxCall("POST", `/calls/${id}/actions/answer`, {});
+  if (!answer.ok) {
+    console.error("inbound answer failed", answer.status);
+    return;
+  }
+  const deadline = Date.now() + 25_000;
+  while (Date.now() < deadline) {
+    const t = await telnyxCall("POST", `/calls/${id}/actions/transfer`, {
+      to: `sip:${username}@${SIP_DOMAIN}`,
+      timeout_secs: 30
+    });
+    if (t.ok) return;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  console.warn("inbound transfer gave up, hanging up", callControlId);
+  await telnyxCall("POST", `/calls/${id}/actions/hangup`, {});
+}
+
+async function rejectIncomingCall(callControlId: string) {
+  await telnyxCall("POST", `/calls/${encodeURIComponent(callControlId)}/actions/reject`, { cause: "CALL_REJECTED" });
+}
+
+function inBackground(task: Promise<unknown>) {
+  task.catch((e) => console.error("background call routing error", String(e)));
+  // deno-lint-ignore no-explicit-any
+  const er = (globalThis as any).EdgeRuntime;
+  if (er && typeof er.waitUntil === "function") er.waitUntil(task);
+}
+
 Deno.serve(async (req)=>{
   if (req.method === "OPTIONS") return new Response("ok", {
     headers: cors
@@ -313,7 +373,8 @@ Deno.serve(async (req)=>{
   }, "return=minimal");
   if (ins.status === 409) {
     const prev = await db("GET", `telnyx_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&select=processed`);
-    if (prev.data?.[0]?.processed) return json(200, {
+    // Call events are never re-routed: a retry of a call that is already being routed is ignored.
+    if (prev.data?.[0]?.processed || String(eventType).startsWith("call.")) return json(200, {
       received: true,
       duplicate: true
     });
@@ -519,21 +580,42 @@ Deno.serve(async (req)=>{
     if (String(payload.direction ?? "").toLowerCase() === "incoming") {
       const to = firstPhone(payload.to) ?? "";
       const from = firstPhone(payload.from) ?? "";
+      const callId = String(payload.call_control_id ?? "");
       const nr = await db("GET", `telnyx_numbers?phone_number=eq.${encodeURIComponent(to)}&select=user_id&limit=1`);
       const userId = nr.data?.[0]?.user_id;
-      if (userId && (await inboundGate(to)) === "routable") {
+      if (userId && callId && (await inboundGate(to)) === "routable") {
         const cfg = await db("GET", "telnyx_config?id=eq.true&select=voice_rate_per_min");
         const rate = Number(cfg.data?.[0]?.voice_rate_per_min ?? 0.05);
         const w = await db("GET", `wallets?user_id=eq.${userId}&select=balance`);
         const balance = Number(w.data?.[0]?.balance ?? 0);
         if (Number.isFinite(rate) && rate > 0 && balance >= rate) {
-          try { push = await pushIncomingCall(userId, from, to, payload.call_control_id); }
-          catch (e) { console.error("call push error", String(e)); push = { sent: 0, reason: "push_error" }; }
+          const sip = await sipUsernameFor(to);
+          if (!sip.username) {
+            inbound = `blocked_${sip.reason}`;
+            inBackground(rejectIncomingCall(callId));
+          } else {
+            try {
+              push = await pushIncomingCall(userId, from, to, callId);
+            } catch (e) {
+              console.error("call push error", String(e));
+              push = { sent: 0, reason: "push_error" };
+            }
+            if (push.sent > 0) {
+              inbound = "routing_to_sip";
+              inBackground(routeIncomingCall(callId, sip.username));
+            } else {
+              // No device to ring: reject now instead of letting the caller wait.
+              inbound = `blocked_${push.reason}`;
+              inBackground(rejectIncomingCall(callId));
+            }
+          }
         } else {
           inbound = "blocked_insufficient_balance";
+          inBackground(rejectIncomingCall(callId));
         }
       } else {
         inbound = "blocked_or_unknown_number";
+        if (callId) inBackground(rejectIncomingCall(callId));
       }
     }
   }
@@ -589,7 +671,7 @@ async function pushIncomingCall(userId: string, from: string, to: string, callId
   try { access = await fcmAccess(); } catch { return { sent: 0, reason: "fcm_auth_failed" }; }
   let sent = 0;
   for (const token of tokens) {
-    const r = await fetch(`https://googleapis.com{access.projectId}/messages:send`, {
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${access.projectId}/messages:send`, {
       method: "POST",
       headers: { Authorization: `Bearer ${access.token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ message: { token,

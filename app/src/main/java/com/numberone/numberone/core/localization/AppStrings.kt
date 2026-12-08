@@ -12,9 +12,9 @@ object AppStrings {
     var language: AppLanguage by mutableStateOf(AppLanguage.ARABIC)
 }
 
-/** Source strings are written in Arabic. Returns the English text when English is selected. */
+/** Source strings are written in Arabic. Returns the text to show in the selected language. */
 fun tr(arabic: String): String {
-    if (AppStrings.language == AppLanguage.ARABIC) return arabic
+    if (AppStrings.language == AppLanguage.ARABIC) return ARABIC_TEXT[arabic] ?: arabic
     return ENGLISH_TEXT[arabic] ?: arabic
 }
 

@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -27,10 +28,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -38,23 +40,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.fragment.app.FragmentActivity
 import com.numberone.numberone.R
 import com.numberone.numberone.core.security.BiometricAuthManager
 import com.numberone.numberone.core.localization.AppLanguage
 import com.numberone.numberone.core.legal.LegalDocument
 import com.numberone.numberone.core.legal.LegalDocuments
+import com.numberone.numberone.core.components.RoyalButton
+import com.numberone.numberone.core.theme.NumberOneColors
+import com.numberone.numberone.di.AppContainer
+import com.numberone.numberone.presentation.viewmodel.LoginViewModel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.numberone.numberone.di.AppContainer
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.launch
-import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.presentation.viewmodel.LoginViewModel
 
 @Composable
 fun LoginScreen(
@@ -108,19 +108,46 @@ fun LoginScreen(
             Triple(tr("مكالمات دولية بالدقيقة"), tr("اتصل بأرقام في دول أخرى، وتُحسب التكلفة بالدقيقة حسب الدولة من رصيدك."), ""),
             Triple(tr("اشحن رصيدك بسهولة"), tr("أرسل طلب إيداع عبر الطرق المتاحة، وتابع حالته من شاشة المحفظة."), "")
         )
-        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(NumberOneColors.BackgroundGradient)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { obPrefs.edit().putBoolean("seen", true).apply(); showOb = false }) { Text(tr("تخطي"), fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { obPrefs.edit().putBoolean("seen", true).apply(); showOb = false }) {
+                        Text(tr("تخطي"), fontWeight = FontWeight.Bold, color = NumberOneColors.Champagne)
+                    }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(slides[obIdx].third, style = MaterialTheme.typography.displayLarge)
-                    Text(slides[obIdx].first, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
-                    Text(slides[obIdx].second, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                    Text(
+                        slides[obIdx].first,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Black,
+                        textAlign = TextAlign.Center,
+                        color = NumberOneColors.GoldLight
+                    )
+                    Text(
+                        slides[obIdx].second,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = NumberOneColors.DarkMutedText,
+                        textAlign = TextAlign.Center
+                    )
                 }
-                Button(onClick = { if (obIdx < 2) obIdx++ else { obPrefs.edit().putBoolean("seen", true).apply(); showOb = false } }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
-                    Text(if (obIdx < 2) tr("التالي") else tr("ابدأ الآن"), fontWeight = FontWeight.Black)
-                }
+                RoyalButton(
+                    text = if (obIdx < 2) tr("التالي") else tr("ابدأ الآن"),
+                    onClick = {
+                        if (obIdx < 2) obIdx++ else {
+                            obPrefs.edit().putBoolean("seen", true).apply()
+                            showOb = false
+                        }
+                    }
+                )
             }
         }
         return
@@ -352,7 +379,7 @@ fun LoginScreen(
                 BiometricAuthManager.setOfferDeclined(context, true)
                 proceed()
             },
-            containerColor = palette.card,
+            containerColor = NumberOneColors.Onyx,
             titleContentColor = palette.onCard,
             textContentColor = palette.muted,
             shape = RoundedCornerShape(28.dp),
@@ -411,8 +438,8 @@ private fun LanguageToggle(isArabic: Boolean, onSelect: (AppLanguage) -> Unit) {
     Row(
         modifier = Modifier
             .clip(shape)
-            .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, NumberOneColors.Champagne.copy(alpha = 0.35f), shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, NumberOneColors.GoldDeep.copy(alpha = 0.45f), shape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -427,7 +454,7 @@ private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) NumberOneColors.GoldMid else Color.Transparent)
+            .background(if (selected) NumberOneColors.GoldGradient else Brush.linearGradient(listOf(Color.Transparent, Color.Transparent)))
             .clickable(role = Role.Tab, onClick = onClick)
             .heightIn(min = 40.dp)
             .padding(horizontal = 12.dp, vertical = 8.dp)
@@ -436,7 +463,7 @@ private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit
     ) {
         Text(
             text = label,
-            color = if (selected) Color.White else NumberOneColors.DarkMutedText,
+            color = if (selected) NumberOneColors.InkOnGold else NumberOneColors.DarkMutedText,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold
         )
@@ -447,7 +474,7 @@ private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit
 private fun LegalDialog(doc: LegalDocument, palette: AuthPalette, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.card,
+        containerColor = NumberOneColors.Onyx,
         titleContentColor = palette.onCard,
         textContentColor = palette.muted,
         shape = RoundedCornerShape(28.dp),
@@ -501,10 +528,11 @@ private fun LoginFailureHelp(
             color = palette.muted
         )
         TextButton(onClick = onCreateAccount, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("ما عندك حساب؟ أنشئ حساباً جديداً"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+            Text(tr("ليس لديك حساب؟ أنشئ حساباً جديداً"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
         TextButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) {
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
     }
 }
+

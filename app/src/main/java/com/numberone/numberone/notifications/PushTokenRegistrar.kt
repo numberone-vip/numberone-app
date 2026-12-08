@@ -3,6 +3,7 @@ package com.numberone.numberone.notifications
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
@@ -17,6 +18,9 @@ import kotlin.coroutines.resume
  *
  * Safe to call at any time: it does nothing when Firebase is not configured or not yet
  * initialized, bounds the wait for a token, and never throws into the UI.
+ *
+ * Telemetry policy: temporary network conditions are logged locally only and are never
+ * sent to the admin Telegram channel; only persistent failures are reported.
  */
 object PushTokenRegistrar {
 
@@ -29,8 +33,13 @@ object PushTokenRegistrar {
 
     suspend fun registerCurrent(context: Context) {
         try {
-            if (FirebaseApp.getApps(context).isEmpty()) return
-            fetchToken()?.let { savePending(context, it) }
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                AppBlackBox.record("PUSH_REG_ERR", "firebase_not_initialized", "no FirebaseApp instance (google-services.json / init)")
+                return
+            }
+            val fresh = fetchToken()
+            if (fresh == null) AppBlackBox.record("PUSH_REG_ERR", "token_unavailable", "FirebaseMessaging token null or timed out")
+            fresh?.let { savePending(context, it) }
             uploadPending(context)
         } catch (e: CancellationException) {
             throw e
@@ -61,18 +70,45 @@ object PushTokenRegistrar {
     private suspend fun uploadPending(context: Context) {
         val token = prefs(context).getString(KEY_PENDING_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return
         if (SupabaseClientProvider.client.auth.currentUserOrNull() == null) {
+            // Expected state before sign-in: local log only, nothing is sent to Telegram.
             AppLog.warn("Push", "token kept locally until sign-in")
             return
         }
         AppContainer.virtualNumberRepository.registerDeviceToken(token)
             .onSuccess {
+                AppBlackBox.record("PUSH_REG_OK", "uploaded", "token_registered")
                 // Clear only if no newer token was saved while uploading.
                 if (prefs(context).getString(KEY_PENDING_TOKEN, null) == token) {
                     prefs(context).edit().remove(KEY_PENDING_TOKEN).apply()
                 }
             }
-            .onFailure { AppLog.warn("Push", "device token registration failed", it) }
+            .onFailure {
+                AppLog.warn("Push", "device token registration failed", it)
+                // Temporary network trouble is retried automatically; report only persistent failures.
+                if (!isTransientNetworkError(it)) {
+                    AppBlackBox.record("PUSH_REG_ERR", "upload_failed", AppLog.sanitize(it.message) ?: it.javaClass.simpleName)
+                }
+            }
     }
+
+    /** True for connectivity problems that resolve on their own (no DNS, timeout, dropped connection). */
+    private fun isTransientNetworkError(t: Throwable): Boolean {
+        var current: Throwable? = t
+        var depth = 0
+        while (current != null && depth < 8) {
+            if (current is java.io.IOException) return true
+            val msg = current.message.orEmpty().lowercase()
+            if (TRANSIENT_MARKERS.any { msg.contains(it) }) return true
+            current = current.cause?.takeIf { it !== current }
+            depth++
+        }
+        return false
+    }
+
+    private val TRANSIENT_MARKERS = listOf(
+        "timeout", "timed out", "unable to resolve host", "failed to connect",
+        "network", "connection reset", "connection abort", "no address associated"
+    )
 
     private suspend fun fetchToken(): String? = withTimeoutOrNull(TOKEN_TIMEOUT_MS) {
         suspendCancellableCoroutine { continuation ->
@@ -86,3 +122,4 @@ object PushTokenRegistrar {
         }
     }
 }
+

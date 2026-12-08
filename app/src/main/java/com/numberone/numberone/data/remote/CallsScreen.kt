@@ -6,8 +6,14 @@ import android.content.pm.PackageManager
 import android.media.AudioManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -40,6 +46,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -52,6 +59,7 @@ import androidx.core.content.ContextCompat
 import com.numberone.numberone.core.components.*
 import com.numberone.numberone.core.localization.*
 import com.numberone.numberone.core.log.AppLog
+import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.util.DeviceId
 import com.numberone.numberone.presentation.screens.home.TrialShareCard
 import kotlinx.coroutines.delay
@@ -59,6 +67,11 @@ import kotlinx.coroutines.launch
 
 /** The unified line shown to the other party. Mirrors app_settings.welcome_outbound_line. */
 private const val UNIFIED_LINE_NUMBER = "+362122000000"
+
+/** Gold hairline used on royal rows and cards in this screen. */
+private val CallsEdgeBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldDeep.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
+)
 
 @Composable
 fun CallsTab(
@@ -174,6 +187,9 @@ fun CallsTab(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Live status: a glowing dot and a short line that tells the customer the line is live.
+        LiveReadinessBar(isCallActive = !state.isIdle)
+
         CallsHeader(balance = state.walletBalance, rateQuote = state.rateQuote, onOpenWallet = onOpenWallet)
 
         CallerIdentityPicker(
@@ -239,7 +255,10 @@ fun CallsTab(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            if (state.localLogs.isEmpty() && calls.isEmpty()) {
+                            // The same call can be stored locally and on the server: each call is shown once.
+                            val localRows = state.localLogs.distinctBy { it.split("|").take(2) }
+                            val serverRows = calls.distinctBy { Triple(it.createdAt, it.description, it.amount) }
+                            if (localRows.isEmpty() && serverRows.isEmpty()) {
                                 item {
                                     NOCard {
                                         Text(
@@ -250,26 +269,27 @@ fun CallsTab(
                                     }
                                 }
                             }
-                            items(state.localLogs) { raw ->
+                            items(localRows) { raw ->
                                 val parts = raw.split("|")
                                 val time = parts.getOrNull(0).orEmpty()
                                 val num = parts.getOrNull(1).orEmpty()
                                 val sec = parts.getOrNull(2)?.toIntOrNull() ?: 0
                                 val cost = parts.getOrNull(3).orEmpty()
-                                val durationText = if (sec > 0) formatTimer(sec) else tr("لم تُجب")
-                                val costText = if (cost.isNotBlank()) " • $cost USDT" else ""
+                                val status = if (sec > 0) tr("مكالمة صادرة") else tr("مكالمة صادرة لم تُجب")
+                                val durationText = if (sec > 0) formatTimer(sec) else ""
+                                val costText = if (cost.isNotBlank()) "$cost USDT" else ""
                                 CallRow(
                                     title = ltr(num),
-                                    subtitle = "$time • $durationText$costText",
+                                    subtitle = listOf(status, durationText, time, costText).filter { it.isNotBlank() }.joinToString(" • "),
                                     answered = sec > 0,
                                     onCall = { dial(num) },
                                     onMessage = { onOpenMessageTo(num) }
                                 )
                             }
-                            items(calls) { c ->
+                            items(serverRows) { c ->
                                 CallRow(
                                     title = c.description.ifBlank { tr("مكالمة صوتية دولية") },
-                                    subtitle = "${formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}",
+                                    subtitle = "${tr("مكالمة صادرة")} • ${formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}",
                                     answered = true,
                                     onCall = null,
                                     onMessage = null
@@ -328,6 +348,63 @@ fun CallsTab(
                 onClick = { dial(state.dial) }
             )
         }
+    }
+}
+
+// ---------------------------------------------------------------- live readiness
+
+/**
+ * Live status line at the top of the calls screen. Idle: a softly pulsing green dot with a glow and
+ * "جاهز لاستقبال المكالمات". During a call: an amber dot with "المكالمة جارية".
+ */
+@Composable
+private fun LiveReadinessBar(isCallActive: Boolean) {
+    val transition = rememberInfiniteTransition(label = "liveReadiness")
+    val pulse by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1100), RepeatMode.Reverse),
+        label = "liveReadinessPulse"
+    )
+    val tone = if (isCallActive) warningColor() else successColor()
+    val label = if (isCallActive) tr("المكالمة جارية") else tr("جاهز لاستقبال المكالمات")
+    val shape = RoundedCornerShape(50)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, CallsEdgeBrush, shape)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // Glow halo behind the dot; its strength follows the pulse.
+        Box(
+            modifier = Modifier
+                .size(26.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(tone.copy(alpha = 0.55f * pulse), Color.Transparent)
+                    ),
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(tone.copy(alpha = pulse))
+            )
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = tone
+        )
     }
 }
 
@@ -399,7 +476,7 @@ private fun CallerIdentityPicker(
             CallerCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Language,
-                title = tr("الخط الموحد"),
+                title = tr("رقم خاص"),
                 subtitle = UNIFIED_LINE_NUMBER,
                 selected = !businessSelected,
                 enabled = enabled,
@@ -471,17 +548,21 @@ private fun CallerCard(
                 Icon(icon, null, tint = if (selected) BrandInk else BrandGold, modifier = Modifier.size(20.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
+                // Single line for numbers: never wraps, so +15642228694 stays on one row.
                 Text(
                     title,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp),
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                     color = if (selected) BrandInk else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    subtitle,
-                    style = MaterialTheme.typography.labelSmall,
+                    ltr(subtitle),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     color = if (selected) BrandInk.copy(alpha = 0.75f) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -587,36 +668,35 @@ private fun CallRow(
     onCall: (() -> Unit)?,
     onMessage: (() -> Unit)?
 ) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, CallsEdgeBrush, shape)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Icon(
-                Icons.AutoMirrored.Filled.CallMade,
-                null,
-                tint = if (answered) successColor() else dangerColor(),
-                modifier = Modifier.size(20.dp)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(
+            Icons.AutoMirrored.Filled.CallMade,
+            null,
+            tint = if (answered) successColor() else dangerColor(),
+            modifier = Modifier.size(20.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (onMessage != null) {
+            IconButton(onClick = onMessage) {
+                Icon(Icons.AutoMirrored.Filled.Message, contentDescription = tr("رسالة"), tint = BrandGold)
             }
-            if (onMessage != null) {
-                IconButton(onClick = onMessage) {
-                    Icon(Icons.AutoMirrored.Filled.Message, contentDescription = tr("رسالة"), tint = BrandGold)
-                }
-            }
-            if (onCall != null) {
-                FilledTonalIconButton(onClick = onCall) {
-                    Icon(Icons.Filled.Call, contentDescription = tr("اتصال"), tint = BrandGold)
-                }
+        }
+        if (onCall != null) {
+            FilledTonalIconButton(onClick = onCall) {
+                Icon(Icons.Filled.Call, contentDescription = tr("اتصال"), tint = BrandGold)
             }
         }
     }
@@ -808,21 +888,22 @@ private fun EndedCard(text: String, onDismiss: () -> Unit) {
 
 @Composable
 private fun TrialEndedCard(onRecharge: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = BrandGold.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, BrandGold),
-        modifier = Modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, BrandGold, shape)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                tr("انتهت مكالمتك التجريبية المجانية — اشحن رصيدك الآن وتابع حديثك بلا حدود"),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Button(onClick = onRecharge, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                Text(tr("شحن الرصيد"), fontWeight = FontWeight.Black)
-            }
-        }
+        Text(
+            tr("انتهت مكالمتك التجريبية المجانية — اشحن رصيدك الآن وتابع حديثك بلا حدود"),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = NumberOneColors.GoldLight
+        )
+        RoyalButton(text = tr("شحن الرصيد"), onClick = onRecharge)
     }
 }

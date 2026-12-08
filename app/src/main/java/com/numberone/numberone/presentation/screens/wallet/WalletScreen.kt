@@ -9,27 +9,36 @@ import com.numberone.numberone.core.util.parseInstantOrNull
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.CurrencyBitcoin
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,8 +52,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -71,6 +86,8 @@ import com.numberone.numberone.core.components.PaymentMethodCard
 import com.numberone.numberone.core.components.PaymentStepHeader
 import com.numberone.numberone.core.components.ReceiptDropZone
 import com.numberone.numberone.core.components.ReceiptPreviewCard
+import com.numberone.numberone.core.components.RoyalButton
+import com.numberone.numberone.core.components.RoyalTextField
 import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.components.StatusChip
 import com.numberone.numberone.core.components.StatusTone
@@ -90,25 +107,75 @@ import com.numberone.numberone.domain.model.WalletTopUp
 import com.numberone.numberone.domain.model.WalletTransaction
 import com.numberone.numberone.domain.model.isOpenStatus
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
 import com.numberone.numberone.core.components.rememberReceiptBitmap
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.CircularProgressIndicator
 
 private const val TX_PREVIEW_COUNT = 8
 private val BinanceGold = BinanceYellow
+
+// ---------------------------------------------------------------------------
+// Royal wallet surfaces: gold-tinted panels for the active step and the
+// balance-style figures, card gradient for everything else.
+// ---------------------------------------------------------------------------
+
+/** Soft gold wash over the card gradient, used for the figure a customer must act on. */
+private val GoldTintBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldMid.copy(alpha = 0.18f), NumberOneColors.Onyx)
+)
+
+/** Gold hairline for active and highlighted panels. */
+private val GoldEdgeBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldLight.copy(alpha = 0.55f), NumberOneColors.GoldDeep.copy(alpha = 0.35f))
+)
+
+/** Subtle hairline for ordinary panels. */
+private val PanelEdgeBrush: Brush = Brush.linearGradient(
+    listOf(NumberOneColors.GoldDeep.copy(alpha = 0.30f), NumberOneColors.DarkBorder)
+)
+
+/** Gold-tinted rounded panel: the amount, the active request, the selected deposit. */
+@Composable
+private fun GoldPanel(
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (highlighted) GoldTintBrush else NumberOneColors.CardGradient)
+            .border(1.dp, if (highlighted) GoldEdgeBrush else PanelEdgeBrush, shape)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 18.dp, horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = content
+    )
+}
+
+/** Card-gradient panel with a gold edge, used for upload areas and previews. */
+@Composable
+private fun RoyalPanel(
+    modifier: Modifier = Modifier,
+    radius: androidx.compose.ui.unit.Dp = 18.dp,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(radius)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, PanelEdgeBrush, shape),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+// ---------------------------------------------------------------------------
+// Screen
+// ---------------------------------------------------------------------------
 
 @Composable
 fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
@@ -173,15 +240,10 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
         )
 
-        androidx.compose.material3.Button(
-            onClick = { showTransfer = true },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                containerColor = com.numberone.numberone.core.theme.NumberOneColors.GoldMid,
-                contentColor = com.numberone.numberone.core.theme.NumberOneColors.InkOnGold
-            )
-        ) { Text(tr("تحويل رصيد لصديق"), fontWeight = FontWeight.Black) }
+        RoyalButton(
+            text = tr("تحويل رصيد لصديق"),
+            onClick = { showTransfer = true }
+        )
         if (showTransfer) {
             TransferDialog(
                 onDismiss = { showTransfer = false },
@@ -231,8 +293,12 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Text(if (vm.transactions.isEmpty()) tr("لا توجد حركات بعد") else trf("{0} عملية مسجلة", vm.transactions.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (vm.transactions.isNotEmpty()) {
-                    OutlinedButton(onClick = { txExpanded = !txExpanded }, shape = RoundedCornerShape(12.dp)) {
-                        Text(if (txExpanded) tr("إخفاء") else tr("عرض السجل"), fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { txExpanded = !txExpanded },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, NumberOneColors.GoldDeep.copy(alpha = 0.6f))
+                    ) {
+                        Text(if (txExpanded) tr("إخفاء") else tr("عرض السجل"), fontWeight = FontWeight.Bold, color = NumberOneColors.Champagne)
                     }
                 }
             }
@@ -258,12 +324,18 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         visible.forEachIndexed { index, tx ->
                             TransactionRow(tx)
-                            if (index < visible.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            if (index < visible.lastIndex) {
+                                HorizontalDivider(color = NumberOneColors.DarkBorder.copy(alpha = 0.7f))
+                            }
                         }
                     }
                     if (filtered.size > TX_PREVIEW_COUNT) {
                         TextButton(onClick = { showAllTx = !showAllTx }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (showAllTx) tr("إخفاء") else trf("عرض الكل ({0})", filtered.size), fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (showAllTx) tr("إخفاء") else trf("عرض الكل ({0})", filtered.size),
+                                fontWeight = FontWeight.SemiBold,
+                                color = NumberOneColors.Champagne
+                            )
                         }
                     }
                 }
@@ -275,7 +347,6 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
 // ---------------------------------------------------------------------------
 // Binance (USDT) flow
 // ---------------------------------------------------------------------------
-
 
 /** Unique deposit amounts carry 4 decimals (e.g. 15.0437); formatAmount would round them. */
 private const val DEPOSIT_FEE_USDT = 0.10
@@ -311,16 +382,14 @@ private fun BinanceSection(vm: AppViewModel) {
                 )
             }
         }
-        OutlinedTextField(
+        RoyalTextField(
             value = vm.amount,
             onValueChange = vm::setAmount,
+            label = tr("مبلغ آخر"),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text(tr("مبلغ آخر")) },
-            suffix = { Text("USDT", fontWeight = FontWeight.SemiBold) },
-            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            shape = RoundedCornerShape(16.dp)
+            trailingIcon = { Text("USDT", fontWeight = FontWeight.SemiBold, color = NumberOneColors.Champagne) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
         val typedAmount = vm.amount.trim().toDoubleOrNull()
         if (typedAmount != null && typedAmount > DEPOSIT_FEE_USDT) {
@@ -328,7 +397,7 @@ private fun BinanceSection(vm: AppViewModel) {
                 tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.10 USDT"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = NumberOneColors.GoldLight,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -355,11 +424,17 @@ private fun BinanceSection(vm: AppViewModel) {
             onCheck = vm::checkDeposit,
             expiresAt = depositExpiry(selected.createdAt)
         )
-        androidx.compose.material3.OutlinedButton(onClick = vm::cancelSelectedDeposit, modifier = Modifier.fillMaxWidth()) { Text(tr("إلغاء المعاملة"), color = com.numberone.numberone.core.components.dangerColor(), fontWeight = FontWeight.Bold) }
+        OutlinedButton(
+            onClick = vm::cancelSelectedDeposit,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, dangerColor().copy(alpha = 0.6f))
+        ) {
+            Text(tr("إلغاء المعاملة"), color = dangerColor(), fontWeight = FontWeight.Bold)
+        }
     }
 
     val cleanDeposits = vm.deposits.filter { it.requestedAmount > 0.0 }
-    var showAllDeposits by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showAllDeposits by remember { mutableStateOf(false) }
     val visibleDeposits = if (showAllDeposits) cleanDeposits else cleanDeposits.take(1)
     NOCard {
         SectionTitle(tr("طلبات الإيداع"), tr("اضغط على طلب مفتوح لاختياره"))
@@ -372,21 +447,23 @@ private fun BinanceSection(vm: AppViewModel) {
             )
         }
         if (cleanDeposits.size > 1) {
-            androidx.compose.material3.OutlinedButton(
+            OutlinedButton(
                 onClick = { showAllDeposits = !showAllDeposits },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, NumberOneColors.GoldDeep.copy(alpha = 0.6f))
             ) {
                 Text(
                     if (showAllDeposits) tr("إخفاء الطلبات السابقة")
                     else trf("عرض الطلبات السابقة ({0})", cleanDeposits.size - 1),
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = NumberOneColors.Champagne
                 )
             }
         }
     }
 }
 
-/** Three-segment progress bar: amount, transfer, verification. */
+/** Three-segment progress bar: amount, transfer, verification. Active segments glow in gold. */
 @Composable
 private fun DepositProgress(current: Int) {
     val labels = listOf(tr("المبلغ"), tr("التحويل"), tr("التحقق"))
@@ -402,24 +479,19 @@ private fun DepositProgress(current: Int) {
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant
-                        )
+                        .background(if (active) NumberOneColors.GoldGradient else SolidColor(NumberOneColors.DarkBorder))
                 )
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (active) NumberOneColors.GoldLight else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
 
-/** The transfer ticket: amount as the hero figure, then a ruled table of details. */
 /** The unique amount is valid for 24 hours from the moment the request was created (backend rule). */
 private fun depositExpiry(createdAt: String?): String? =
     parseInstantOrNull(createdAt)?.plusSeconds(24L * 3600)?.toString()
@@ -450,27 +522,17 @@ private fun PaymentTicket(
         // Time left to send the exact amount; the amount stops matching after this.
         ExpiryCountdown(expiresAt = expiresAt)
 
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("المبلغ المطلوب"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    CopyIconButton(value = amount, contentDescription = tr("نسخ المبلغ"))
-                }
-                Text(
-                    ltr("$amount USDT"),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
-                )
+        GoldPanel {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(tr("المبلغ المطلوب"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                CopyIconButton(value = amount, contentDescription = tr("نسخ المبلغ"), tint = NumberOneColors.GoldLight)
             }
+            Text(
+                ltr("$amount USDT"),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black,
+                color = NumberOneColors.GoldLight
+            )
         }
 
         // Ruled table: label on the start side, value and copy action on the end side.
@@ -481,24 +543,24 @@ private fun PaymentTicket(
             TicketRow(label = tr("الشبكة"), value = "BEP20")
             if (address != null) {
                 TicketRow(label = tr("العنوان"), value = address, copyValue = address, monospace = true)
-                    val qrBmp = androidx.compose.runtime.remember(address) { com.numberone.numberone.core.util.QrCode.generate(address) }
-                    if (qrBmp != null) {
-                        androidx.compose.foundation.layout.Box(
-                            modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 8.dp),
-                            contentAlignment = androidx.compose.ui.Alignment.Center
+                val qrBmp = remember(address) { com.numberone.numberone.core.util.QrCode.generate(address) }
+                if (qrBmp != null) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White
                         ) {
-                            androidx.compose.material3.Surface(
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                                color = androidx.compose.ui.graphics.Color.White
-                            ) {
-                                androidx.compose.foundation.Image(
-                                    bitmap = qrBmp,
-                                    contentDescription = "BEP20 QR",
-                                    modifier = androidx.compose.ui.Modifier.size(160.dp).padding(10.dp)
-                                )
-                            }
+                            Image(
+                                bitmap = qrBmp,
+                                contentDescription = "BEP20 QR",
+                                modifier = Modifier.size(160.dp).padding(10.dp)
+                            )
                         }
                     }
+                }
             }
         }
 
@@ -543,7 +605,7 @@ private fun TicketRow(label: String, value: String, copyValue: String? = null, m
                     Icon(
                         Icons.Filled.ContentCopy,
                         contentDescription = tr("نسخ"),
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = NumberOneColors.GoldMid
                     )
                 }
             }
@@ -552,7 +614,7 @@ private fun TicketRow(label: String, value: String, copyValue: String? = null, m
             modifier = Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant)
+                .background(NumberOneColors.DarkBorder)
         )
     }
 }
@@ -560,35 +622,31 @@ private fun TicketRow(label: String, value: String, copyValue: String? = null, m
 @Composable
 private fun DepositRow(deposit: WalletTopUp, selected: Boolean, onSelect: () -> Unit) {
     val open = isOpenStatus(deposit.status)
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected && open) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
-        onClick = { if (open) onSelect() }
+    GoldPanel(
+        highlighted = selected && open,
+        onClick = if (open) onSelect else null
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(ltr(exactUsdt(deposit.requestedAmount) + "USDT"), fontWeight = FontWeight.Bold)
-                    Text(
-                        formatDateTime(deposit.createdAt),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                StatusChip(deposit.status)
-            }
-            if (statusTone(deposit.status) == StatusTone.ERROR && !deposit.adminNote.isNullOrBlank()) {
-                Text(trf("سبب الرفض: {0}", deposit.adminNote), color = dangerColor(), style = MaterialTheme.typography.bodySmall)
-            }
-            if (open) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(ltr(exactUsdt(deposit.requestedAmount) + "USDT"), fontWeight = FontWeight.Bold)
                 Text(
-                    text = if (selected) tr("هذا هو الطلب المحدد") else tr("اضغط لاختيار هذا الطلب"),
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    formatDateTime(deposit.createdAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            StatusChip(deposit.status)
+        }
+        if (statusTone(deposit.status) == StatusTone.ERROR && !deposit.adminNote.isNullOrBlank()) {
+            Text(trf("سبب الرفض: {0}", deposit.adminNote), color = dangerColor(), style = MaterialTheme.typography.bodySmall)
+        }
+        if (open) {
+            Text(
+                text = if (selected) tr("هذا هو الطلب المحدد") else tr("اضغط لاختيار هذا الطلب"),
+                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelLarge,
+                color = NumberOneColors.GoldLight
+            )
         }
     }
 }
@@ -628,16 +686,20 @@ private fun ShamSection(
                 modifier = Modifier.weight(1f)
             )
         }
-        OutlinedTextField(
+        RoyalTextField(
             value = vm.shamAmount,
             onValueChange = vm::setShamAmount,
+            label = tr("المبلغ الذي ستدفعه"),
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text(tr("المبلغ الذي ستدفعه")) },
-            suffix = { Text(if (vm.shamMethod == "SHAM_CASH_USD") "USD" else "SYP", fontWeight = FontWeight.SemiBold) },
-            textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            shape = RoundedCornerShape(16.dp)
+            trailingIcon = {
+                Text(
+                    if (vm.shamMethod == "SHAM_CASH_USD") "USD" else "SYP",
+                    fontWeight = FontWeight.SemiBold,
+                    color = NumberOneColors.Champagne
+                )
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
         val isUsd = vm.shamMethod == "SHAM_CASH_USD"
         val paidUsd = vm.shamAmount.trim().toDoubleOrNull()
@@ -646,7 +708,7 @@ private fun ShamSection(
                 tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.10 USDT"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = NumberOneColors.GoldLight,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -678,15 +740,16 @@ private fun ShamSection(
             onConfirm = onConfirmReceipt,
             onRemove = onRemoveReceipt
         )
-        androidx.compose.material3.OutlinedButton(
+        OutlinedButton(
             onClick = { onRemoveReceipt(); vm.selectSham("") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, dangerColor().copy(alpha = 0.6f))
         ) {
-            Text(tr("إغلاق هذا الطلب"), color = com.numberone.numberone.core.components.dangerColor(), fontWeight = FontWeight.Bold)
+            Text(tr("إغلاق هذا الطلب"), color = dangerColor(), fontWeight = FontWeight.Bold)
         }
     }
 
-    var showAllSham by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showAllSham by remember { mutableStateOf(false) }
     val visibleSham = if (showAllSham) vm.shamTopUps else vm.shamTopUps.take(1)
     NOCard {
         SectionTitle(tr("طلبات شام كاش"), tr("تابع حالة كل طلب من هنا"))
@@ -700,14 +763,16 @@ private fun ShamSection(
             )
         }
         if (vm.shamTopUps.size > 1) {
-            androidx.compose.material3.OutlinedButton(
+            OutlinedButton(
                 onClick = { showAllSham = !showAllSham },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, NumberOneColors.GoldDeep.copy(alpha = 0.6f))
             ) {
                 Text(
                     if (showAllSham) tr("إخفاء الطلبات السابقة")
                     else trf("عرض الطلبات السابقة ({0})", vm.shamTopUps.size - 1),
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = NumberOneColors.Champagne
                 )
             }
         }
@@ -728,24 +793,14 @@ private fun ActiveShamRequest(
     val currency = topUp.paidCurrency.orEmpty()
     NOCard {
         SectionTitle(tr("حوّل المبلغ عبر شام كاش"), tr("انسخ التفاصيل ثم نفّذ التحويل من تطبيق شام كاش"))
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(vertical = 18.dp, horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(tr("المبلغ الذي ستحوّله"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    ltr("${formatAmount(topUp.paidAmount)} $currency".trim()),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+        GoldPanel {
+            Text(tr("المبلغ الذي ستحوّله"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                ltr("${formatAmount(topUp.paidAmount)} $currency".trim()),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black,
+                color = NumberOneColors.GoldLight
+            )
         }
         Column {
             var shamCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.SupabaseWalletDataSource.LiveDepositConfig()) }
@@ -770,7 +825,7 @@ private fun ActiveShamRequest(
             if (shamQr != null) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = androidx.compose.ui.graphics.Color.White,
+                    color = Color.White,
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp)
                 ) {
                     Image(
@@ -803,7 +858,7 @@ private fun ActiveShamRequest(
                 Icons.Filled.Lock,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = NumberOneColors.GoldMid
             )
             Text(
                 tr("يُحفظ الإيصال بشكل خاص ولا يراه إلا فريق المراجعة."),
@@ -814,32 +869,20 @@ private fun ActiveShamRequest(
     }
 }
 
-
-/** Upload step, empty state: one clear card with the photo icon and a single action. */
+/** Upload step, empty state: one clear gold-edged panel with the photo icon and a single action. */
 @Composable
 private fun ReceiptUploadPanel(onPick: () -> Unit, enabled: Boolean) {
-    val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = accent.copy(alpha = 0.06f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = accent, modifier = Modifier.size(40.dp))
-            Text(tr("ارفع صورة الإيصال"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Text(
-                tr("لقطة شاشة من شام كاش تُظهر المبلغ والتاريخ ورقم الحوالة"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            NOButton(text = tr("اختيار من المعرض"), onClick = onPick, enabled = enabled)
-        }
+    GoldPanel {
+        Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(40.dp))
+        Text(tr("ارفع صورة الإيصال"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Text(
+            tr("لقطة شاشة من شام كاش تُظهر المبلغ والتاريخ ورقم الحوالة"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(4.dp))
+        NOButton(text = tr("اختيار من المعرض"), onClick = onPick, enabled = enabled)
     }
 }
 
@@ -854,14 +897,7 @@ private fun ReceiptReviewPanel(
 ) {
     val preview by rememberReceiptBitmap(file, 1280)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 160.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
+        RoyalPanel(modifier = Modifier.heightIn(min = 160.dp)) {
             val bitmap = preview
             if (bitmap != null) {
                 Image(
@@ -871,7 +907,7 @@ private fun ReceiptReviewPanel(
                     modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp)
                 )
             } else {
-                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp, color = NumberOneColors.GoldMid)
             }
         }
         Column {
@@ -885,15 +921,25 @@ private fun ReceiptReviewPanel(
             enabled = !loading
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = onReplace, enabled = !loading, modifier = Modifier.weight(1f)) {
-                Text(tr("استبدال"))
+            OutlinedButton(
+                onClick = onReplace,
+                enabled = !loading,
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, NumberOneColors.GoldDeep.copy(alpha = 0.6f))
+            ) {
+                Text(tr("استبدال"), color = NumberOneColors.Champagne)
             }
-            OutlinedButton(onClick = onRemove, enabled = !loading, modifier = Modifier.weight(1f)) {
-                Text(tr("حذف"))
+            OutlinedButton(
+                onClick = onRemove,
+                enabled = !loading,
+                modifier = Modifier.weight(1f),
+                border = BorderStroke(1.dp, dangerColor().copy(alpha = 0.6f))
+            ) {
+                Text(tr("حذف"), color = dangerColor())
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(14.dp), tint = NumberOneColors.GoldMid)
             Text(
                 tr("يُحفظ الإيصال بشكل خاص ولا يراه إلا فريق المراجعة."),
                 style = MaterialTheme.typography.bodySmall,
@@ -923,7 +969,7 @@ private fun ApprovalTimeline(hasReceipt: Boolean, status: String) {
             val tone = when {
                 rejected && label == stages.last().first -> dangerColor()
                 done -> successColor()
-                else -> MaterialTheme.colorScheme.outlineVariant
+                else -> NumberOneColors.DarkBorder
             }
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(tone))
@@ -941,60 +987,54 @@ private fun ApprovalTimeline(hasReceipt: Boolean, status: String) {
 
 @Composable
 private fun ShamRow(topUp: ShamCashTopUp, isActive: Boolean, canSwitch: Boolean, onSwitch: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = if (isActive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        ltr("${formatAmount(topUp.paidAmount)} ${topUp.paidCurrency.orEmpty()}"),
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        shamMethodLabel(topUp.paymentMethod),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                StatusChip(topUp.status)
-            }
-            ApprovalTimeline(hasReceipt = topUp.receiptPath != null, status = topUp.status)
-            topUp.creditedUsdt?.let {
+    GoldPanel(highlighted = isActive) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    trf("أُضيف إلى محفظتك: {0}", ltr(formatAmount(it) + "USDT")),
-                    color = successColor(),
-                    fontWeight = FontWeight.SemiBold
+                    ltr("${formatAmount(topUp.paidAmount)} ${topUp.paidCurrency.orEmpty()}"),
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    shamMethodLabel(topUp.paymentMethod),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            topUp.rejectionReason?.let {
-                Text(trf("سبب الرفض: {0}", it), color = dangerColor(), style = MaterialTheme.typography.bodySmall)
-            }
-            if (topUp.receiptPath != null && isOpenStatus(topUp.status)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(14.dp))
-                    Text(tr("تم رفع الإيصال، بانتظار المراجعة"), style = MaterialTheme.typography.bodySmall)
-                }
-            } else if (isActive) {
-                Text(
-                    tr("هذا هو الطلب النشط — ارفع إيصاله من الأعلى"),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            } else if (canSwitch) {
-                TextButton(onClick = onSwitch) {
-                    Text(tr("رفع إيصال لهذا الطلب"), fontWeight = FontWeight.SemiBold)
-                }
-            }
+            StatusChip(topUp.status)
+        }
+        ApprovalTimeline(hasReceipt = topUp.receiptPath != null, status = topUp.status)
+        topUp.creditedUsdt?.let {
             Text(
-                formatDateTime(topUp.createdAt),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                trf("أُضيف إلى محفظتك: {0}", ltr(formatAmount(it) + "USDT")),
+                color = successColor(),
+                fontWeight = FontWeight.SemiBold
             )
         }
+        topUp.rejectionReason?.let {
+            Text(trf("سبب الرفض: {0}", it), color = dangerColor(), style = MaterialTheme.typography.bodySmall)
+        }
+        if (topUp.receiptPath != null && isOpenStatus(topUp.status)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = NumberOneColors.GoldMid)
+                Text(tr("تم رفع الإيصال، بانتظار المراجعة"), style = MaterialTheme.typography.bodySmall)
+            }
+        } else if (isActive) {
+            Text(
+                tr("هذا هو الطلب النشط — ارفع إيصاله من الأعلى"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = NumberOneColors.GoldLight
+            )
+        } else if (canSwitch) {
+            TextButton(onClick = onSwitch) {
+                Text(tr("رفع إيصال لهذا الطلب"), fontWeight = FontWeight.SemiBold, color = NumberOneColors.Champagne)
+            }
+        }
+        Text(
+            formatDateTime(topUp.createdAt),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -1026,9 +1066,9 @@ private fun TransactionRow(tx: WalletTransaction) {
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = ltr((if (incoming) "+" else "−") + formatAmount(tx.amount) + ""+ tx.currency),
+                text = ltr((if (incoming) "+" else "−") + formatAmount(tx.amount) + "" + tx.currency),
                 fontWeight = FontWeight.Black,
-                color = if (incoming) successColor() else MaterialTheme.colorScheme.onSurface
+                color = if (incoming) successColor() else NumberOneColors.GoldLight
             )
             Text(
                 text = tr("الرصيد بعد: ") + ltr(formatAmount(tx.balanceAfter)),
@@ -1045,20 +1085,20 @@ private const val TX_IN = 1
 private const val TX_OUT = 2
 
 private fun isIncoming(tx: WalletTransaction): Boolean =
-    tx.direction.trim().lowercase() in setOf("credit", " in", "incoming")
+    tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")
 
 private fun transactionLabel(tx: WalletTransaction): String = when (tx.transactionType.trim().lowercase()) {
-    "purchase"-> tr("شراء")
-    "refund"-> tr("استرداد")
-    "deposit", "topup", "top_up"-> tr("شحن رصيد")
-    "sham_cash_topup", "sham_cash"-> tr("شحن عبر شام كاش")
-    "admin_adjustment", "adjustment"-> tr("تعديل من الإدارة")
-    ""-> if (tx.direction.trim().lowercase() in setOf("credit", " in", "incoming")) tr("إيداع") else tr("سحب")
+    "purchase" -> tr("شراء")
+    "refund" -> tr("استرداد")
+    "deposit", "topup", "top_up" -> tr("شحن رصيد")
+    "sham_cash_topup", "sham_cash" -> tr("شحن عبر شام كاش")
+    "admin_adjustment", "adjustment" -> tr("تعديل من الإدارة")
+    "" -> if (tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")) tr("إيداع") else tr("سحب")
     else -> tx.transactionType.replace('_', ' ')
 }
 
 private fun shamMethodLabel(method: String): String = when (method) {
-    "SHAM_CASH_SYP"-> tr("شام كاش • ليرة سورية")
-    "SHAM_CASH_USD"-> tr("شام كاش • دولار أمريكي")
+    "SHAM_CASH_SYP" -> tr("شام كاش • ليرة سورية")
+    "SHAM_CASH_USD" -> tr("شام كاش • دولار أمريكي")
     else -> tr("شام كاش")
 }

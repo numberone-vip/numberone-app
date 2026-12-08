@@ -1,10 +1,7 @@
 package com.numberone.numberone.core.components
 
-import com.numberone.numberone.core.localization.tr
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
@@ -13,25 +10,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material3.SnackbarData
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -42,34 +30,37 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarData
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +69,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.numberone.numberone.core.error.AppLocale
+import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.util.ReceiptFile
 import java.time.LocalDate
@@ -91,6 +83,12 @@ enum class StatusTone { SUCCESS, PENDING, ERROR, NEUTRAL }
 private val SUCCESS_STATUSES = setOf("approved", "credited", "completed", "active", "verified", "paid", "delivered")
 private val ERROR_STATUSES = setOf("rejected", "declined", "failed", "cancelled", "canceled", "expired")
 
+/** Shared gold-edge brush used on royal surfaces that are not already covered by RoyalCard. */
+private val RoyalEdge: Brush
+    get() = Brush.linearGradient(
+        listOf(NumberOneColors.GoldDeep.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
+    )
+
 fun statusTone(status: String?): StatusTone {
     val s = status.orEmpty().trim().lowercase()
     return when {
@@ -102,19 +100,19 @@ fun statusTone(status: String?): StatusTone {
 }
 
 fun statusLabel(status: String?): String = when (status.orEmpty().trim().lowercase()) {
-    "approved"-> tr("معتمد")
-    "credited"-> tr("مُضاف للرصيد")
-    "completed"-> tr("مكتمل")
-    "active"-> tr("نشط")
-    "verified"-> tr("متحقق")
-    "paid"-> tr("مدفوع")
-    "delivered"-> tr("تم التسليم")
-    "rejected", "declined"-> tr("مرفوض")
-    "cancelled", "canceled"-> tr("ملغى")
-    "expired"-> tr("منتهي")
-    "failed"-> tr("فشل")
-    "awaiting_payment"-> tr("بانتظار الدفع")
-    "", "pending", "submitted", "payment_review"-> tr("قيد المراجعة")
+    "approved" -> tr("معتمد")
+    "credited" -> tr("مُضاف للرصيد")
+    "completed" -> tr("مكتمل")
+    "active" -> tr("نشط")
+    "verified" -> tr("متحقق")
+    "paid" -> tr("مدفوع")
+    "delivered" -> tr("تم التسليم")
+    "rejected", "declined" -> tr("مرفوض")
+    "cancelled", "canceled" -> tr("ملغى")
+    "expired" -> tr("منتهي")
+    "failed" -> tr("فشل")
+    "awaiting_payment" -> tr("بانتظار الدفع")
+    "", "pending", "submitted", "payment_review" -> tr("قيد المراجعة")
     else -> status.orEmpty().replace('_', ' ')
 }
 
@@ -206,41 +204,17 @@ fun NOScaffold(
     }
 }
 
-/** Elevated surface card with 20dp corners and 16dp inner padding. */
+/**
+ * Standard content card. Now a royal card painted with the card gradient and a gold edge.
+ * Pass [onClick] to make the whole card tappable.
+ */
 @Composable
 fun NOCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(20.dp)
-    val colors = CardDefaults.elevatedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
-    val inner: @Composable ColumnScope.() -> Unit = {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            content = content
-        )
-    }
-    if (onClick != null) {
-        ElevatedCard(
-            onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            colors = colors,
-            elevation = elevation,
-            content = inner
-        )
-    } else {
-        ElevatedCard(
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            colors = colors,
-            elevation = elevation,
-            content = inner
-        )
-    }
+    RoyalCard(modifier = modifier, onClick = onClick, content = content)
 }
 
 @Composable
@@ -261,7 +235,10 @@ fun SectionTitle(title: String, subtitle: String? = null, modifier: Modifier = M
 // Buttons
 // ---------------------------------------------------------------------------
 
-/** Primary full-width CTA. Shows a spinner inside the button while loading. */
+/**
+ * Primary full-width CTA painted with the gold gradient.
+ * Shows a spinner inside the button while loading.
+ */
 @Composable
 fun NOButton(
     text: String,
@@ -270,22 +247,13 @@ fun NOButton(
     enabled: Boolean = true,
     loading: Boolean = false
 ) {
-    Button(
+    RoyalButton(
+        text = text,
         onClick = onClick,
-        enabled = enabled && !loading,
-        modifier = modifier.fillMaxWidth().height(52.dp),
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        if (loading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = MaterialTheme.colorScheme.onPrimary,
-                strokeWidth = 2.dp
-            )
-        } else {
-            Text(text, fontWeight = FontWeight.Bold)
-        }
-    }
+        modifier = modifier,
+        enabled = enabled,
+        loading = loading
+    )
 }
 
 /** Filled button in a given tone, used for approve (green) and reject-style actions. */
@@ -297,14 +265,21 @@ fun ToneButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White)
+    val shape = RoundedCornerShape(14.dp)
+    val fill: Brush = if (enabled) SolidColor(color) else SolidColor(NumberOneColors.Graphite)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(fill)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Text(text, fontWeight = FontWeight.SemiBold)
+        Text(
+            text = text,
+            color = if (enabled) Color.White else NumberOneColors.DarkMutedText,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 
@@ -391,7 +366,10 @@ fun BalanceHeroCard(
     }
 }
 
-/** Square-ish navigation tile with an icon, title and subtitle. */
+/**
+ * Square-ish navigation tile with an icon, title and subtitle.
+ * Uses the card gradient by default and the gold gradient when [highlighted].
+ */
 @Composable
 fun ActionTile(
     title: String,
@@ -401,15 +379,27 @@ fun ActionTile(
     modifier: Modifier = Modifier,
     highlighted: Boolean = false
 ) {
-    val container = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
-    val content = if (highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val accent = if (highlighted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
-    ElevatedCard(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().heightIn(min = 128.dp),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.elevatedCardColors(containerColor = container, contentColor = content),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp)
+    val shape = RoundedCornerShape(20.dp)
+    val background: Brush = if (highlighted) NumberOneColors.GoldGradient else NumberOneColors.CardGradient
+    val edge: Brush = if (highlighted) SolidColor(Color.White.copy(alpha = 0.22f)) else RoyalEdge
+    val titleColor = if (highlighted) NumberOneColors.InkOnGold else MaterialTheme.colorScheme.onSurface
+    val subtitleColor = if (highlighted) NumberOneColors.InkOnGold.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = if (highlighted) NumberOneColors.InkOnGold else MaterialTheme.colorScheme.primary
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 128.dp)
+            .shadow(
+                elevation = if (highlighted) 10.dp else 6.dp,
+                shape = shape,
+                ambientColor = if (highlighted) NumberOneColors.GoldMid else Color.Black,
+                spotColor = NumberOneColors.GoldDeep
+            )
+            .clip(shape)
+            .background(background)
+            .border(1.dp, edge, shape)
+            .clickable(role = Role.Button, onClick = onClick)
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -424,11 +414,11 @@ fun ActionTile(
             ) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
             }
-            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, color = titleColor)
             Text(
                 subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (highlighted) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+                color = subtitleColor
             )
         }
     }
@@ -465,7 +455,7 @@ private fun FloatingPillSnackbar(data: SnackbarData) {
             modifier = Modifier
                 .shadow(14.dp, shape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldMid)
                 .clip(shape)
-                .background(Brush.horizontalGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep)))
+                .background(NumberOneColors.GoldGradient)
                 .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -473,7 +463,7 @@ private fun FloatingPillSnackbar(data: SnackbarData) {
         ) {
             Text(
                 text = data.visuals.message,
-                color = Color.White,
+                color = NumberOneColors.InkOnGold,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f, fill = false)
@@ -481,7 +471,7 @@ private fun FloatingPillSnackbar(data: SnackbarData) {
             val actionLabel = data.visuals.actionLabel
             if (actionLabel != null) {
                 TextButton(onClick = { data.performAction() }) {
-                    Text(actionLabel, color = NumberOneColors.GoldMid, fontWeight = FontWeight.Bold)
+                    Text(actionLabel, color = NumberOneColors.InkOnGold, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -497,10 +487,13 @@ private fun FloatingPillSnackbar(data: SnackbarData) {
 fun CopyField(label: String, value: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, RoyalEdge, shape)
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),

@@ -1,6 +1,5 @@
 package com.numberone.numberone.presentation.screens.settings
 
-import com.numberone.numberone.core.localization.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,20 +19,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.numberone.numberone.ThemeMode
+import com.numberone.numberone.ThemeModeState
 import com.numberone.numberone.core.components.InitialAvatar
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.localization.AppLanguage
+import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.di.AppContainer
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Button
+import androidx.compose.ui.platform.LocalContext
+import com.numberone.numberone.core.system.SetupPermissions
+import com.numberone.numberone.core.system.SystemOptimizationHelper
+import com.numberone.numberone.core.system.rememberSetupStatus
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? = null) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val roleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { }
+
     val prefs = AppContainer.appPreferences
     val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
-    val theme by prefs.appTheme.collectAsState(initial = "dark")
+    val storedTheme by prefs.appTheme.collectAsState(initial = null)
+    // Same source MainActivity uses, so the highlighted chip always matches the real theme.
+    val themeMode = ThemeModeState.current ?: ThemeMode.fromKey(storedTheme)
+
+    // Live status of the three system permissions: each button shows a check mark once it is active.
+    val setup by rememberSetupStatus()
 
     val myUserId = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -85,14 +109,85 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
         NOCard {
             SectionTitle(tr("المظهر"), tr("اختر الوضع الأنسب لعينيك"))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("system" to tr("حسب الجهاز"), "light" to tr("فاتح"), "dark" to tr("داكن")).forEach { (value, label) ->
+                listOf(
+                    ThemeMode.SYSTEM to tr("حسب الجهاز"),
+                    ThemeMode.LIGHT to tr("فاتح"),
+                    ThemeMode.DARK to tr("داكن")
+                ).forEach { (mode, label) ->
                     FilterChip(
-                        selected = theme == value,
-                        onClick = { scope.launch { prefs.setTheme(value) } },
+                        selected = themeMode == mode,
+                        onClick = {
+                            // Apply instantly app-wide, then persist for the next launch.
+                            ThemeModeState.current = mode
+                            scope.launch { prefs.setTheme(mode.key) }
+                        },
                         label = { Text(label) }
                     )
                 }
             }
+        }
+
+        // Smart Call Redirection & Battery Optimization Card
+        NOCard {
+            SectionTitle(tr("إعدادات الاتصال الذكي والخصوصية"))
+            Text(
+                tr("فعّل اقتراح الاتصال الخاص ليظهر لك خيار الاتصال برقم دولي خاص عند طلب أي رقم، واستثنِ التطبيق من توفير البطارية لضمان استقبال المكالمات الواردة في الخلفية."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = {
+                    val intent = SystemOptimizationHelper.buildCallRedirectionRoleIntent(context)
+                    if (intent != null) {
+                        roleLauncher.launch(intent)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                enabled = !setup.callRedirectionHeld
+            ) {
+                Text(
+                    if (setup.callRedirectionHeld) tr("✓ اقتراح الاتصال الخاص مفعّل")
+                    else tr("🔒 تفعيل اقتراح الاتصال الخاص التلقائي")
+                )
+            }
+            OutlinedButton(
+                onClick = {
+                    SystemOptimizationHelper.requestIgnoreBatteryOptimizations(context)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                enabled = !setup.batteryUnrestricted
+            ) {
+                Text(
+                    if (setup.batteryUnrestricted) tr("✓ استقبال المكالمات في الخلفية مفعّل")
+                    else tr("🔋 تفعيل استقبال المكالمات في الخلفية (البطارية)")
+                )
+            }
+            // Android 14+ only: lets the incoming-call screen open full-screen over the lock screen.
+            if (Build.VERSION.SDK_INT >= 34) {
+                OutlinedButton(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            val intent = SetupPermissions.fullScreenSettingsIntent(context)
+                            runCatching { context.startActivity(intent) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = !setup.fullScreenAllowed
+                ) {
+                    Text(
+                        if (setup.fullScreenAllowed) tr("✓ فتح المكالمات الواردة بملء الشاشة مفعّل")
+                        else tr("📞 تفعيل فتح المكالمات الواردة بملء الشاشة")
+                    )
+                }
+            }
+            Text(
+                tr("تنبيه: يتحمل المستخدم المسؤولية القانونية الكاملة عن استخدام الخدمة، ويُمنع استخدامها للإزعاج أو مخالفة القوانين."),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         NOCard {
