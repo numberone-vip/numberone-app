@@ -63,6 +63,10 @@ fun InboundCallHost() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
+                current.waiting?.let {
+                    CallWaitingBanner(it)
+                    Spacer(Modifier.height(20.dp))
+                }
                 Text(
                     text = if (current.connected) tr("مكالمة واردة نشطة") else tr("مكالمة واردة"),
                     style = MaterialTheme.typography.titleMedium,

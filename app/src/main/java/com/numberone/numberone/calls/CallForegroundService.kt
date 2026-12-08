@@ -29,6 +29,7 @@ class CallForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var focusRequest: AudioFocusRequest? = null
+    private var modeChanged = false
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         Log.i(TAG, "audio focus changed: $change")
     }
@@ -49,6 +50,7 @@ class CallForegroundService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        isActive = true
         acquireWakeLock()
         requestFocus()
         return START_NOT_STICKY
@@ -70,7 +72,12 @@ class CallForegroundService : Service() {
 
     private fun requestFocus() {
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        runCatching {
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            modeChanged = true
+        }
+        if (focusRequest != null) return
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
@@ -89,8 +96,11 @@ class CallForegroundService : Service() {
         runCatching {
             val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
             focusRequest?.let { am.abandonAudioFocusRequest(it) }
+            if (modeChanged) am.mode = AudioManager.MODE_NORMAL
         }
         focusRequest = null
+        modeChanged = false
+        isActive = false
     }
 
     private fun ensureChannel() {
@@ -124,6 +134,10 @@ class CallForegroundService : Service() {
     }
 
     companion object {
+        /** True while an outbound call holds this service. */
+        @Volatile var isActive: Boolean = false
+            private set
+
         private const val TAG = "CallForegroundService"
         private const val ACTION_STOP = "com.numberone.numberone.calls.STOP"
         private const val EXTRA_DESTINATION = "destination"

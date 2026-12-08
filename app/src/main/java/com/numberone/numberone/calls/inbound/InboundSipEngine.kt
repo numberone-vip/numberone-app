@@ -7,6 +7,10 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.media.MediaRecorder
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -100,11 +104,16 @@ class InboundSipEngine(
         @Volatile var timeoutJob: Job? = null
         @Volatile var ackWaitJob: Job? = null
         val mediaJobs = mutableListOf<Job>()
+        /** Audio objects built while ringing; a media loop takes ownership when it starts. */
+        var preparedRecord: AudioRecord? = null
+        var preparedTrack: AudioTrack? = null
+        val live: Boolean get() = phase == Phase.ANSWERING || phase == Phase.ACTIVE
     }
 
     private val registrations = mutableListOf<Registration>()
     private val sessions = ConcurrentHashMap<String, Session>()
     private val writeLock = Any()
+    private val inviteLock = Any()
     @Volatile var muted: Boolean = false
 
     // ---------------------------------------------------------------- lifecycle
@@ -148,6 +157,8 @@ class InboundSipEngine(
                 delay(ACK_WAIT_MS)
                 if (!s.ackReceived) terminate(s, "no_ack")
             }
+            // Open the audio now instead of waiting for the ACK round trip.
+            startMedia(s)
             true
         } catch (e: Exception) {
             terminate(s, "accept_failed")
@@ -344,7 +355,7 @@ class InboundSipEngine(
         }
         // A retransmitted INVITE for a call we already track is ignored.
         if (sessions.containsKey(callId)) return
-        if (sessions.isNotEmpty() || isBusy()) {
+        if (isBusy()) {
             reply(reg, msg, 486, "Busy Here", null)
             return
         }
@@ -358,11 +369,27 @@ class InboundSipEngine(
         s.remoteIp = remote.first
         s.remotePort = remote.second
         s.payloadType = remote.third
-        sessions[callId] = s
+        // One answered call may have one waiting call. Anything beyond that is busy.
+        var isWaiting = false
+        val admitted = synchronized(inviteLock) {
+            val others = sessions.values.toList()
+            val free = others.isEmpty() || (others.size == 1 && others[0].live)
+            if (free) {
+                isWaiting = others.isNotEmpty()
+                sessions[callId] = s
+            }
+            free
+        }
+        if (!admitted) {
+            reply(reg, msg, 486, "Busy Here", null)
+            return
+        }
 
         reply(reg, msg, 100, "Trying", null)
         reply(reg, msg, 180, "Ringing", toTag)
 
+        // The microphone is not started here: nothing is captured before the user answers.
+        if (!isWaiting) scope.launch(Dispatchers.IO) { prepareAudio(s) }
         s.timeoutJob = scope.launch(Dispatchers.IO) {
             delay(RING_TIMEOUT_MS)
             if (s.phase == Phase.RINGING) {
@@ -379,7 +406,6 @@ class InboundSipEngine(
         s.ackReceived = true
         s.ackWaitJob?.cancel()
         s.phase = Phase.ACTIVE
-        startMedia(s)
         listener.onConnected(s.callId)
     }
 
@@ -461,12 +487,52 @@ class InboundSipEngine(
         s.mediaJobs += scope.launch(Dispatchers.IO) { receiveRtpLoop(s, rtp, s.payloadType) }
     }
 
+    private fun prepareAudio(s: Session) {
+        val record = createRecord()
+        val track = createTrack()
+        synchronized(s) {
+            if (s.phase == Phase.ENDED) {
+                record?.release()
+                track?.release()
+                return
+            }
+            if (s.preparedRecord == null && s.mediaJobs.isEmpty()) s.preparedRecord = record else record?.release()
+            if (s.preparedTrack == null && s.mediaJobs.isEmpty()) s.preparedTrack = track else track?.release()
+            Unit
+        }
+    }
+
+    /** Returns null when the microphone permission is missing or the device refuses. */
     @SuppressLint("MissingPermission")
+    private fun createRecord(): AudioRecord? = runCatching {
+        val min = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
+        val record = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min)
+        if (record.state == AudioRecord.STATE_INITIALIZED) record else { record.release(); null }
+    }.getOrNull()
+
+    private fun createTrack(): AudioTrack? = runCatching {
+        val min = AudioTrack.getMinBufferSize(8000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
+        AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(min).setTransferMode(AudioTrack.MODE_STREAM).build()
+    }.getOrNull()
+
+    /** Turns on the device's echo canceller, noise suppressor and gain control where available. */
+    private fun enableVoiceEffects(sessionId: Int): List<AudioEffect> {
+        val effects = listOfNotNull(
+            runCatching { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sessionId) else null }.getOrNull(),
+            runCatching { if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sessionId) else null }.getOrNull(),
+            runCatching { if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sessionId) else null }.getOrNull(),
+        )
+        effects.forEach { runCatching { it.setEnabled(true) } }
+        AppBlackBox.record("INBOUND_AUDIO", "voice_effects", effects.joinToString { it.javaClass.simpleName })
+        return effects
+    }
+
     private fun sendRtpLoop(s: Session, rtp: DatagramSocket, dst: InetAddress, dstPort: Int, pt: Int) {
-        val minRec = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
-        val rec = runCatching {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minRec)
-        }.getOrNull() ?: return
+        val rec = synchronized(s) { s.preparedRecord.also { s.preparedRecord = null } } ?: createRecord() ?: return
+        val effects = enableVoiceEffects(rec.audioSessionId)
         runCatching { rec.startRecording() }
         val pcm = ShortArray(160)
         val pkt = ByteArray(172)
@@ -477,7 +543,7 @@ class InboundSipEngine(
         var seq = Random.nextInt(1, 30000)
         var ts = 0
         try {
-            while (s.phase == Phase.ACTIVE) {
+            while (s.live) {
                 var got = 0
                 while (got < 160) {
                     val r = rec.read(pcm, got, 160 - got)
@@ -495,18 +561,14 @@ class InboundSipEngine(
                 ts += 160
             }
         } finally {
-            runCatching { rec.stop(); rec.release() }
+            effects.forEach { runCatching { it.release() } }
+            runCatching { rec.stop() }
+            runCatching { rec.release() }
         }
     }
 
     private fun receiveRtpLoop(s: Session, rtp: DatagramSocket, pt: Int) {
-        val minPlay = AudioTrack.getMinBufferSize(8000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
-        val track = runCatching {
-            AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(minPlay).setTransferMode(AudioTrack.MODE_STREAM).build()
-        }.getOrNull() ?: return
+        val track = synchronized(s) { s.preparedTrack.also { s.preparedTrack = null } } ?: createTrack() ?: return
         runCatching { track.play() }
         runCatching { rtp.soTimeout = 200 }
         val rcvBuf = ByteArray(512)
@@ -514,7 +576,7 @@ class InboundSipEngine(
         val jitter = RtpJitterBuffer()
         val lastPcm = ShortArray(160)
         try {
-            while (s.phase == Phase.ACTIVE) {
+            while (s.live) {
                 try {
                     val p = DatagramPacket(rcvBuf, rcvBuf.size)
                     rtp.receive(p)
@@ -542,7 +604,8 @@ class InboundSipEngine(
                 }
             }
         } finally {
-            runCatching { track.stop(); track.release() }
+            runCatching { track.stop() }
+            runCatching { track.release() }
         }
     }
 
@@ -562,8 +625,14 @@ class InboundSipEngine(
     // ---------------------------------------------------------------- end of call
 
     private fun terminate(s: Session, reason: String) {
-        if (s.phase == Phase.ENDED) return
-        s.phase = Phase.ENDED
+        synchronized(s) {
+            if (s.phase == Phase.ENDED) return
+            s.phase = Phase.ENDED
+            runCatching { s.preparedRecord?.release() }
+            runCatching { s.preparedTrack?.release() }
+            s.preparedRecord = null
+            s.preparedTrack = null
+        }
         s.timeoutJob?.cancel()
         s.ackWaitJob?.cancel()
         s.mediaJobs.forEach { it.cancel() }

@@ -64,6 +64,7 @@ import com.numberone.numberone.core.theme.NumberOneColors
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import java.util.Locale
@@ -86,7 +87,10 @@ class InboundCallActivity : ComponentActivity() {
 
         setContent {
             val call by InboundCallController.incoming.collectAsState()
-            val autoAnswer = remember { intent.getBooleanExtra(EXTRA_AUTO_ANSWER, false) }
+            // Consumed once: a caller promoted from "waiting" must never be answered automatically.
+            var autoAnswer by remember {
+                mutableStateOf(intent.getBooleanExtra(EXTRA_AUTO_ANSWER, false))
+            }
 
             val micLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
@@ -100,7 +104,11 @@ class InboundCallActivity : ComponentActivity() {
             }
 
             LaunchedEffect(call?.callId) {
-                if (autoAnswer && call != null && call?.connected == false) answer()
+                if (autoAnswer && call != null) {
+                    autoAnswer = false
+                    intent.removeExtra(EXTRA_AUTO_ANSWER)
+                    if (call?.connected == false) answer()
+                }
             }
             LaunchedEffect(call) {
                 if (call == null) finish()
@@ -231,6 +239,15 @@ class InboundCallActivity : ComponentActivity() {
                     } else {
                         Spacer(Modifier.height(78.dp))
                     }
+                }
+                current?.waiting?.let {
+                    CallWaitingBanner(
+                        it,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(16.dp)
+                    )
                 }
             }
         }

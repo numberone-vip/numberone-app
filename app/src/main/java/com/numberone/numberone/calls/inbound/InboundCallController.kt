@@ -1,17 +1,20 @@
 package com.numberone.numberone.calls.inbound
 
 import android.content.Context
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.SystemClock
+import com.numberone.numberone.calls.CallForegroundService
+import com.numberone.numberone.calls.audio.CallAudioSession
 import com.numberone.numberone.core.diagnostics.AppBlackBox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,12 +37,18 @@ object InboundCallController {
         val connectedAtMs: Long = 0L,
         val muted: Boolean = false,
         val speakerOn: Boolean = false,
+        /** A second caller ringing while this call is answered. */
+        val waiting: Waiting? = null,
     )
+
+    data class Waiting(val callId: String, val phoneNumber: String, val fromNumber: String)
 
     private val _incoming = MutableStateFlow<Ui?>(null)
     val incoming: StateFlow<Ui?> = _incoming.asStateFlow()
 
     private val lock = Any()
+    /** Guards read-then-write changes of [_incoming], which arrive from several threads. */
+    private val stateLock = Any()
     private var engine: InboundSipEngine? = null
     private var scope: CoroutineScope? = null
     private var appContext: Context? = null
@@ -68,13 +77,28 @@ object InboundCallController {
                 "onIncoming",
                 "callId=${call.callId} from=${call.fromNumber} outboundBusy=${outboundBusy()} appCtx=${appContext != null}"
             )
-            engine?.muted = false // the engine is reused, so mute must not carry over
-            _incoming.value = Ui(call.callId, call.phoneNumber, call.fromNumber, connected = false)
+            val isWaiting = synchronized(stateLock) {
+                val active = _incoming.value
+                if (active != null && active.connected) {
+                    _incoming.value = active.copy(waiting = Waiting(call.callId, call.phoneNumber, call.fromNumber))
+                    true
+                } else {
+                    engine?.muted = false // the engine is reused, so mute must not carry over
+                    _incoming.value = Ui(call.callId, call.phoneNumber, call.fromNumber, connected = false)
+                    false
+                }
+            }
+            // A waiting call gets a short beep only: no ringtone over the active conversation.
+            if (isWaiting) {
+                playWaitingTone()
+                return
+            }
             val app = appContext
             if (app == null) {
                 AppBlackBox.record("INBOUND_RING", "no_app_context", "callId=${call.callId}")
                 return
             }
+            CallAudioSession.requestFocus(app)
             startRingtone(app)
             // Without this, a backgrounded app never shows the call: the service posts the
             // full-screen incoming-call notification. Android may refuse the start from the
@@ -88,18 +112,43 @@ object InboundCallController {
         }
 
         override fun onConnected(callId: String) {
-            _incoming.value?.takeIf { it.callId == callId }?.let {
-                _incoming.value = it.copy(connected = true)
+            synchronized(stateLock) {
+                val current = _incoming.value?.takeIf { it.callId == callId } ?: return
+                _incoming.value = current.copy(connected = true)
             }
             stopRingtone()
         }
 
         override fun onEnded(callId: String, reason: String) {
-            if (_incoming.value?.callId == callId) {
-                _incoming.value = null
-                stopRingtone()
-                setInCommunication(false)
+            synchronized(stateLock) {
+                val current = _incoming.value ?: return
+                if (callId == current.waiting?.callId) {
+                    _incoming.value = current.copy(waiting = null)
+                } else if (callId == current.callId) {
+                    finishCurrent(current)
+                }
             }
+        }
+    }
+
+    /**
+     * Removes the shown call. A waiting caller, if any, then rings as a normal incoming call.
+     * Must be called while holding [stateLock].
+     */
+    private fun finishCurrent(current: Ui) {
+        stopRingtone()
+        val next = current.waiting
+        val app = appContext
+        if (next == null) {
+            _incoming.value = null
+            if (app != null) CallAudioSession.release(app)
+        } else {
+            engine?.muted = false
+            if (app != null) {
+                CallAudioSession.deactivate(app)
+                startRingtone(app)
+            }
+            _incoming.value = Ui(next.callId, next.phoneNumber, next.fromNumber, connected = false)
         }
     }
 
@@ -112,7 +161,7 @@ object InboundCallController {
             appContext = app
             val sc = CoroutineScope(SupervisorJob() + Dispatchers.IO)
             scope = sc
-            val eng = InboundSipEngine(sc, listener) { outboundBusy() }
+            val eng = InboundSipEngine(sc, listener) { outboundBusy() || CallForegroundService.isActive }
             engine = eng
             sc.launch {
                 val lines = runCatching { InboundNumbersRepository.lines() }.getOrDefault(emptyList())
@@ -128,7 +177,12 @@ object InboundCallController {
 
     /** Stops registration and clears any ringing call. Call on sign-out. */
     fun stop() {
-        val hadCall = _incoming.value != null
+        // Cleared first, so ending the sessions below cannot promote a waiting call.
+        val hadCall = synchronized(stateLock) {
+            val had = _incoming.value != null
+            _incoming.value = null
+            had
+        }
         synchronized(lock) {
             engine?.stop()
             engine = null
@@ -136,8 +190,7 @@ object InboundCallController {
             scope = null
         }
         stopRingtone()
-        _incoming.value = null
-        if (hadCall) setInCommunication(false)
+        if (hadCall) appContext?.let { CallAudioSession.release(it) }
     }
 
     /** Answers the ringing call with instant 0ms UI feedback. */
@@ -164,7 +217,7 @@ object InboundCallController {
         // استجابة فورية للواجهة والصوت قبل إرسال إشارة الشبكة
         stopRingtone()
         _incoming.value = current.copy(connected = true, connectedAtMs = SystemClock.elapsedRealtime())
-        setInCommunication(true)
+        appContext?.let { CallAudioSession.activate(it) }
 
         val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
         jobScope.launch(Dispatchers.IO) {
@@ -175,10 +228,13 @@ object InboundCallController {
                 if (ok) "accept_ok" else "accept_failed",
                 "callId=${current.callId} error=${result.exceptionOrNull()?.message ?: "none"}"
             )
-            if (!ok) {
-                _incoming.value = null
-                setInCommunication(false)
-            }
+            if (!ok) dropIfCurrent(current.callId)
+        }
+    }
+
+    private fun dropIfCurrent(callId: String) {
+        synchronized(stateLock) {
+            _incoming.value?.takeIf { it.callId == callId }?.let { finishCurrent(it) }
         }
     }
 
@@ -190,9 +246,7 @@ object InboundCallController {
             hangup()
             return
         }
-        stopRingtone()
-        _incoming.value = null
-        setInCommunication(false)
+        dropIfCurrent(current.callId)
         val eng = engine ?: return
         val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
         jobScope.launch(Dispatchers.IO) {
@@ -209,13 +263,62 @@ object InboundCallController {
     /** Ends an answered call with instant 0ms UI dismissal. */
     fun hangup() {
         val current = _incoming.value ?: return
-        stopRingtone()
-        _incoming.value = null
-        setInCommunication(false)
+        dropIfCurrent(current.callId)
         val eng = engine ?: return
         val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
         jobScope.launch(Dispatchers.IO) {
             runCatching { eng.hangup(current.callId) }
+        }
+    }
+
+    /** Rejects the second caller; the active call is not touched. */
+    fun declineWaiting() {
+        val waiting = synchronized(stateLock) {
+            val current = _incoming.value ?: return
+            val w = current.waiting ?: return
+            _incoming.value = current.copy(waiting = null)
+            w
+        }
+        val eng = engine ?: return
+        val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
+        jobScope.launch(Dispatchers.IO) {
+            runCatching { eng.decline(waiting.callId) }
+        }
+    }
+
+    /** Hangs up the active call, then answers the second caller. */
+    fun endCurrentAndAnswerWaiting() {
+        val eng = engine ?: return
+        val (oldId, next) = synchronized(stateLock) {
+            val current = _incoming.value ?: return
+            val w = current.waiting ?: return
+            eng.muted = false
+            _incoming.value = Ui(
+                w.callId, w.phoneNumber, w.fromNumber,
+                connected = true,
+                connectedAtMs = SystemClock.elapsedRealtime(),
+                speakerOn = current.speakerOn,
+            )
+            current.callId to w
+        }
+        val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
+        jobScope.launch(Dispatchers.IO) {
+            // Order matters: the first call's audio must stop before the second one opens.
+            runCatching { eng.hangup(oldId) }
+            val ok = runCatching { eng.accept(next.callId) }.getOrDefault(false)
+            AppBlackBox.record("INBOUND_ANSWER", if (ok) "waiting_accept_ok" else "waiting_accept_failed", "callId=${next.callId}")
+            if (!ok) dropIfCurrent(next.callId)
+        }
+    }
+
+    private fun playWaitingTone() {
+        runCatching {
+            val tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 60)
+            tone.startTone(ToneGenerator.TONE_SUP_CALL_WAITING, 1_000)
+            scope?.launch {
+                delay(1_200)
+                tone.release()
+            }
         }
     }
 
@@ -238,23 +341,7 @@ object InboundCallController {
 
     private fun routeToSpeaker(on: Boolean): Boolean {
         val ctx = appContext ?: return false
-        return runCatching {
-            val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (on) {
-                    val speaker = audio.availableCommunicationDevices
-                        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-                    speaker != null && audio.setCommunicationDevice(speaker)
-                } else {
-                    audio.clearCommunicationDevice()
-                    true
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                audio.isSpeakerphoneOn = on
-                true
-            }
-        }.getOrDefault(false)
+        return CallAudioSession.routeToSpeaker(ctx, on)
     }
 
     private fun startRingtone(context: Context) {
@@ -271,14 +358,5 @@ object InboundCallController {
     private fun stopRingtone() {
         runCatching { ringtone?.stop() }
         ringtone = null
-    }
-
-    private fun setInCommunication(on: Boolean) {
-        val ctx = appContext ?: return
-        runCatching {
-            val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            audio.mode = if (on) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
-        }
-        routeToSpeaker(false)
     }
 }
