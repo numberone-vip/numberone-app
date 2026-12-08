@@ -367,7 +367,7 @@ private fun SetupPromptDialog(items: MutableState<Map<SetupItemKind, Boolean>>, 
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                tr("تهيئة الحساب"),
+                tr("تفعيل استقبال المكالمات والرسائل"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
                 color = NumberOneColors.GoldLight
