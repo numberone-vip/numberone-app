@@ -1,6 +1,7 @@
 package com.numberone.numberone.data.remote
 
 import com.numberone.numberone.calls.audio.RtpJitterBuffer
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -96,6 +97,8 @@ class BitcallSipEngine {
         }
         val s = CallSession(target, creds, "${UUID.randomUUID()}@numberone")
         session = s
+        // Instant local ringback: starts with the call itself, not after the network handshake.
+        startRing()
         s.job = scope.launch(Dispatchers.IO) { runCall(s, scope, onState) }
     }
 
@@ -183,7 +186,6 @@ class BitcallSipEngine {
             val sdp = buildSdp(s.localIp, media.localPort)
             s.inviteBranch = "z9hG4bK${branchSuffix()}"
             emitState(s, onState, CallState.DIALING)
-            withContext(Dispatchers.Main) { startRing() }
             send(s, buildInvite(s, sdp, null))
             // Ringback starts at once, not only when the network sends 180/183.
             // Watchdog: a silent network must not leave the screen ringing forever.
@@ -233,7 +235,7 @@ class BitcallSipEngine {
                 } else {
                     rawMsg.ifBlank { "تعذّر إتمام المكالمة، حاول مرة أخرى." }
                 }
-                emitState(s, onState, CallState.ERROR, friendly)
+                emitState(s, onState, CallState.ERROR, CallFailureReason.NET_PREFIX + friendly)
             }
         }
     }
@@ -258,6 +260,14 @@ class BitcallSipEngine {
             }
             if (code >= 300) {
                 runCatching { send(s, buildAck(s, inviteUri(s), s.cseq, msg.header("to").orEmpty(), s.inviteBranch)) }
+                // 487 is the expected reply to our own CANCEL, so it is not a failure worth recording.
+                if (code != 487) {
+                    AppBlackBox.record(
+                        "OUTBOUND_SIP_FAIL",
+                        "LATE_SIP_$code",
+                        "late final response after call closed | dest=${CallFailureReason.maskNumber(s.target)} | transport=${s.activeTransport}"
+                    )
+                }
                 return
             }
             if (code in 200..299) {
@@ -326,6 +336,9 @@ class BitcallSipEngine {
         state: CallState,
         detail: String? = null,
     ) {
+        // Local ringback ends as soon as the far end rings, answers, or the call closes.
+        if (state == CallState.RINGING || state == CallState.CONNECTED ||
+            state == CallState.ENDED || state == CallState.ERROR) stopRing()
         withContext(Dispatchers.Main) { if (session === s) onState(state, detail) }
     }
 
@@ -586,7 +599,7 @@ private fun viaLine(s: CallSession, branch: String) =
                 synchronized(ringLock) {
                     runCatching {
                         if (toneGen == null) {
-                            toneGen = ToneGenerator(AudioManager.STREAM_MUSIC, 95)
+                            toneGen = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 95)
                         }
                         toneGen?.startTone(ToneGenerator.TONE_SUP_RINGTONE, 3000)
                     }
@@ -760,5 +773,85 @@ private fun viaLine(s: CallSession, branch: String) =
             else -> { t += 0x108; t = t shl (seg - 1) }
         }
         return (if ((v and 0x80) != 0) t else -t).toShort()
+    }
+}
+
+
+/**
+ * Turns the engine's raw failure detail into a stable, privacy-safe reason.
+ * Destination numbers are never returned from here; logs only ever carry masked numbers.
+ */
+object CallFailureReason {
+    /** Prefix the engine uses for network failures, so they are never confused with SIP codes. */
+    const val NET_PREFIX = "NET:"
+    /** Prefix for failures while fetching SIP credentials from the server (set by CallEngine). */
+    const val CREDS_PREFIX = "CREDS:"
+
+    private val SIP_CODE = Regex("""\b([1-6]\d{2})\b""")
+    private val PHONE_LIKE = Regex("""\+?\d{6,}""")
+
+    /** Masks a phone number for logs: keeps only the last two digits. */
+    fun maskNumber(number: String): String =
+        if (number.length <= 2) "**" else "*".repeat(number.length - 2) + number.takeLast(2)
+
+    /** Masks any phone-like digit run that appears inside free text. */
+    fun scrub(text: String): String = PHONE_LIKE.replace(text) { maskNumber(it.value) }
+
+    /** Short code used as the AppBlackBox title, so each distinct failure is stored separately. */
+    fun code(detail: String?): String = when {
+        detail.isNullOrBlank() -> "UNKNOWN"
+        detail.startsWith(NET_PREFIX) -> "NET_FAIL"
+        detail.startsWith(CREDS_PREFIX) -> "CREDS_FETCH"
+        detail.startsWith("SIP ") -> "SIP " + detail.removePrefix("SIP ").trim()
+        detail == "no answer" -> "NO_ANSWER"
+        detail.startsWith("connection closed") -> {
+            val last = SIP_CODE.find(detail.substringAfter("last:", ""))?.groupValues?.get(1)
+            if (last != null) "CLOSED_AFTER_SIP_$last" else "CLOSED_BEFORE_ANSWER"
+        }
+        detail == "invalid number" -> "INVALID_NUMBER"
+        else -> "ERROR"
+    }
+
+    /** Human-readable reason stored in hangup_reason. Contains no destination number. */
+    fun describe(detail: String?): String = when {
+        detail.isNullOrBlank() -> "سبب غير معروف"
+        detail.startsWith(NET_PREFIX) -> "تعذّر الاتصال بالشبكة"
+        detail.startsWith(CREDS_PREFIX) -> "فشل الحصول على بيانات الاتصال من الخادم"
+        detail.startsWith("SIP ") -> when (val c = detail.removePrefix("SIP ").trim()) {
+            "402" -> "رفض المزوّد: SIP 402 (الدفع مطلوب)"
+            "403" -> "رفض المزوّد: SIP 403 (ممنوع)"
+            "404" -> "رفض المزوّد: SIP 404 (الوجهة غير موجودة)"
+            "480" -> "الطرف الآخر غير متاح: SIP 480"
+            "486" -> "الخط مشغول: SIP 486"
+            "503" -> "خدمة المزوّد غير متاحة: SIP 503"
+            else -> "رفض المزوّد: SIP $c"
+        }
+        detail == "no answer" -> "لم يُجب الطرف الآخر (انتهت المهلة)"
+        detail.startsWith("connection closed") -> {
+            val last = SIP_CODE.find(detail.substringAfter("last:", ""))?.groupValues?.get(1)
+            if (last != null) "انقطع الاتصال قبل الرد (آخر رد: SIP $last)" else "انقطع الاتصال قبل الرد"
+        }
+        detail == "invalid number" -> "رقم غير صالح"
+        else -> "فشل غير متوقع في الاتصال"
+    }
+
+    /** Text for the user: the network prefix is removed so callErrorMessage sees the friendly message. */
+    fun userText(detail: String?): String? = detail?.removePrefix(NET_PREFIX)
+
+    /**
+     * Records a failed outbound call in AppBlackBox under OUTBOUND_SIP_FAIL.
+     * The destination is masked and the raw detail is scrubbed of phone-like digits.
+     */
+    fun log(detail: String?, destination: String, elapsedSec: Int) {
+        AppBlackBox.record(
+            "OUTBOUND_SIP_FAIL",
+            code(detail),
+            buildString {
+                append(describe(detail))
+                append(" | raw=").append(scrub(detail.orEmpty()).take(200))
+                append(" | dest=").append(maskNumber(destination))
+                append(" | elapsed=").append(elapsedSec).append("s")
+            }
+        )
     }
 }
