@@ -132,7 +132,7 @@ object InboundCallController {
         if (hadCall) setInCommunication(false)
     }
 
-    /** Answers the ringing call. The caller must have the microphone permission. */
+    /** Answers the ringing call with instant 0ms UI feedback. */
     fun accept() {
         val current = _incoming.value
         AppBlackBox.record(
@@ -153,25 +153,38 @@ object InboundCallController {
             AppBlackBox.record("INBOUND_ANSWER", "accept_already_connected", "callId=${current.callId}")
             return
         }
-        val result = runCatching { eng.accept(current.callId) }
-        val ok = result.getOrDefault(false)
-        AppBlackBox.record(
-            "INBOUND_ANSWER",
-            if (ok) "accept_ok" else "accept_failed",
-            "callId=${current.callId} error=${result.exceptionOrNull()?.message ?: "none"}"
-        )
-        if (ok) {
-            stopRingtone()
-            setInCommunication(true)
+        // استجابة فورية للواجهة والصوت قبل إرسال إشارة الشبكة
+        stopRingtone()
+        _incoming.value = current.copy(connected = true)
+        setInCommunication(true)
+
+        val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
+        jobScope.launch(Dispatchers.IO) {
+            val result = runCatching { eng.accept(current.callId) }
+            val ok = result.getOrDefault(false)
+            AppBlackBox.record(
+                "INBOUND_ANSWER",
+                if (ok) "accept_ok" else "accept_failed",
+                "callId=${current.callId} error=${result.exceptionOrNull()?.message ?: "none"}"
+            )
+            if (!ok) {
+                _incoming.value = null
+                setInCommunication(false)
+            }
         }
     }
 
-    /** Declines the ringing call with 603. */
+    /** Declines the ringing call with instant 0ms UI dismissal. */
     fun decline() {
         val current = _incoming.value ?: return
-        runCatching { engine?.decline(current.callId) }
         stopRingtone()
         _incoming.value = null
+        setInCommunication(false)
+        val eng = engine ?: return
+        val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
+        jobScope.launch(Dispatchers.IO) {
+            runCatching { eng.decline(current.callId) }
+        }
     }
 
     /** Ends whatever call is shown: declines it if still ringing, hangs up if connected. */
@@ -180,13 +193,17 @@ object InboundCallController {
         if (current.connected) hangup() else decline()
     }
 
-    /** Ends an answered call. */
+    /** Ends an answered call with instant 0ms UI dismissal. */
     fun hangup() {
         val current = _incoming.value ?: return
-        runCatching { engine?.hangup(current.callId) }
         stopRingtone()
         _incoming.value = null
         setInCommunication(false)
+        val eng = engine ?: return
+        val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
+        jobScope.launch(Dispatchers.IO) {
+            runCatching { eng.hangup(current.callId) }
+        }
     }
 
     private fun startRingtone(context: Context) {
