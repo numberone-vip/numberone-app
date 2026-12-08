@@ -9,13 +9,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 object AppBlackBox {
     private const val QUEUE_FILE = "blackbox_pending_logs.json"
@@ -30,6 +34,10 @@ object AppBlackBox {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val recentErrors = ConcurrentHashMap<String, Long>()
     private val fileLock = Any()
+
+    // Only one flush runs at a time, and at most one flush waits behind it.
+    private val flushMutex = Mutex()
+    private val flushScheduled = AtomicBoolean(false)
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -47,6 +55,7 @@ object AppBlackBox {
         recentErrors[key] = now
 
         val entry = JSONObject().apply {
+            put("id", UUID.randomUUID().toString())
             put("category", category)
             put("error_title", title.take(250))
             put("error_detail", buildString {
@@ -65,6 +74,7 @@ object AppBlackBox {
         runCatching {
             val stackTrace = Log.getStackTraceString(throwable)
             val entry = JSONObject().apply {
+                put("id", UUID.randomUUID().toString())
                 put("category", "FATAL_CRASH")
                 put("error_title", "${throwable.javaClass.simpleName}: ${throwable.message}".take(250))
                 put("error_detail", "Thread: ${thread.name}\n$stackTrace".take(3500))
@@ -88,31 +98,71 @@ object AppBlackBox {
         }
     }
 
+    /**
+     * Sends queued entries. Calls made while one is already scheduled are merged into it, so
+     * a burst of records triggers at most one pending flush instead of one network call each.
+     */
     fun flushPendingLogs() {
         val ctx = appContext ?: return
+        if (!flushScheduled.compareAndSet(false, true)) return
         scope.launch {
-            val batch: JSONArray = synchronized(fileLock) {
-                val file = File(ctx.filesDir, QUEUE_FILE)
-                if (!file.exists()) return@launch
-                runCatching { JSONArray(file.readText()) }.getOrNull() ?: return@launch
-            }
-            if (batch.length() == 0) return@launch
-
-            if (sendToSupabase(batch.toString())) {
-                synchronized(fileLock) {
-                    File(ctx.filesDir, QUEUE_FILE).delete()
-                }
+            flushMutex.withLock {
+                flushScheduled.set(false)
+                flushOnce(ctx)
             }
         }
     }
 
-    private fun sendToSupabase(jsonPayload: String): Boolean {
-        return runCatching {
-            val url = URL("$SUPABASE_URL/rest/v1/app_error_logs")
-            val token = runCatching {
-                SupabaseClientProvider.client.auth.currentAccessTokenOrNull()
-            }.getOrNull() ?: SUPABASE_KEY
+    private fun flushOnce(ctx: Context) {
+        val file = File(ctx.filesDir, QUEUE_FILE)
+        val snapshot: JSONArray = synchronized(fileLock) {
+            if (!file.exists()) return
+            runCatching { JSONArray(file.readText()) }.getOrNull() ?: return
+        }
+        if (snapshot.length() == 0) return
 
+        // Give every entry a stable id and persist it, so the entries sent can be removed
+        // by id later even if the file was rewritten in between.
+        val ids = HashSet<String>()
+        var changed = false
+        for (i in 0 until snapshot.length()) {
+            val e = snapshot.optJSONObject(i) ?: continue
+            if (!e.has("id")) {
+                e.put("id", UUID.randomUUID().toString())
+                changed = true
+            }
+            ids.add(e.optString("id"))
+        }
+        if (changed) {
+            synchronized(fileLock) { file.writeText(snapshot.toString()) }
+        }
+
+        if (!sendToSupabase(snapshot.toString())) return
+
+        // Remove only the entries that were sent. Entries queued while the request was in
+        // flight stay in the file and go out in the next flush.
+        synchronized(fileLock) {
+            val current = runCatching { JSONArray(file.readText()) }.getOrNull() ?: return
+            val remaining = JSONArray()
+            for (i in 0 until current.length()) {
+                val e = current.optJSONObject(i) ?: continue
+                if (!ids.contains(e.optString("id"))) remaining.put(e)
+            }
+            if (remaining.length() == 0) file.delete() else file.writeText(remaining.toString())
+        }
+    }
+
+    private fun sendToSupabase(jsonPayload: String): Boolean {
+        // The insert policy on app_error_logs only admits signed-in users. Without a session the
+        // request would be rejected, so the entries stay queued until a session exists.
+        val token = runCatching {
+            SupabaseClientProvider.client.auth.currentAccessTokenOrNull()
+        }.getOrNull()
+        if (token.isNullOrBlank()) return false
+
+        return runCatching {
+            // on_conflict=id with ignore-duplicates makes a retry after a lost response harmless.
+            val url = URL("$SUPABASE_URL/rest/v1/app_error_logs?on_conflict=id")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 8000
@@ -121,16 +171,19 @@ object AppBlackBox {
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", SUPABASE_KEY)
                 setRequestProperty("Authorization", "Bearer $token")
-                setRequestProperty("Prefer", "return=minimal")
+                setRequestProperty("Prefer", "resolution=ignore-duplicates,return=minimal")
             }
-            conn.outputStream.use { it.write(jsonPayload.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                val err = runCatching { conn.errorStream?.bufferedReader()?.readText() }.getOrNull()
-                Log.e("AppBlackBox", "Supabase HTTP $code: $err")
+            try {
+                conn.outputStream.use { it.write(jsonPayload.toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val err = runCatching { conn.errorStream?.bufferedReader()?.readText() }.getOrNull()
+                    Log.e("AppBlackBox", "Supabase HTTP $code: $err")
+                }
+                code in 200..299
+            } finally {
+                conn.disconnect()
             }
-            conn.disconnect()
-            code in 200..299
         }.onFailure {
             Log.e("AppBlackBox", "Send failed: ${it.message}")
         }.getOrDefault(false)

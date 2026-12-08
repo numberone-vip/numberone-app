@@ -43,7 +43,7 @@ private fun buildReferralShareMessageAr(code: String): String =
 
 private fun buildReferralShareMessageEn(code: String): String =
     "A double win for both of us in the Number One app!\n\n"+
-    "When you deposit 5 USDT or more, you and your friend each get 0.50 USDT instantly.\n\n"+
+    "Invite friends and earn instant commissions on their activity.\n\n"+
     "Use my invite code when you sign up:\n $code\n\n"+
     "Official app download link:\nhttps://vip.numberone-vip.aclclouds.online/\n\n"+
     "Open the link, download the app, then enter the code in the Referrals & Rewards section! "
@@ -102,7 +102,7 @@ private fun InviteHeroCard(
                     color = NumberOneColors.GoldLight
                 )
                 Text(
-                    tr("يربح كلاكما 0.50 USDT عند أول إيداع مؤكد لصديقك بقيمة 5 USDT أو أكثر."),
+                    tr("ادعُ أصدقاءك واربح عمولة فورية على عملياتهم."),
                     style = MaterialTheme.typography.bodySmall,
                     color = NumberOneColors.Ivory.copy(alpha = 0.82f)
                 )
@@ -220,14 +220,14 @@ fun ReferralsScreen(vm: EngagementViewModel, onBack: () -> Unit) {
         }
         NOCard {
             SectionTitle(tr("قيمة المكافأة والخصم"), tr("مزايا الدعوة لك ولصديقك"))
-            Text(tr("• مكافأة الداعي: 0.50 USDT تُضاف لمحفظتك فور أول إيداع مؤكد لصديقك بقيمة 5 USDT أو أكثر."), style = MaterialTheme.typography.bodySmall)
-            Text(tr("• مكافأة الصديق: 0.50 USDT تُضاف لمحفظته في الوقت نفسه، ليربح كلاكما."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("• مكافأة الداعي: عمولة فورية تُضاف لمحفظتك وفق شروط البرنامج المعلنة."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("• مكافأة الصديق: مزايا إضافية على الأرقام والخدمات وفق شروط البرنامج المعلنة."), style = MaterialTheme.typography.bodySmall)
         }
         NOCard {
             SectionTitle(tr("شروط وأحكام الإحالة"), tr("قواعد احتساب المكافأة"))
             Text(tr("1. يُستخدم كود إحالة واحد فقط لكل حساب جديد."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("2. لا يُسمح باستخدام كود الدعوة الخاص بحسابك الشخصي."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(tr("3. تُحتسب المكافأة مرة واحدة فقط لكل صديق، عند أول إيداع مؤكد بقيمة 5 USDT أو أكثر."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("3. تُحتسب المكافأة وفق الشروط المعلنة في التطبيق، ويحق للإدارة تعديلها أو إيقافها."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(tr("4. الحسابات الوهمية أو المتكررة تُلغي المكافأة تلقائياً."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         NOCard {
@@ -255,3 +255,4 @@ private fun ReferralStatItem(label: String, value: String) {
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+

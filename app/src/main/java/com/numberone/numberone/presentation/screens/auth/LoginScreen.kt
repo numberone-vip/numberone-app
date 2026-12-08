@@ -528,10 +528,11 @@ private fun LoginFailureHelp(
             color = palette.muted
         )
         TextButton(onClick = onCreateAccount, modifier = Modifier.fillMaxWidth()) {
-            Text(tr("ما عندك حساب؟ أنشئ حساباً جديداً"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+            Text(tr("ليس لديك حساب؟ أنشئ حساباً جديداً"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
         TextButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) {
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
     }
 }
+

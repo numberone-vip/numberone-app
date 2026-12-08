@@ -1020,7 +1020,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "سجّل الدخول باستخدام بريدك الإلكتروني وكلمة المرور. في حال تعذّر الوصول إلى حسابك، تواصل مع فريق الدعم لمساعدتك." to "Sign in with your email and password. If you cannot access your account, contact the support team for help.",
         "تابع طلباتك واشتراكاتك وحالة كل عملية من داخل التطبيق. ستظهر التحديثات عند توفرها مباشرة في حسابك." to "Track your orders, subscriptions, and the status of every transaction inside the app. Updates appear in your account as soon as they are available.",
         "الإيداعات والرصيد" to "Deposits and balance",
-        "أضف رصيدك عبر طرق الدفع المتاحة. تتم معالجة الإيداعات تلقائياً، ويُضاف الرصيد إلى محفظتك بعد تأكيد الدفع." to "Add funds using the available payment methods. Deposits are processed automatically, and the balance is added to your wallet once the payment is confirmed.",
+        "أضف رصيدك عبر طرق الدفع المتاحة. تتم مراجعة الإيداعات وإضافة الرصيد بعد التحقق من الدفع، ويُضاف الرصيد إلى محفظتك بعد تأكيد الدفع." to "Add funds using the available payment methods. Deposits are processed automatically, and the balance is added to your wallet once the payment is confirmed.",
         "الأمان وحماية الحساب" to "Security and account protection",
         "حافظ على بيانات تسجيل الدخول الخاصة بك ولا تشارك كلمة المرور أو رموز التحقق مع أي شخص. فريق الدعم لن يطلب منك كلمة المرور." to "Keep your sign-in details private and never share your password or verification codes with anyone. The support team will never ask you for your password.",
         "7 أيام (168 ساعة)" to "7 days (168 hours)",

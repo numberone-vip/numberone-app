@@ -10,6 +10,7 @@ import android.os.SystemClock
 import com.numberone.numberone.calls.CallForegroundService
 import com.numberone.numberone.calls.audio.CallAudioSession
 import com.numberone.numberone.core.diagnostics.AppBlackBox
+import com.numberone.numberone.core.localization.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -83,6 +84,16 @@ object InboundCallController {
                     _incoming.value = active.copy(waiting = Waiting(call.callId, call.phoneNumber, call.fromNumber))
                     true
                 } else {
+                    // A previous call that is still ringing and unanswered is rejected on the network
+                    // before it is replaced, so its caller is not left ringing forever.
+                    if (active != null && !active.connected) {
+                        val staleId = active.callId
+                        engine?.let { eng ->
+                            (scope ?: CoroutineScope(Dispatchers.IO)).launch(Dispatchers.IO) {
+                                runCatching { eng.decline(staleId) }
+                            }
+                        }
+                    }
                     engine?.muted = false // the engine is reused, so mute must not carry over
                     _incoming.value = Ui(call.callId, call.phoneNumber, call.fromNumber, connected = false)
                     false
@@ -335,7 +346,12 @@ object InboundCallController {
     fun toggleSpeaker() {
         val current = _incoming.value?.takeIf { it.connected } ?: return
         val on = !current.speakerOn
-        if (!routeToSpeaker(on)) return
+        if (!routeToSpeaker(on)) {
+            appContext?.let { ctx ->
+                android.widget.Toast.makeText(ctx, tr("تعذّر تفعيل مكبر الصوت"), android.widget.Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
         _incoming.update { if (it?.callId == current.callId) it.copy(speakerOn = on) else it }
     }
 
@@ -360,3 +376,4 @@ object InboundCallController {
         ringtone = null
     }
 }
+

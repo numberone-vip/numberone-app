@@ -289,7 +289,7 @@ internal fun ConnectedCallControls(call: InboundCallController.Ui, labelColor: C
         CallToggleButton(
             active = call.muted,
             icon = if (call.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
-            label = tr("كتم"),
+            label = if (call.muted) tr("إلغاء الكتم") else tr("كتم"),
             labelColor = labelColor,
             onClick = { InboundCallController.toggleMute() }
         )
@@ -369,3 +369,4 @@ private fun CallActionButton(
         Text(label, color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
+

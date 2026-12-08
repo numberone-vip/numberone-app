@@ -152,22 +152,24 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
                     else tr("🔋 تفعيل استقبال المكالمات في الخلفية (البطارية)")
                 )
             }
-            // Android 14+: lets the incoming-call screen open full-screen over the lock screen.
-            OutlinedButton(
-                onClick = {
-                    if (Build.VERSION.SDK_INT >= 34) {
-                        val intent = SetupPermissions.fullScreenSettingsIntent(context)
-                        runCatching { context.startActivity(intent) }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                enabled = !setup.fullScreenAllowed
-            ) {
-                Text(
-                    if (setup.fullScreenAllowed) tr("✓ فتح المكالمات الواردة بملء الشاشة مفعّل")
-                    else tr("📞 تفعيل فتح المكالمات الواردة بملء الشاشة")
-                )
+            // Android 14+ only: lets the incoming-call screen open full-screen over the lock screen.
+            if (Build.VERSION.SDK_INT >= 34) {
+                OutlinedButton(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            val intent = SetupPermissions.fullScreenSettingsIntent(context)
+                            runCatching { context.startActivity(intent) }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    enabled = !setup.fullScreenAllowed
+                ) {
+                    Text(
+                        if (setup.fullScreenAllowed) tr("✓ فتح المكالمات الواردة بملء الشاشة مفعّل")
+                        else tr("📞 تفعيل فتح المكالمات الواردة بملء الشاشة")
+                    )
+                }
             }
             Text(
                 tr("تنبيه: يتحمل المستخدم المسؤولية القانونية الكاملة عن استخدام الخدمة، ويُمنع استخدامها للإزعاج أو مخالفة القوانين."),
@@ -211,3 +213,4 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
         }
     }
 }
+
