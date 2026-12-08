@@ -89,7 +89,7 @@
             <service
             android:name=".calls.inbound.InboundCallService"
             android:exported="false"
-            android:foregroundServiceType="phoneCall" />
+            android:foregroundServiceType="microphone|mediaPlayback" />
         <activity
             android:name=".calls.inbound.InboundCallActivity"
             android:exported="false"
