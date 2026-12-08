@@ -403,7 +403,7 @@ private fun CallerIdentityPicker(
             CallerCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Language,
-                title = tr("الخط الموحد"),
+                title = tr("رقم خاص"),
                 subtitle = UNIFIED_LINE_NUMBER,
                 selected = !businessSelected,
                 enabled = enabled,
@@ -478,7 +478,7 @@ private fun CallerCard(
                 // Single line for numbers: never wraps, so +15642228694 stays on one row.
                 Text(
                     title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 14.sp),
+                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 11.5.sp),
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
@@ -486,7 +486,7 @@ private fun CallerCard(
                     color = if (selected) BrandInk else MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    subtitle,
+                    ltr(subtitle),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     maxLines = 1,
                     softWrap = false,
