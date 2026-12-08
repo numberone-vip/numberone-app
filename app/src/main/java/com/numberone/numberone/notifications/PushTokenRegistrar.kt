@@ -76,7 +76,7 @@ object PushTokenRegistrar {
         }
         AppContainer.virtualNumberRepository.registerDeviceToken(token)
             .onSuccess {
-                AppBlackBox.record("PUSH_REG_OK", "uploaded", "token=${token.take(12)}... len=${token.length}")
+                AppBlackBox.record("PUSH_REG_OK", "uploaded", "token_registered")
                 // Clear only if no newer token was saved while uploading.
                 if (prefs(context).getString(KEY_PENDING_TOKEN, null) == token) {
                     prefs(context).edit().remove(KEY_PENDING_TOKEN).apply()
@@ -86,7 +86,7 @@ object PushTokenRegistrar {
                 AppLog.warn("Push", "device token registration failed", it)
                 // Temporary network trouble is retried automatically; report only persistent failures.
                 if (!isTransientNetworkError(it)) {
-                    AppBlackBox.record("PUSH_REG_ERR", "upload_failed", it.message ?: it.javaClass.simpleName)
+                    AppBlackBox.record("PUSH_REG_ERR", "upload_failed", AppLog.sanitize(it.message) ?: it.javaClass.simpleName)
                 }
             }
     }
@@ -122,3 +122,4 @@ object PushTokenRegistrar {
         }
     }
 }
+

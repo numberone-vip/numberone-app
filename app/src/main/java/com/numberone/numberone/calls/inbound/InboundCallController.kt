@@ -76,7 +76,7 @@ object InboundCallController {
             AppBlackBox.record(
                 "INBOUND_RING",
                 "onIncoming",
-                "callId=${call.callId} from=${call.fromNumber} outboundBusy=${outboundBusy()} appCtx=${appContext != null}"
+                "callId=${call.callId} from=*** outboundBusy=${outboundBusy()} appCtx=${appContext != null}"
             )
             val isWaiting = synchronized(stateLock) {
                 val active = _incoming.value

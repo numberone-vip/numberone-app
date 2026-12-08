@@ -224,11 +224,19 @@ class InboundSipEngine(
 
     private fun connect(reg: Registration) {
         val raw = Socket()
-        raw.connect(InetSocketAddress(reg.line.domain, TLS_PORT), CONNECT_TIMEOUT_MS)
-        val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-        val ssl = factory.createSocket(raw, reg.line.domain, TLS_PORT, true) as SSLSocket
-        ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-        ssl.startHandshake()
+        val ssl: SSLSocket = try {
+            raw.connect(InetSocketAddress(reg.line.domain, TLS_PORT), CONNECT_TIMEOUT_MS)
+            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+            (factory.createSocket(raw, reg.line.domain, TLS_PORT, true) as SSLSocket).also { tls ->
+                tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                tls.startHandshake()
+            }
+        } catch (e: Exception) {
+            // The TLS socket wraps this one, so closing the raw socket releases the descriptor.
+            // Without this, every failed reconnect attempt leaks a file descriptor.
+            runCatching { raw.close() }
+            throw e
+        }
         ssl.soTimeout = 0
         reg.localIp = ssl.localAddress.hostAddress ?: ""
         reg.localPort = ssl.localPort
@@ -347,7 +355,7 @@ class InboundSipEngine(
     }
 
     private fun onInvite(reg: Registration, msg: SipMessage) {
-        AppBlackBox.record("INBOUND_INVITE", "invite_received", msg.header("from"))
+        AppBlackBox.record("INBOUND_INVITE", "invite_received", maskPhoneNumbers(msg.header("from")))
         val callId = msg.header("call-id").orEmpty()
         if (callId.isEmpty()) {
             reply(reg, msg, 400, "Bad Request", null)
@@ -861,3 +869,9 @@ class InboundSipEngine(
         private const val MAX_LINES = 5
     }
 }
+
+/** Hides phone numbers in diagnostic text, keeping only the last four digits. */
+private val PHONE_NUMBER_PATTERN = Regex("""\+?\d{6,}""")
+
+internal fun maskPhoneNumbers(text: String?): String? =
+    text?.let { PHONE_NUMBER_PATTERN.replace(it) { m -> "***" + m.value.takeLast(4) } }
