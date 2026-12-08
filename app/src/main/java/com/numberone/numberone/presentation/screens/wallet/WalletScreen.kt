@@ -1085,7 +1085,7 @@ private const val TX_IN = 1
 private const val TX_OUT = 2
 
 private fun isIncoming(tx: WalletTransaction): Boolean =
-    tx.direction.trim().lowercase() in setOf("credit", " in", "incoming")
+    tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")
 
 private fun transactionLabel(tx: WalletTransaction): String = when (tx.transactionType.trim().lowercase()) {
     "purchase" -> tr("شراء")
@@ -1093,7 +1093,7 @@ private fun transactionLabel(tx: WalletTransaction): String = when (tx.transacti
     "deposit", "topup", "top_up" -> tr("شحن رصيد")
     "sham_cash_topup", "sham_cash" -> tr("شحن عبر شام كاش")
     "admin_adjustment", "adjustment" -> tr("تعديل من الإدارة")
-    "" -> if (tx.direction.trim().lowercase() in setOf("credit", " in", "incoming")) tr("إيداع") else tr("سحب")
+    "" -> if (tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")) tr("إيداع") else tr("سحب")
     else -> tx.transactionType.replace('_', ' ')
 }
 
