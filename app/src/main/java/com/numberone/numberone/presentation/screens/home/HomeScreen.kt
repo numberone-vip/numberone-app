@@ -22,6 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -43,10 +46,7 @@ import com.numberone.numberone.core.localization.*
 import com.numberone.numberone.core.util.PendingDial
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.system.SetupPermissions
-import com.numberone.numberone.core.system.SetupStep
-import com.numberone.numberone.core.system.SetupStatus
 import com.numberone.numberone.core.system.SystemOptimizationHelper
-import com.numberone.numberone.core.system.rememberSetupStatus
 import com.numberone.numberone.data.remote.*
 import com.numberone.numberone.notifications.PushTokenRegistrar
 import com.numberone.numberone.presentation.navigation.AppRoutes
@@ -58,6 +58,10 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -131,6 +135,20 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     val pendingDial by PendingDial.number.collectAsState()
     LaunchedEffect(pendingDial) { if (pendingDial != null) goTo(TAB_CALLS) }
 
+    // One-time setup prompt: opens on Home only while one of the four items is missing,
+    // and stays closed for the rest of the session once the user pressed "لاحقاً".
+    val setupItems = rememberSetupItems()
+    val setupAllGood = setupItems.value.values.all { it }
+    var setupPromptOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(setupAllGood) {
+        if (setupAllGood) setupPromptOpen = false
+        else if (!SetupPromptSession.dismissed) setupPromptOpen = true
+    }
+    if (setupPromptOpen) SetupPromptDialog(items = setupItems, onLater = {
+        SetupPromptSession.dismissed = true
+        setupPromptOpen = false
+    })
+
     if (addNumberOpen) TelnyxAddNumberDialog(onDismiss = { addNumberOpen = false }, onPurchased = { num -> selectedCaller = num; addNumberOpen = false; vm.loadDashboard(); refreshTelnyx() })
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = { MainBottomBar(pagerState = pagerState, onSelect = { goTo(it) }) }) { padding ->
@@ -184,8 +202,6 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Text("NUMBER ONE", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                 BadgedBox(badge = { if (unreadNotifications > 0) Badge { Text(unreadNotifications.toString()) } }) { IconButton(onClick = { onNavigate(AppRoutes.NOTIFICATIONS) }) { Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.primary) } }
             }
-            // One-tap setup: hidden on its own once all four items are active.
-            SetupWizardCard()
             val gift = welcomeGift
             if (gift != null) WelcomeGiftCard(gift)
             else Text(trf("مرحباً، {0}", name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
@@ -254,120 +270,139 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
 }
 
 // ---------------------------------------------------------------------------
-// One-tap setup wizard
+// One-time setup prompt (dialog)
 // ---------------------------------------------------------------------------
 
 /**
- * Setup wizard on the dashboard. It lists the four items with check marks and offers one gold
- * button: request the standard permissions in one batch, then open each missing special system
- * screen in turn. Each screen is opened only after the previous one returns to the app.
- * The card disappears on its own once all four items are active.
+ * Process-wide flag: true once the user pressed "لاحقاً" during this app session.
+ * It resets only when the process restarts, so leaving and re-opening Home does not prompt again.
  */
+private object SetupPromptSession {
+    @Volatile var dismissed: Boolean = false
+}
+
+/** The four items the prompt asks for, in the order they are opened. */
+private enum class SetupItemKind { NOTIFICATIONS, MICROPHONE, OVERLAY, BATTERY }
+
+/** Checks each of the four items on its own. */
+private fun readSetupItems(ctx: Context): Map<SetupItemKind, Boolean> = mapOf(
+    SetupItemKind.NOTIFICATIONS to (
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ),
+    SetupItemKind.MICROPHONE to (
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ),
+    SetupItemKind.OVERLAY to android.provider.Settings.canDrawOverlays(ctx),
+    SetupItemKind.BATTERY to (
+        ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+        ),
+)
+
+/** Keeps the four item states current, refreshing every time the screen returns to the foreground. */
 @Composable
-private fun SetupWizardCard() {
-    val context = LocalContext.current
-    val status = rememberSetupStatus()
+private fun rememberSetupItems(): MutableState<Map<SetupItemKind, Boolean>> {
+    val ctx = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    var queue by remember { mutableStateOf<List<SetupStep>>(emptyList()) }
-    // True while a system screen we opened (or a permission dialog) is expected to return to the app.
-    var awaitingReturn by remember { mutableStateOf(false) }
-
-    val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { }
-
-    fun launchStep(step: SetupStep) {
-        when (step) {
-            SetupStep.BATTERY -> SystemOptimizationHelper.requestIgnoreBatteryOptimizations(context)
-            SetupStep.FULL_SCREEN -> runCatching { context.startActivity(SetupPermissions.fullScreenSettingsIntent(context)) }
-            SetupStep.CALL_REDIRECTION -> {
-                val intent = SystemOptimizationHelper.buildCallRedirectionRoleIntent(context)
-                if (intent != null) roleLauncher.launch(intent) else awaitingReturn = false
-            }
-        }
-    }
-
-    fun advance() {
-        val next = queue.firstOrNull() ?: return
-        queue = queue.drop(1)
-        awaitingReturn = true
-        launchStep(next)
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        status.value = SetupPermissions.read(context)
-        queue = status.value.missingSteps()
-        awaitingReturn = true
-    }
-
-    fun onSetupClick() {
-        val now = SetupPermissions.read(context)
-        status.value = now
-        if (!now.standardGranted) {
-            permissionLauncher.launch(SetupPermissions.standardPermissions)
-        } else {
-            queue = now.missingSteps()
-            advance()
-        }
-    }
-
-    // Returning from a system screen opens the next missing one, step by step.
+    val items = remember { mutableStateOf(readSetupItems(ctx)) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                status.value = SetupPermissions.read(context)
-                if (awaitingReturn) {
-                    awaitingReturn = false
-                    advance()
-                }
-            }
+            if (event == Lifecycle.Event.ON_RESUME) items.value = readSetupItems(ctx)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    return items
+}
 
-    val current: SetupStatus = status.value
-    if (current.allDone) return
+private fun setupItemTexts(kind: SetupItemKind): Pair<String, String> = when (kind) {
+    SetupItemKind.NOTIFICATIONS -> tr("الإشعارات") to tr("تنبيهات المكالمات والرسائل الواردة")
+    SetupItemKind.MICROPHONE -> tr("الميكروفون") to tr("لإجراء المكالمات الصوتية")
+    SetupItemKind.OVERLAY -> tr("الظهور فوق التطبيقات") to tr("لفتح شاشة المكالمة الواردة مباشرة")
+    SetupItemKind.BATTERY -> tr("استثناء البطارية") to tr("لاستقبال المكالمات والتطبيق في الخلفية")
+}
 
-    RoyalCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            IconBadge(Icons.Filled.Bolt, size = 46.dp, tint = NumberOneColors.GoldLight)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    tr("تهيئة سريعة للحساب"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = NumberOneColors.GoldLight
-                )
-                Text(
-                    tr("فعّل الصلاحيات الأربع بلمسة واحدة لتصلك المكالمات والرسائل وأرقام التحقق دون انقطاع."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+/**
+ * Royal dark dialog with a gold frame. It lists the four items and opens the first missing one
+ * when "تفعيل الكل الآن" is pressed. "لاحقاً" closes it for the rest of the session.
+ */
+@Composable
+private fun SetupPromptDialog(items: MutableState<Map<SetupItemKind, Boolean>>, onLater: () -> Unit) {
+    val ctx = LocalContext.current
+    val current = items.value
+    val missing = SetupItemKind.values().filter { current[it] == false }
+
+    val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        items.value = readSetupItems(ctx)
+    }
+
+    fun openFirstMissing() {
+        when (missing.firstOrNull() ?: return) {
+            SetupItemKind.NOTIFICATIONS, SetupItemKind.MICROPHONE -> {
+                val perms = buildList {
+                    if (current[SetupItemKind.MICROPHONE] == false) add(Manifest.permission.RECORD_AUDIO)
+                    if (current[SetupItemKind.NOTIFICATIONS] == false && Build.VERSION.SDK_INT >= 33) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                if (perms.isEmpty()) items.value = readSetupItems(ctx)
+                else runtimeLauncher.launch(perms.toTypedArray())
+            }
+            SetupItemKind.OVERLAY -> runCatching { ctx.startActivity(SetupPermissions.overlaySettingsIntent(ctx)) }
+            SetupItemKind.BATTERY -> SystemOptimizationHelper.requestIgnoreBatteryOptimizations(ctx)
+        }
+    }
+
+    val goldBrush = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
+    val shape = RoundedCornerShape(24.dp)
+
+    Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .clip(shape)
+                .border(1.5.dp, goldBrush, shape)
+                .background(NumberOneColors.CardGradient)
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                tr("تهيئة الحساب"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = NumberOneColors.GoldLight
+            )
+            Text(
+                tr("فعّل الصلاحيات الأربع لتصلك المكالمات والرسائل وأرقام التحقق دون انقطاع."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f)
+            )
+            SetupItemKind.values().forEach { kind ->
+                val (title, subtitle) = setupItemTexts(kind)
+                SetupItemRow(title = title, subtitle = subtitle, done = current[kind] == true)
+            }
+            RoyalButton(text = tr("تفعيل الكل الآن"), onClick = { openFirstMissing() })
+            TextButton(onClick = onLater, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(tr("لاحقاً"), color = NumberOneColors.GoldLight, fontWeight = FontWeight.SemiBold)
             }
         }
-        SetupCheckRow(tr("الميكروفون والإشعارات وجهات الاتصال"), current.standardGranted)
-        SetupCheckRow(tr("استقبال المكالمات في الخلفية والبطارية"), current.batteryUnrestricted)
-        SetupCheckRow(tr("فتح المكالمات الواردة بملء الشاشة"), current.fullScreenAllowed)
-        SetupCheckRow(tr("اقتراح الاتصال الخاص"), current.callRedirectionHeld)
-        RoyalButton(text = tr("تفعيل الكل الآن"), onClick = { onSetupClick() })
     }
 }
 
 @Composable
-private fun SetupCheckRow(label: String, done: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun SetupItemRow(title: String, subtitle: String, done: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(
             imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
             contentDescription = null,
-            tint = if (done) successColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp)
+            tint = if (done) successColor() else NumberOneColors.GoldMid,
+            modifier = Modifier.size(22.dp)
         )
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (done) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (done) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
+        }
+        if (done) Text(tr("مفعّل"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = successColor())
     }
 }
 
@@ -531,3 +566,4 @@ private fun writeAppIcon(ctx: Context): File {
     if (!ok || file.length() == 0L) throw IllegalStateException("icon PNG encoding failed")
     return file
 }
+
