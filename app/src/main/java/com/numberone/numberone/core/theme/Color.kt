@@ -34,7 +34,7 @@ object NumberOneColors {
     val GoldLight = Color(0xFFF2DFAE)
     val GoldMid = Color(0xFFD4B06A)
     val GoldDeep = Color(0xFFB38F47)
-    val Bronze = Color(0xFF80601C)
+    val Bronze = Color(0xFF9A6F00)
     val RoyalGold = Color(0xFF9A7428)
     val Ivory = Color(0xFFEFE8D8)
     val Pearl = Color(0xFFFAF7F0)
