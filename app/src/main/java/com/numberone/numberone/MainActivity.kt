@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.content.Intent
 import android.os.Bundle
+import com.numberone.numberone.core.system.SystemOptimizationHelper
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,6 +56,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SystemOptimizationHelper.requestIgnoreBatteryOptimizations(this)
         enableEdgeToEdge()
         // Only on a fresh launch: a recreated activity would otherwise re-dial the same number.
         if (savedInstanceState == null) handleDialIntent(intent)

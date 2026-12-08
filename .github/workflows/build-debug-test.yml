@@ -19,6 +19,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Restore google-services.json
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+            ls -lh app/google-services.json
+          else
+            echo "WARNING: GOOGLE_SERVICES_JSON_BASE64 secret is empty!"
+          fi
+
 
       - name: Build Debug APK
         run: |
