@@ -3,7 +3,9 @@ package com.numberone.numberone.core.diagnostics
 import android.content.Context
 import android.media.AudioManager
 import com.numberone.numberone.calls.inbound.InboundCallController
+import com.numberone.numberone.calls.inbound.InboundCallFeature
 import com.numberone.numberone.data.remote.OutboundCallBusy
+import com.numberone.numberone.notifications.PushTokenRegistrar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,6 +17,8 @@ import kotlinx.coroutines.launch
 object SelfHealingEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var watchdogJob: Job? = null
+    private var tickCount = 0
+    private var incomingStuckTicks = 0
 
     fun start(context: Context) {
         if (watchdogJob?.isActive == true) return
@@ -23,15 +27,45 @@ object SelfHealingEngine {
         watchdogJob = scope.launch {
             while (isActive) {
                 delay(20_000L)
+                tickCount++
 
-                // 1. Auto-recover stuck audio mode when no call is active
                 val outboundActive = OutboundCallBusy.active
-                val inboundActive = InboundCallController.incoming.value != null
+                val inboundCall = InboundCallController.incoming.value
+                val inboundActive = inboundCall != null
+
+                // 1. تحرير وضع الصوت العالق تلقائياً
                 if (!outboundActive && !inboundActive) {
                     healStuckAudioMode(appContext)
                 }
 
-                // 2. Auto-flush queued blackbox logs when network recovers
+                // 2. تنظيف حالة الرنين العالقة لأكثر من 60 ثانية (3 دورات)
+                if (inboundActive) {
+                    incomingStuckTicks++
+                    if (incomingStuckTicks >= 3) {
+                        runCatching { InboundCallController.endCurrent() }
+                        incomingStuckTicks = 0
+                        AppBlackBox.record("SELF_HEAL", "stale_incoming_cleared", "Cleared stuck incoming call > 60s")
+                    }
+                } else {
+                    incomingStuckTicks = 0
+                }
+
+                // 3. إعادة إنعاش تسجيل SIP تلقائياً إذا انقطع في الخلفية (كل 40 ثانية)
+                if (tickCount % 2 == 0 && InboundCallFeature.isEnabled() && !outboundActive && !inboundActive) {
+                    if (!InboundCallController.registered.value) {
+                        runCatching {
+                            InboundCallController.start(appContext)
+                            AppBlackBox.record("SELF_HEAL", "sip_auto_reconnected", "Triggered SIP re-registration from watchdog")
+                        }
+                    }
+                }
+
+                // 4. محاولة إعادة مزامنة توكن الإشعارات كل دقيقتين (6 دورات) لضمان وصول FCM
+                if (tickCount % 6 == 0) {
+                    runCatching { PushTokenRegistrar.registerCurrent(appContext) }
+                }
+
+                // 5. تفريغ سجلات الأخطاء المعلقة إلى Supabase
                 AppBlackBox.flushPendingLogs()
             }
         }
