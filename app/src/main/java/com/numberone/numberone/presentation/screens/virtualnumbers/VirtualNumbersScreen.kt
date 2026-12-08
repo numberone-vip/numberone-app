@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -94,6 +92,27 @@ private const val POLL_INTERVAL_MS = 5_000L
 private val LIVE_STATUSES = setOf("PENDING", "WAITING", "ACTIVE", "RECEIVED")
 private val CANCELLABLE_STATUSES = setOf("PENDING", "WAITING", "ACTIVE")
 
+/** Which section the screen should open on; null shows both with a switch. */
+enum class NumbersSection { MONTHLY, INSTANT }
+
+/** One-shot request from other screens (e.g. Home cards) to open a dedicated section. */
+object VirtualNumbersLaunch {
+    @Volatile private var pending: NumbersSection? = null
+    fun openMonthly() { pending = NumbersSection.MONTHLY }
+    fun openTemporary() { pending = NumbersSection.INSTANT }
+    internal fun consume(): NumbersSection? = pending.also { pending = null }
+}
+
+private const val LOG_TAG = "VirtualNumbers"
+
+/** Generic failure texts that must never reach the customer as a banner; they are logged instead. */
+private fun isGenericError(message: String): Boolean {
+    val m = message.trim()
+    return m.isBlank() || m.contains("خطأ غير متوقع") || m.contains(tr("حدث خطأ غير متوقع")) ||
+        m.contains("unexpected", ignoreCase = true) || m.contains("exception", ignoreCase = true) ||
+        m.contains("token", ignoreCase = true) || m.contains("fcm", ignoreCase = true)
+}
+
 private fun isLive(status: String?): Boolean = status.orEmpty().uppercase() in LIVE_STATUSES
 
 private fun isCancellable(status: String?): Boolean = status.orEmpty().uppercase() in CANCELLABLE_STATUSES
@@ -116,7 +135,8 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var selectedOperator by remember { mutableStateOf(AUTO_OPERATOR) }
     var pendingRequestId by remember { mutableStateOf<String?>(null) }
     // Monthly subscription is the default tab; the customer can switch to temporary numbers at any time.
-    var rentMode by remember { mutableStateOf(true) }
+    val lockedSection = remember { VirtualNumbersLaunch.consume() }
+    var rentMode by remember { mutableStateOf(lockedSection != NumbersSection.INSTANT) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
 
     var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
@@ -137,6 +157,16 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     // is dismissed, and awaiting it would keep the screen's loading state on for seconds.
     fun say(message: String) {
         scope.launch { snackbar.showSnackbar(message) }
+    }
+
+    // Background loads (catalog, quotes, push-token side effects) fail silently: logged, never shown.
+    fun quiet(error: Throwable) {
+        android.util.Log.w(LOG_TAG, "background load failed", error)
+    }
+
+    // Messages coming from the monthly list are filtered so a generic background error never shows.
+    fun sayIfUseful(message: String) {
+        if (isGenericError(message)) android.util.Log.w(LOG_TAG, "suppressed: $message") else say(message)
     }
 
     // Stop polling Number One while the app is in the background; resume when it returns.
@@ -162,7 +192,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 selectedService = result.services.firstOrNull { it.code.equals("telegram", ignoreCase = true) }
                     ?: result.services.firstOrNull()
             }
-            .onFailure { say(com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it)) }
+            .onFailure { quiet(it) }
         catalogLoading = false
         repository.rentCountries().onSuccess { list -> allowedRentCountries = list.map { it.lowercase() }.toSet() }
         // Recover the latest activation after navigating away or reopening the screen.
@@ -201,7 +231,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         quoteLoading = true
         (if (rentMode) repository.rentQuote(country.countryCode, rentHours) else repository.quote(country.countryCode, service!!.code))
             .onSuccess { quote = it }
-            .onFailure { say(com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it)) }
+            .onFailure { quiet(it) }
         quoteLoading = false
     }
 
@@ -245,7 +275,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         vm.loadWallet()
                         say(successMessage)
                     }
-                    .onFailure { val raw = it.message.orEmpty(); val clean = if (raw.contains("403") || raw.contains("html", true)) tr("هذه الباقة غير متاحة حالياً لهذه الدولة. جرّب دولة أخرى.") else com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it); say(clean) }
+                    .onFailure { val raw = it.message.orEmpty(); val clean = if (raw.contains("403") || raw.contains("html", true)) tr("هذه الباقة غير متاحة حالياً لهذه الدولة. جرّب دولة أخرى.") else com.numberone.numberone.core.error.ErrorMapper.toUserMessage(it).let { m -> if (isGenericError(m)) tr("تعذّر إتمام العملية الآن، حاول مرة أخرى بعد قليل.") else m }; android.util.Log.w(LOG_TAG, "action failed", it); say(clean) }
             } finally {
                 actionLoading = false
             }
@@ -312,39 +342,25 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            topBar = { if (!embedded) NOTopBar(title = tr("الأرقام الافتراضية"), onBack = onBack) },
+            topBar = { if (!embedded) NOTopBar(title = when (lockedSection) { NumbersSection.MONTHLY -> tr("رقمك الخاص"); NumbersSection.INSTANT -> tr("التفعيل الفوري"); null -> tr("أرقام Number One") }, onBack = onBack) },
             // Inside the main tabs the shell already handles the system bars.
             contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets
         ) { padding ->
-            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { scope.launch { isRefreshing = true; vm.loadWallet(); repository.catalog().onSuccess { res -> catalog = res }; val c = selectedCountry; val s = selectedService; if (c != null && s != null) repository.quote(c.countryCode, s.code).onSuccess { quote = it }; repository.latestActivation().onSuccess { if (it != null) order = it }; isRefreshing = false } }, modifier = Modifier.fillMaxSize().padding(padding)) {
+            PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = { scope.launch { isRefreshing = true; vm.loadWallet(); if (rentMode) telnyxState.refresh(); repository.catalog().onSuccess { res -> catalog = res }; val c = selectedCountry; val s = selectedService; if (c != null && s != null) repository.quote(c.countryCode, s.code).onSuccess { quote = it }; repository.latestActivation().onSuccess { if (it != null) order = it }; isRefreshing = false } }, modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item { com.numberone.numberone.calls.inbound.FullScreenIntentNotice() }
-                if (embedded) {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(tr("أرقام فورية"), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-                            Text(
-                                tr("اختر الخدمة والدولة، فيصلك الرقم والرمز تلقائياً خلال ثوانٍ."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+                if (lockedSection == null) {
+                    item { TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null }) }
                 }
-
-                item {
-                TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null })
-            }
-            item {
-    BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency)
-}
+                item { NumbersSectionHero(monthly = rentMode) }
+                item { BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency, onTopUp = onTopUp) }
                 
                 if (rentMode) {
-                telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } })
+                telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> sayIfUseful(msg) })
             } else {
 
                 if (!rentMode && catalog.services.isNotEmpty()) {
@@ -364,13 +380,10 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         if (!rentMode) item { ServicePicker(service = selectedService, totalCount = filteredTempServices.size, onClick = { serviceSearch = ""; serviceSheetOpen = true }) }
 
                 item {
-                    OperatorPicker(
+                    InstantAvailability(
                         loading = catalogLoading || quoteLoading,
                         quoteAvailable = currentQuote != null,
-                        available = availableOperators,
-                        selected = selectedOperator,
-                        chosen = chosenOperator,
-                        onSelect = { selectedOperator = it; pendingRequestId = null }
+                        inStock = chosenOperator != null
                     )
                 }
 
@@ -407,7 +420,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
                 item {
                     NOButton(
-                        text = if (rentMode) tr("استئجار رقم دائم الآن") else tr("شراء رقم الآن"),
+                        text = if (rentMode) tr("امتلك الرقم") else tr("احصل على رقمك الآن"),
                         onClick = {
                             val country = selectedCountry
                             val service = selectedService
@@ -455,7 +468,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
                 item {
                     Text(
-                        tr("السعر النهائي يُحسب ويُتحقق منه على الخادم لحظة الشراء. أرسل طلب التحقق من التطبيق الذي تسجّل فيه، ثم حدّث الرسائل هنا."),
+                        tr("السعر الظاهر نهائي ويُثبَّت لحظة الشراء. اطلب الرمز من التطبيق الذي تفعّله، وسيظهر هنا تلقائياً."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -576,27 +589,25 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 }
 
 @Composable
-private fun BalanceHeader(balance: Double, currency: String) {
-    NOCard {
-        Text(
-            tr("خطوط التفعيل الفوري السريع"),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Black
-        )
-        Text(
-            tr("أنجز تفعيل حساباتك المهنية فوراً. ضمان مالي كامل: لا يُقتطع الرصيد إلا عند إتمام العملية بنجاح واستلام رمز التحقق."),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("الرصيد المتاح"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.weight(1f))
-            Text(
-                "%.2f %s".format(balance, currency),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+private fun BalanceHeader(balance: Double, currency: String, onTopUp: () -> Unit) {
+    Surface(
+        onClick = onTopUp,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(tr("رصيدك جاهز"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    com.numberone.numberone.core.components.ltr(String.format(java.util.Locale.US, "%.2f %s", balance, currency)),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Text(tr("شحن ›"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -654,61 +665,24 @@ private fun CountryPicker(country: VirtualNumberCountry?, onClick: () -> Unit) {
     }
 }
 
+/** Availability line for instant numbers; the best route is picked automatically and never shown. */
 @Composable
-private fun OperatorPicker(
-    loading: Boolean,
-    quoteAvailable: Boolean,
-    available: List<VirtualNumberOperator>,
-    selected: String,
-    chosen: VirtualNumberOperator?,
-    onSelect: (String) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(title = tr("المشغّل"), subtitle = tr("التلقائي يختار أعلى نسبة تسليم متاحة"))
-        when {
-            loading -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            !quoteAvailable -> Text(
-                tr("اختر الدولة والخدمة لعرض الأسعار المتاحة."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            available.isEmpty() -> Text(
-                tr("لا يوجد مخزون لهذا الاختيار حالياً."),
-                style = MaterialTheme.typography.bodyMedium,
-                color = dangerColor()
-            )
-            else -> Box(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { expanded = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Text(operatorLabel(selected, chosen), fontWeight = FontWeight.SemiBold)
-                }
-                DropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(tr("تلقائي • أعلى نسبة تسليم")) },
-                        onClick = {
-                            onSelect(AUTO_OPERATOR)
-                            expanded = false
-                        }
-                    )
-                    available.sortedByDescending { it.successRate }.forEach { operator ->
-                        val rate = "%.1f".format(operator.successRate)
-                        DropdownMenuItem(
-                            text = { Text(trf("{0} • {1}% • {2} متاح", operator.name, rate, operator.availableQty)) },
-                            onClick = {
-                                onSelect(operator.name)
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-            }
+private fun InstantAvailability(loading: Boolean, quoteAvailable: Boolean, inStock: Boolean) {
+    when {
+        loading -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        !quoteAvailable -> Text(
+            tr("اختر الخدمة والدولة ليظهر سعرك فوراً."),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        !inStock -> Text(
+            tr("هذه الوجهة مكتملة الآن، جرّب دولة أخرى."),
+            style = MaterialTheme.typography.bodyMedium,
+            color = warningColor()
+        )
+        else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = successColor(), modifier = Modifier.size(18.dp))
+            Text(tr("متاح الآن • أفضل مسار يُختار لك تلقائياً"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -935,14 +909,6 @@ private fun VirtualNumberStatusChip(status: String) {
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold
         )
-    }
-}
-
-private fun operatorLabel(selected: String, chosen: VirtualNumberOperator?): String {
-    return if (selected == AUTO_OPERATOR) {
-        if (chosen == null) tr("تلقائي") else trf("تلقائي • {0}", chosen.name)
-    } else {
-        chosen?.name ?: tr("اختر المشغّل")
     }
 }
 

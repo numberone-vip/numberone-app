@@ -40,6 +40,7 @@ import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.*
 import com.numberone.numberone.notifications.PushTokenRegistrar
 import com.numberone.numberone.presentation.navigation.AppRoutes
+import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersLaunch
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 import io.github.jan.supabase.auth.auth
@@ -174,11 +175,24 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 BadgedBox(badge = { if (unreadNotifications > 0) Badge { Text(unreadNotifications.toString()) } }) { IconButton(onClick = { onNavigate(AppRoutes.NOTIFICATIONS) }) { Icon(Icons.Filled.Notifications, null, tint = MaterialTheme.colorScheme.primary) } }
             }
             val gift = welcomeGift
-            if (gift != null) {
-                WelcomeGiftCard(gift)
-                UnifiedLineNote()
-            }
+            if (gift != null) WelcomeGiftCard(gift)
             else Text(trf("مرحباً، {0}", name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max)) {
+                LuxuryActionCard(
+                    title = tr("رقم عمل خاص بك"),
+                    subtitle = tr("رقم دائم باسمك وحدك"),
+                    icon = Icons.Filled.Add,
+                    onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() },
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+                LuxuryActionCard(
+                    title = tr("أرقام تفعيل فورية"),
+                    subtitle = tr("رمزك يصل خلال ثوانٍ"),
+                    icon = Icons.Filled.Bolt,
+                    onClick = { VirtualNumbersLaunch.openTemporary(); onNavigate(AppRoutes.VIRTUAL_NUMBERS) },
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
             Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -201,19 +215,10 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                     onUnlocked = onTrialUnlocked
                 )
             }
-            Surface(onClick = onOpenAddNumber, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth()) {
-                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(modifier = Modifier.size(46.dp).clip(CircleShape).background(NumberOneColors.GoldMid), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Add, null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(26.dp)) }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("رقم عمل خاص بك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                        Text(tr("US • Canada • UK • Australia • مكالمات + SMS"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
             val myNums = offer?.numbers.orEmpty()
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                TextButton(onClick = onOpenAddNumber) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
+                TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
             if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل على رقم دولي من أكثر من 180 دولة، واستمتع بإمكانية تفعيل أكثر من 1350 تطبيقًا حول العالم، بما فيها تيليجرام وفيسبوك، بسهولة عبر خدمات NUMBER ONE."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else myNums.forEach { n ->
@@ -306,34 +311,33 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
     }
 }
 
-/** Explains the unified line shown in the gift card above it, and how to get a personal number. */
+/** Gold-framed quick action card used in pairs at the top of the dashboard. */
 @Composable
-private fun UnifiedLineNote() {
+private fun LuxuryActionCard(title: String, subtitle: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
+        onClick = onClick,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.2.dp, gold),
+        modifier = modifier
     ) {
-        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.Info, contentDescription = null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    tr("هذا هو الخط الموحد للتطبيق، ويُستخدم للاتصال الصادر الدولي فقط."),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    tr("لا يستقبل رسائل SMS ولا مكالمات واردة."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    tr("إن أردت رقماً خاصاً بك لاستقبال الرسائل والمكالمات وتفعيل التطبيقات، يمكنك شراء رقم اشتراك شهري من الأسفل."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(NumberOneColors.GoldMid.copy(alpha = 0.12f), NumberOneColors.GoldMid.copy(alpha = 0.02f))))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.size(42.dp).clip(CircleShape).background(gold), contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(24.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(20.dp))
             }
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

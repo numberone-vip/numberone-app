@@ -1,6 +1,5 @@
 package com.numberone.numberone.presentation.screens.virtualnumbers
 
-import io.github.jan.supabase.postgrest.postgrest
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,53 +14,55 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.data.remote.TelnyxAvailableNumber
 import com.numberone.numberone.data.remote.TelnyxClient
 import com.numberone.numberone.data.remote.TelnyxUserActivity
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
 
 private const val TELNYX_NUMBERS_LIMIT = 50
+private const val MONTHLY_LOG_TAG = "MonthlyNumbers"
 
 class TelnyxMonthlyState(
     val selectedCountry: MutableState<String>,
@@ -70,8 +71,32 @@ class TelnyxMonthlyState(
     val isLoading: MutableState<Boolean>,
     val errorText: MutableState<String?>,
     val numberToBuy: MutableState<TelnyxAvailableNumber?>,
-    val isBuying: MutableState<Boolean>
-)
+    val isBuying: MutableState<Boolean>,
+    /** Countries that currently have numbers to sell; null while the first stock check runs. */
+    val stockedCountries: MutableState<List<String>?> = mutableStateOf(null),
+    val refreshKey: MutableState<Int> = mutableStateOf(0)
+) {
+    internal val cache: MutableMap<String, List<TelnyxAvailableNumber>> = mutableMapOf()
+    internal var loadedForKey: Int? = null
+
+    /** Re-checks stock in every country (pull-to-refresh). */
+    fun refresh() { refreshKey.value = refreshKey.value + 1 }
+
+    /** Removes a sold number locally so it disappears at once; hides the country if it ran out. */
+    internal fun markSold(country: String, phone: String) {
+        val left = cache[country].orEmpty().filterNot { it.phoneNumber == phone }
+        cache[country] = left
+        if (selectedCountry.value == country) availableNumbers.value = left
+        if (left.isEmpty()) {
+            val stocked = stockedCountries.value.orEmpty().filterNot { it == country }
+            stockedCountries.value = stocked
+            stocked.firstOrNull()?.let { next ->
+                selectedCountry.value = next
+                availableNumbers.value = cache[next].orEmpty()
+            }
+        }
+    }
+}
 
 private data class TelnyxCountry(
     val code: String,
@@ -98,6 +123,11 @@ private val TelnyxCountries: List<TelnyxCountry> by lazy {
     )
 }
 
+private fun countryFlag(code: String): String = TelnyxCountries.firstOrNull { it.code == code }?.flag ?: "🌍"
+
+private val GoldBrush: Brush
+    get() = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
+
 @Composable
 fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
     val state = remember {
@@ -117,35 +147,49 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
             .onSuccess { state.ownedActivity.value = it }
     }
 
-    LaunchedEffect(active, state.selectedCountry.value) {
-        if (active) {
-            state.isLoading.value = true
-            state.errorText.value = null
-            runCatching {
-                TelnyxClient.searchNumbers(
-                    cc = state.selectedCountry.value,
-                    limit = TELNYX_NUMBERS_LIMIT,
-                    areaCode = "",
-                    contains = "",
-                    numberType = ""
-                )
-            }.onSuccess { res ->
-                state.availableNumbers.value = res.numbers
-                if (res.numbers.isEmpty()) {
-                    state.errorText.value = res.errors.firstOrNull()
-                        ?: tr("لا توجد أرقام متاحة حالياً لهذه الدولة.")
+    // One parallel stock check per country; only countries with real numbers are kept.
+    LaunchedEffect(active, state.refreshKey.value) {
+        if (!active || state.loadedForKey == state.refreshKey.value) return@LaunchedEffect
+        state.isLoading.value = true
+        state.errorText.value = null
+        val results = coroutineScope {
+            TelnyxCountries.map { country ->
+                async {
+                    val numbers = runCatching {
+                        TelnyxClient.searchNumbers(
+                            cc = country.code,
+                            limit = TELNYX_NUMBERS_LIMIT,
+                            areaCode = "",
+                            contains = "",
+                            numberType = ""
+                        ).numbers
+                    }.onFailure { android.util.Log.w(MONTHLY_LOG_TAG, "stock check failed: ${country.code}", it) }
+                        .getOrDefault(emptyList())
+                    country.code to numbers
                 }
-            }.onFailure { err ->
-                state.availableNumbers.value = emptyList()
-                state.errorText.value = ErrorMapper.toUserMessage(err)
-            }
-            state.isLoading.value = false
+            }.awaitAll()
+        }
+        state.cache.clear()
+        results.forEach { (code, numbers) -> if (numbers.isNotEmpty()) state.cache[code] = numbers }
+        val stocked = TelnyxCountries.map { it.code }.filter { state.cache[it].orEmpty().isNotEmpty() }
+        state.stockedCountries.value = stocked
+        if (state.selectedCountry.value !in stocked) stocked.firstOrNull()?.let { state.selectedCountry.value = it }
+        state.availableNumbers.value = state.cache[state.selectedCountry.value].orEmpty()
+        state.loadedForKey = state.refreshKey.value
+        state.isLoading.value = false
+    }
+
+    // Switching country is instant: numbers come from the stock check above.
+    LaunchedEffect(state.selectedCountry.value) {
+        if (state.stockedCountries.value != null) {
+            state.availableNumbers.value = state.cache[state.selectedCountry.value].orEmpty()
         }
     }
 
     return state
 }
 
+/** Two-way switch shown only when the screen is opened without a specific section. */
 @Composable
 fun TelnyxModeHeader(
     isMonthly: Boolean,
@@ -153,12 +197,12 @@ fun TelnyxModeHeader(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            tr("بوابة الأرقام الدولية"),
+            tr("عالمك الخاص من الأرقام"),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Black
         )
         Text(
-            tr("اختر بين رقم مؤقت للتفعيل الفوري أو رقم عمل دائم باشتراك شهري."),
+            tr("رقم يبقى لك، أو رمز يصلك في ثوانٍ. اختر ما يناسب لحظتك."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -169,39 +213,105 @@ fun TelnyxModeHeader(
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier
-                    .padding(5.dp)
-                    .fillMaxWidth(),
+                modifier = Modifier.padding(5.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                val tabs = listOf(
-                    false to tr("رقم مؤقت"),
-                    true to tr("اشتراك شهري")
-                )
-                tabs.forEach { (monthlyTab, label) ->
+                listOf(false to tr("تفعيل فوري"), true to tr("رقم خاص شهري")).forEach { (monthlyTab, label) ->
                     val selected = isMonthly == monthlyTab
                     Surface(
-                                        onClick = { onSelectMode(monthlyTab) },
+                        onClick = { onSelectMode(monthlyTab) },
                         shape = RoundedCornerShape(16.dp),
                         color = if (selected) NumberOneColors.GoldMid else Color.Transparent,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp)
-                        ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp)) {
                             Text(
                                 label,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Black,
-                                color = if (selected) NumberOneColors.Obsidian
-                                else MaterialTheme.colorScheme.onSurface
+                                color = if (selected) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** Premium hero that gives each section its own identity: private monthly number or instant activation. */
+@Composable
+fun NumbersSectionHero(monthly: Boolean) {
+    val badge = if (monthly) tr("حصري • باسمك وحدك") else tr("أسرع من انتظارك")
+    val title = if (monthly) tr("رقمك الخاص… هويتك الدولية") else tr("رمزك يصل قبل أن تنتظر")
+    val body = if (monthly) {
+        tr("رقم دائم لا يشاركك فيه أحد. مكالمات ورسائل بخصوصية تامة، جاهز في لحظات.")
+    } else {
+        tr("رقم جاهز في ثانية لتفعيل حساباتك بسرية تامة. لم يصل الرمز؟ يعود رصيدك كاملاً.")
+    }
+    val perks = if (monthly) {
+        listOf(tr("خصوصية مطلقة"), tr("تفعيل لحظي"), tr("تجديد مرن"))
+    } else {
+        listOf(tr("خلال ثوانٍ"), tr("سرية تامة"), tr("استرداد مضمون"))
+    }
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.2.dp, GoldBrush),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(NumberOneColors.GoldMid.copy(alpha = 0.16f), Color.Transparent)))
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(modifier = Modifier.size(40.dp).background(GoldBrush, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(if (monthly) Icons.Filled.Star else Icons.Filled.Bolt, null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(22.dp))
+                }
+                Surface(shape = RoundedCornerShape(50), color = NumberOneColors.GoldMid.copy(alpha = 0.16f)) {
+                    Text(
+                        badge,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Black,
+                        color = NumberOneColors.GoldLight
+                    )
+                }
+            }
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                perks.forEach { perk ->
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.45f))
+                    ) {
+                        Text(
+                            perk,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = NumberOneColors.GoldLight,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Never shows raw server text: only a short, friendly reason. */
+private fun friendlyPurchaseError(raw: String?): String {
+    val r = raw.orEmpty().lowercase()
+    return if (r.contains("balance") || r.contains("insufficient") || r.contains("رصيد")) {
+        tr("رصيدك لا يكفي لهذه المدة. اشحن محفظتك وامتلك رقمك.")
+    } else {
+        tr("سبقك أحدهم إلى هذا الرقم أو تعذّر حجزه الآن. اختر رقماً آخر.")
     }
 }
 
@@ -214,47 +324,35 @@ fun TelnyxPurchaseDialog(
     val scope = rememberCoroutineScope()
     val selectedMonths = remember { mutableIntStateOf(1) }
     val num = state.numberToBuy.value ?: return
+    val country = state.selectedCountry.value
 
     AlertDialog(
         onDismissRequest = { if (!state.isBuying.value) state.numberToBuy.value = null },
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(28.dp),
-        title = {
-            Text(
-                tr("تأكيد شراء رقم عمل دائم"),
-                fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
+        title = { Text(tr("امتلك هذا الرقم"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = NumberOneColors.GoldMid.copy(alpha = 0.1f),
-                    border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, GoldBrush),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .padding(vertical = 20.dp, horizontal = 16.dp)
-                            .fillMaxWidth()
+                        modifier = Modifier.padding(vertical = 20.dp, horizontal = 16.dp).fillMaxWidth()
                     ) {
+                        Text(countryFlag(country), style = MaterialTheme.typography.headlineMedium)
                         Text(
                             num.phoneNumber,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                textDirection = TextDirection.Ltr
-                            ),
+                            style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Ltr),
                             fontWeight = FontWeight.Black,
                             color = NumberOneColors.GoldLight
                         )
                         if (num.region.isNotBlank()) {
-                            Text(
-                                num.region,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Text(num.region, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -268,63 +366,52 @@ fun TelnyxPurchaseDialog(
                 )
 
                 Text(
-                    tr("يشمل مكالمات صوتية واستقبال وإرسال رسائل SMS."),
+                    tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
         confirmButton = {
-            val stableOrderKey = androidx.compose.runtime.remember(num.phoneNumber) { "telnyx-"+ UUID.randomUUID().toString() }
+            val stableOrderKey = remember(num.phoneNumber) { "telnyx-" + UUID.randomUUID().toString() }
             Button(
                 enabled = !state.isBuying.value,
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = NumberOneColors.GoldMid,
-                    contentColor = NumberOneColors.Obsidian
-                ),
+                colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.GoldMid, contentColor = NumberOneColors.Obsidian),
                 onClick = {
                     state.isBuying.value = true
                     scope.launch {
                         runCatching {
-                            TelnyxClient.orderNumber(cc = state.selectedCountry.value, phone = num.phoneNumber, key = stableOrderKey, months = selectedMonths.intValue)
+                            TelnyxClient.orderNumber(cc = country, phone = num.phoneNumber, key = stableOrderKey, months = selectedMonths.intValue)
                         }.onSuccess { res ->
                             if (res.ok || !res.phoneNumber.isNullOrBlank()) {
                                 state.numberToBuy.value = null
+                                state.markSold(country, num.phoneNumber)
                                 onWalletRefresh()
-                                runCatching { TelnyxClient.getUserActivity() }
-                                    .onSuccess { state.ownedActivity.value = it }
-                                onMessage(tr("تم شراء الرقم وتفعيله في حسابك بنجاح!"))
+                                runCatching { TelnyxClient.getUserActivity() }.onSuccess { state.ownedActivity.value = it }
+                                onMessage(tr("مبروك! الرقم أصبح ملكك ومفعّلاً في حسابك."))
                             } else {
-                                onMessage(res.error ?: tr("تعذّر إتمام الشراء حالياً"))
+                                android.util.Log.w(MONTHLY_LOG_TAG, "order refused: ${res.error}")
+                                onMessage(friendlyPurchaseError(res.error))
                             }
                         }.onFailure { err ->
-                            onMessage(ErrorMapper.toUserMessage(err))
+                            android.util.Log.w(MONTHLY_LOG_TAG, "order failed", err)
+                            onMessage(friendlyPurchaseError(err.message))
                         }
                         state.isBuying.value = false
                     }
                 }
             ) {
                 if (state.isBuying.value) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = NumberOneColors.Obsidian
-                    )
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = NumberOneColors.Obsidian)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(
-                    if (state.isBuying.value) tr("جاري الشراء...") else tr("تأكيد الشراء"),
-                    fontWeight = FontWeight.Bold
-                )
+                Text(if (state.isBuying.value) tr("نحجز رقمك…") else tr("تأكيد الامتلاك"), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(
-                enabled = !state.isBuying.value,
-                onClick = { state.numberToBuy.value = null }
-            ) {
-                Text(tr("إلغاء"))
+            TextButton(enabled = !state.isBuying.value, onClick = { state.numberToBuy.value = null }) {
+                Text(tr("ليس الآن"))
             }
         }
     )
@@ -348,7 +435,7 @@ fun TelnyxPlanSelector(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-            tr("اختر مدة الاشتراك"),
+            tr("اختر مدة التملّك"),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Black,
             color = NumberOneColors.GoldLight,
@@ -376,7 +463,7 @@ fun TelnyxPlanSelector(
                     if (plan.isBest) {
                         Surface(color = NumberOneColors.GoldMid, modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                tr("الخيار الأفضل"),
+                                tr("الأكثر توفيراً • القيمة الملكية"),
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                                 textAlign = TextAlign.Center,
                                 style = MaterialTheme.typography.labelMedium,
@@ -439,7 +526,7 @@ fun TelnyxPlanSelector(
                                 softWrap = false
                             )
                             Text(
-                                String.format(Locale.US, "%.2f / شهر", after / plan.months),
+                                String.format(Locale.US, "%.2f USDT / شهر", after / plan.months),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -470,83 +557,43 @@ private fun DiscountChip(percent: Int) {
 
 fun LazyListScope.telnyxMonthlyItems(
     state: TelnyxMonthlyState,
-    onMessage: (String) -> Unit
+    @Suppress("UNUSED_PARAMETER") onMessage: (String) -> Unit
 ) {
-    item {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = NumberOneColors.GoldMid.copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.45f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(14.dp).fillMaxWidth()
-            ) {
-                Text(
-                    tr("خط أعمال دولي خاص (VIP)"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Black,
-                    color = NumberOneColors.GoldLight
-                )
-                Text(
-                    tr("رقم تجاري حصري مخصص لك؛ معتمد لتوثيق البنوك الدولية والمحافظ المالية، مع إمكانية إجراء واستقبال المكالمات والرسائل الرسمية باسم شركتك."),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-    // ---------- عنوان القسم واختيار الدولة ----------
-    item {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .height(18.dp)
-                        .background(NumberOneColors.GoldMid, RoundedCornerShape(2.dp))
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    tr("اختر نطاق الدولة"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Black,
-                    color = NumberOneColors.GoldLight
-                )
-            }
+    val stocked = state.stockedCountries.value
+    val visibleCountries = TelnyxCountries.filter { stocked.orEmpty().contains(it.code) }
 
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(horizontal = 2.dp)
-            ) {
-                items(TelnyxCountries, key = { it.code }) { country ->
-                    val active = state.selectedCountry.value == country.code
-                    Surface(
-                        onClick = { state.selectedCountry.value = country.code },
-                        shape = RoundedCornerShape(20.dp),
-                        color = if (active) NumberOneColors.GoldMid
-                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (active) NumberOneColors.GoldLight
-                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                        )
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+    // ---------- الوجهات المتاحة فقط (الدول ذات المخزون) ----------
+    if (visibleCountries.isNotEmpty()) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(modifier = Modifier.width(4.dp).height(18.dp).background(NumberOneColors.GoldMid, RoundedCornerShape(2.dp)))
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr("اختر وجهتك"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = NumberOneColors.GoldLight)
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+                    items(visibleCountries, key = { it.code }) { country ->
+                        val active = state.selectedCountry.value == country.code
+                        Surface(
+                            onClick = { state.selectedCountry.value = country.code },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (active) NumberOneColors.GoldMid else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                            border = BorderStroke(1.dp, if (active) NumberOneColors.GoldLight else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
                         ) {
-                            Text(country.flag, style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                country.name,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (active) FontWeight.Black else FontWeight.SemiBold,
-                                color = if (active) NumberOneColors.Obsidian
-                                else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
+                            ) {
+                                Text(country.flag, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    tr(country.name),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (active) FontWeight.Black else FontWeight.SemiBold,
+                                    color = if (active) NumberOneColors.Obsidian else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -554,119 +601,114 @@ fun LazyListScope.telnyxMonthlyItems(
         }
     }
 
-    // ---------- الحالات: تحميل / خطأ / قائمة ----------
+    // ---------- الحالات: تحميل / نفاد مؤقت / الأرقام ----------
     when {
-        state.isLoading.value -> {
-            item {
+        state.isLoading.value || stocked == null -> item {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp)
+            ) {
+                CircularProgressIndicator(color = NumberOneColors.GoldMid)
+                Text(tr("ننتقي لك أرقاماً مميزة…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        stocked.isEmpty() || state.availableNumbers.value.isEmpty() -> item {
+            NOCard {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 40.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
                 ) {
-                    CircularProgressIndicator(color = NumberOneColors.GoldMid)
+                    Text("✨", style = MaterialTheme.typography.headlineMedium)
+                    Text(tr("الأرقام الحصرية نفدت مؤقتاً"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
                     Text(
-                        tr("جارٍ البحث عن الأرقام المتاحة..."),
+                        tr("نجهّز لك دفعة جديدة الآن. اسحب الشاشة للتحديث بعد قليل."),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
         }
 
-        state.errorText.value != null && state.availableNumbers.value.isEmpty() -> {
-            item {
-                NOCard {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp)
-                    ) {
-                        Text(
-                            state.errorText.value.orEmpty(),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+        else -> {
+            val flag = countryFlag(state.selectedCountry.value)
+            items(state.availableNumbers.value, key = { it.phoneNumber }) { itemNum ->
+                RoyalNumberCard(number = itemNum, flag = flag, onBuy = { state.numberToBuy.value = itemNum })
             }
         }
+    }
+}
 
-        else -> {
-            items(
-                state.availableNumbers.value,
-                key = { it.phoneNumber }
-            ) { itemNum ->
+/** Royal number card: flag, number, instant-activation line, monthly price and a bold gold buy button. */
+@Composable
+private fun RoyalNumberCard(number: TelnyxAvailableNumber, flag: String, onBuy: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Brush.linearGradient(listOf(NumberOneColors.GoldLight.copy(alpha = 0.7f), NumberOneColors.GoldDeep.copy(alpha = 0.25f)))),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.horizontalGradient(listOf(NumberOneColors.GoldMid.copy(alpha = 0.10f), Color.Transparent)))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.25f)),
-                    modifier = Modifier.fillMaxWidth()
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    border = BorderStroke(1.2.dp, GoldBrush),
+                    modifier = Modifier.size(50.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        NumberOneColors.GoldMid.copy(alpha = 0.08f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                            .padding(16.dp)
-                            .fillMaxWidth()
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    itemNum.phoneNumber,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        textDirection = TextDirection.Ltr
-                                    ),
-                                    fontWeight = FontWeight.Black,
-                                    color = NumberOneColors.GoldLight
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = NumberOneColors.GoldMid.copy(alpha = 0.12f)
-                                ) {
-                                    Text(
-                                        buildString {
-                                            if (itemNum.region.isNotBlank()) append(itemNum.region).append("•  ")
-                                            append(String.format(Locale.US, "%.2f USDT / شهر", itemNum.customerPrice))
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = { state.numberToBuy.value = itemNum },
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NumberOneColors.GoldMid,
-                                    contentColor = NumberOneColors.Obsidian
-                                )
-                            ) {
-                                Text(tr("شراء"), fontWeight = FontWeight.Black)
-                            }
-                        }
+                    Box(contentAlignment = Alignment.Center) { Text(flag, style = MaterialTheme.typography.titleLarge) }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        number.phoneNumber,
+                        style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr),
+                        fontWeight = FontWeight.Black,
+                        color = NumberOneColors.GoldLight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Filled.Bolt, null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(14.dp))
+                        Text(tr("تفعيل فوري • مكالمات ورسائل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Text(
+                        buildString {
+                            if (number.region.isNotBlank()) append(number.region).append("  •  ")
+                            append(String.format(Locale.US, "%.2f USDT / ", number.customerPrice)).append(tr("شهر"))
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Button(
+                onClick = onBuy,
+                shape = RoundedCornerShape(16.dp),
+                contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = NumberOneColors.Obsidian),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(50.dp).background(GoldBrush, RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Filled.Star, null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(18.dp))
+                        Text(tr("امتلك الرقم"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = NumberOneColors.Obsidian)
                     }
                 }
             }
         }
     }
-
-    // ---------- أرقامي النشطة ----------
 }
