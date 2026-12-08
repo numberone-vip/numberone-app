@@ -83,15 +83,14 @@ fun InboundCallHost() {
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                if (current.connected) {
+                    Spacer(Modifier.height(12.dp))
+                    CallDurationText(current.connectedAtMs, color = MaterialTheme.colorScheme.onSurface)
+                }
                 Spacer(Modifier.height(36.dp))
 
                 if (current.connected) {
-                    Button(
-                        onClick = { InboundCallController.hangup() },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    ) {
-                        Text(tr("إنهاء المكالمة"), fontWeight = FontWeight.Bold)
-                    }
+                    ConnectedCallControls(current, labelColor = MaterialTheme.colorScheme.onSurface)
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
                         Button(

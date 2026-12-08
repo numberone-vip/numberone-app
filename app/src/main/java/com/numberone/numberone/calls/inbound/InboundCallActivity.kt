@@ -3,6 +3,7 @@ package com.numberone.numberone.calls.inbound
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,6 +34,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,6 +61,13 @@ import androidx.core.content.ContextCompat
 import com.numberone.numberone.core.components.ltr
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import java.util.Locale
+import kotlinx.coroutines.delay
 
 /**
  * Full-screen incoming-call screen. It is shown over the lock screen and closes by itself
@@ -181,24 +192,23 @@ class InboundCallActivity : ComponentActivity() {
                             }
                         }
                         Text(
-                            current?.fromNumber?.takeIf { it.isNotBlank() }?.let { ltr(it) } ?: tr("رقم غير معروف"),
+                            current?.fromNumber?.takeIf { it.isNotBlank() && it != "unknown" }?.let { ltr(it) }
+                                ?: tr("رقم غير معروف"),
                             color = Color.White,
                             style = MaterialTheme.typography.headlineMedium.copy(fontSize = 30.sp),
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center,
                             maxLines = 1
                         )
+                        if (current?.connected == true) {
+                            CallDurationText(current.connectedAtMs, color = NumberOneColors.GoldLight)
+                        }
                     }
 
                     // Footer: circular answer / decline / hang-up buttons
                     if (current != null) {
                         if (current.connected) {
-                            CallActionButton(
-                                color = Color(0xFFD32F2F),
-                                icon = Icons.Filled.CallEnd,
-                                label = tr("إنهاء"),
-                                onClick = { InboundCallController.hangup() }
-                            )
+                            ConnectedCallControls(current, labelColor = Color.White)
                         } else {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -231,9 +241,100 @@ class InboundCallActivity : ComponentActivity() {
     }
 }
 
+/** Live call duration, counted from the moment of answering. */
+@Composable
+internal fun CallDurationText(connectedAtMs: Long, color: Color) {
+    var seconds by remember(connectedAtMs) { mutableLongStateOf(elapsedSeconds(connectedAtMs)) }
+    LaunchedEffect(connectedAtMs) {
+        while (true) {
+            seconds = elapsedSeconds(connectedAtMs)
+            delay(250)
+        }
+    }
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    val text = if (h > 0) String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+    else String.format(Locale.US, "%02d:%02d", m, s)
+    Text(ltr(text), color = color, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+}
+
+private fun elapsedSeconds(sinceMs: Long): Long =
+    ((SystemClock.elapsedRealtime() - sinceMs) / 1000).coerceAtLeast(0)
+
+/** Mute, hang up and speaker buttons of an answered call. */
+@Composable
+internal fun ConnectedCallControls(call: InboundCallController.Ui, labelColor: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        CallToggleButton(
+            active = call.muted,
+            icon = if (call.muted) Icons.Filled.MicOff else Icons.Filled.Mic,
+            label = tr("كتم"),
+            labelColor = labelColor,
+            onClick = { InboundCallController.toggleMute() }
+        )
+        CallActionButton(
+            color = Color(0xFFD32F2F),
+            icon = Icons.Filled.CallEnd,
+            label = tr("إنهاء"),
+            labelColor = labelColor,
+            onClick = { InboundCallController.hangup() }
+        )
+        CallToggleButton(
+            active = call.speakerOn,
+            icon = Icons.Filled.VolumeUp,
+            label = tr("مكبر الصوت"),
+            labelColor = labelColor,
+            onClick = { InboundCallController.toggleSpeaker() }
+        )
+    }
+}
+
+/** Circular on/off button: gold fill when on, dark with a gold ring when off. */
+@Composable
+private fun CallToggleButton(
+    active: Boolean,
+    icon: ImageVector,
+    label: String,
+    labelColor: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(78.dp)
+                .clip(CircleShape)
+                .background(if (active) NumberOneColors.GoldMid else NumberOneColors.Obsidian)
+                .border(1.5.dp, NumberOneColors.GoldLight, CircleShape)
+                .toggleable(value = active, role = Role.Switch, onValueChange = { onClick() }),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (active) NumberOneColors.Obsidian else NumberOneColors.GoldLight,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        Text(label, color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+    }
+}
+
 /** Large circular call button with its label underneath. */
 @Composable
-private fun CallActionButton(color: Color, icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun CallActionButton(
+    color: Color,
+    icon: ImageVector,
+    label: String,
+    labelColor: Color = Color.White,
+    onClick: () -> Unit
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -248,6 +349,6 @@ private fun CallActionButton(color: Color, icon: ImageVector, label: String, onC
         ) {
             Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(34.dp))
         }
-        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(label, color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }

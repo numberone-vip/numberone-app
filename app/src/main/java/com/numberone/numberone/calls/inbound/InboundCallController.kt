@@ -1,10 +1,12 @@
 package com.numberone.numberone.calls.inbound
 
 import android.content.Context
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
+import android.os.SystemClock
 import com.numberone.numberone.core.diagnostics.AppBlackBox
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -27,6 +30,10 @@ object InboundCallController {
         val phoneNumber: String,
         val fromNumber: String,
         val connected: Boolean,
+        /** [SystemClock.elapsedRealtime] at the moment of answering; 0 while ringing. */
+        val connectedAtMs: Long = 0L,
+        val muted: Boolean = false,
+        val speakerOn: Boolean = false,
     )
 
     private val _incoming = MutableStateFlow<Ui?>(null)
@@ -61,6 +68,7 @@ object InboundCallController {
                 "onIncoming",
                 "callId=${call.callId} from=${call.fromNumber} outboundBusy=${outboundBusy()} appCtx=${appContext != null}"
             )
+            engine?.muted = false // the engine is reused, so mute must not carry over
             _incoming.value = Ui(call.callId, call.phoneNumber, call.fromNumber, connected = false)
             val app = appContext
             if (app == null) {
@@ -155,7 +163,7 @@ object InboundCallController {
         }
         // استجابة فورية للواجهة والصوت قبل إرسال إشارة الشبكة
         stopRingtone()
-        _incoming.value = current.copy(connected = true)
+        _incoming.value = current.copy(connected = true, connectedAtMs = SystemClock.elapsedRealtime())
         setInCommunication(true)
 
         val jobScope = scope ?: CoroutineScope(Dispatchers.IO)
@@ -177,6 +185,11 @@ object InboundCallController {
     /** Declines the ringing call with instant 0ms UI dismissal. */
     fun decline() {
         val current = _incoming.value ?: return
+        // The notification keeps its Decline button after answering; it must send BYE then.
+        if (current.connected) {
+            hangup()
+            return
+        }
         stopRingtone()
         _incoming.value = null
         setInCommunication(false)
@@ -206,6 +219,44 @@ object InboundCallController {
         }
     }
 
+    /** Mutes or unmutes the microphone of the answered call. */
+    fun toggleMute() {
+        val current = _incoming.value?.takeIf { it.connected } ?: return
+        val eng = engine ?: return
+        val muted = !current.muted
+        eng.muted = muted
+        _incoming.update { if (it?.callId == current.callId) it.copy(muted = muted) else it }
+    }
+
+    /** Switches the answered call between the loudspeaker and the default route. */
+    fun toggleSpeaker() {
+        val current = _incoming.value?.takeIf { it.connected } ?: return
+        val on = !current.speakerOn
+        if (!routeToSpeaker(on)) return
+        _incoming.update { if (it?.callId == current.callId) it.copy(speakerOn = on) else it }
+    }
+
+    private fun routeToSpeaker(on: Boolean): Boolean {
+        val ctx = appContext ?: return false
+        return runCatching {
+            val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (on) {
+                    val speaker = audio.availableCommunicationDevices
+                        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                    speaker != null && audio.setCommunicationDevice(speaker)
+                } else {
+                    audio.clearCommunicationDevice()
+                    true
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                audio.isSpeakerphoneOn = on
+                true
+            }
+        }.getOrDefault(false)
+    }
+
     private fun startRingtone(context: Context) {
         stopRingtone()
         runCatching {
@@ -227,7 +278,7 @@ object InboundCallController {
         runCatching {
             val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             audio.mode = if (on) AudioManager.MODE_IN_COMMUNICATION else AudioManager.MODE_NORMAL
-            audio.isSpeakerphoneOn = false
         }
+        routeToSpeaker(false)
     }
 }
