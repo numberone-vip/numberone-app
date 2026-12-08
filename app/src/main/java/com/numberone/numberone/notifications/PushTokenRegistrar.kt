@@ -3,8 +3,8 @@ package com.numberone.numberone.notifications
 import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
-import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.core.diagnostics.AppBlackBox
+import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
 import io.github.jan.supabase.auth.auth
@@ -30,15 +30,19 @@ object PushTokenRegistrar {
 
     suspend fun registerCurrent(context: Context) {
         try {
-            if (FirebaseApp.getApps(context).isEmpty()) return
-            fetchToken()?.let { savePending(context, it) }
+            if (FirebaseApp.getApps(context).isEmpty()) {
+                AppBlackBox.record("PUSH_REG_ERR", "firebase_not_initialized", "no FirebaseApp instance (google-services.json / init)")
+                return
+            }
+            val fresh = fetchToken()
+            if (fresh == null) AppBlackBox.record("PUSH_REG_ERR", "token_unavailable", "FirebaseMessaging token null or timed out")
+            fresh?.let { savePending(context, it) }
             uploadPending(context)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             // Firebase unavailable or delayed: never crash, but record why.
             AppLog.warn("Push", "push registration skipped", e)
-            AppBlackBox.record("PUSH_REG_ERR", "fetch_token_failed", e.message)
         }
     }
 
@@ -64,17 +68,21 @@ object PushTokenRegistrar {
         val token = prefs(context).getString(KEY_PENDING_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return
         if (SupabaseClientProvider.client.auth.currentUserOrNull() == null) {
             AppLog.warn("Push", "token kept locally until sign-in")
+            AppBlackBox.record("PUSH_REG_ERR", "no_session", "token kept locally, no signed-in session yet")
             return
         }
         AppContainer.virtualNumberRepository.registerDeviceToken(token)
             .onSuccess {
+                AppBlackBox.record("PUSH_REG_OK", "uploaded", "token=${token.take(12)}... len=${token.length}")
                 // Clear only if no newer token was saved while uploading.
                 if (prefs(context).getString(KEY_PENDING_TOKEN, null) == token) {
                     prefs(context).edit().remove(KEY_PENDING_TOKEN).apply()
                 }
             }
-            .onSuccess { AppBlackBox.record("PUSH_REG_OK", "token_registered", "len=\${token.length}") }
-            .onFailure { AppLog.warn("Push", "device token registration failed", it); AppBlackBox.record("PUSH_REG_ERR", "api_register_failed", it.message) }
+            .onFailure {
+                AppLog.warn("Push", "device token registration failed", it)
+                AppBlackBox.record("PUSH_REG_ERR", "upload_failed", it.message ?: it.javaClass.simpleName)
+            }
     }
 
     private suspend fun fetchToken(): String? = withTimeoutOrNull(TOKEN_TIMEOUT_MS) {

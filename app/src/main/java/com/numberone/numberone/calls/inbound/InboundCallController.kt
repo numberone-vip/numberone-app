@@ -56,15 +56,27 @@ object InboundCallController {
         }
 
         override fun onIncoming(call: InboundSipEngine.InboundCall) {
+            AppBlackBox.record(
+                "INBOUND_RING",
+                "onIncoming",
+                "callId=${call.callId} from=${call.fromNumber} outboundBusy=${outboundBusy()} appCtx=${appContext != null}"
+            )
             _incoming.value = Ui(call.callId, call.phoneNumber, call.fromNumber, connected = false)
-            val app = appContext ?: return
+            val app = appContext
+            if (app == null) {
+                AppBlackBox.record("INBOUND_RING", "no_app_context", "callId=${call.callId}")
+                return
+            }
             startRingtone(app)
             // Without this, a backgrounded app never shows the call: the service posts the
             // full-screen incoming-call notification. Android may refuse the start from the
-            // background; that is recorded so it can be diagnosed.
-            if (!InboundCallService.start(app)) {
-                AppBlackBox.record("INBOUND_SVC", "service_start_refused", "callId=${call.callId}")
-            }
+            // background; both outcomes are recorded.
+            val started = InboundCallService.start(app)
+            AppBlackBox.record(
+                "INBOUND_SVC",
+                if (started) "service_start_ok" else "service_start_refused",
+                "callId=${call.callId}"
+            )
         }
 
         override fun onConnected(callId: String) {
@@ -122,10 +134,32 @@ object InboundCallController {
 
     /** Answers the ringing call. The caller must have the microphone permission. */
     fun accept() {
-        val current = _incoming.value ?: return
-        val eng = engine ?: return
-        if (current.connected) return
-        val ok = runCatching { eng.accept(current.callId) }.getOrDefault(false)
+        val current = _incoming.value
+        AppBlackBox.record(
+            "INBOUND_ANSWER",
+            "accept_begin",
+            "callId=${current?.callId} connected=${current?.connected} engine=${engine != null}"
+        )
+        if (current == null) {
+            AppBlackBox.record("INBOUND_ANSWER", "accept_no_call", "no ringing call in state")
+            return
+        }
+        val eng = engine
+        if (eng == null) {
+            AppBlackBox.record("INBOUND_ANSWER", "accept_no_engine", "callId=${current.callId}")
+            return
+        }
+        if (current.connected) {
+            AppBlackBox.record("INBOUND_ANSWER", "accept_already_connected", "callId=${current.callId}")
+            return
+        }
+        val result = runCatching { eng.accept(current.callId) }
+        val ok = result.getOrDefault(false)
+        AppBlackBox.record(
+            "INBOUND_ANSWER",
+            if (ok) "accept_ok" else "accept_failed",
+            "callId=${current.callId} error=${result.exceptionOrNull()?.message ?: "none"}"
+        )
         if (ok) {
             stopRingtone()
             setInCommunication(true)

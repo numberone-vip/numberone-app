@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 import com.numberone.numberone.core.localization.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,11 @@ class InboundCallService : Service() {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
             )
         }.isSuccess
+        AppBlackBox.record(
+            "INBOUND_SVC",
+            if (started) "foreground_ok" else "foreground_failed",
+            "action=${intent?.action ?: "none"}"
+        )
         if (!started) {
             stopSelf()
             return START_NOT_STICKY
@@ -61,13 +67,17 @@ class InboundCallService : Service() {
             // Safety net: if no INVITE arrives in time, do not keep the notification forever.
             sc.launch {
                 delay(NO_CALL_TIMEOUT_MS)
-                if (!sawCall) stopSelf()
+                if (!sawCall) {
+                    AppBlackBox.record("INBOUND_SVC", "no_invite_timeout", "no INVITE within ${NO_CALL_TIMEOUT_MS}ms")
+                    stopSelf()
+                }
             }
             sc.launch {
                 InboundCallController.incoming.collect { call ->
                     if (call != null) {
                         sawCall = true
                     } else if (sawCall) {
+                        AppBlackBox.record("INBOUND_SVC", "call_gone_stopping", "incoming state cleared")
                         stopSelf()
                     }
                 }
