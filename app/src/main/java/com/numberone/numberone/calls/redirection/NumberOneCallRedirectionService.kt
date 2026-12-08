@@ -14,6 +14,8 @@ import androidx.core.app.NotificationCompat
 import com.numberone.numberone.MainActivity
 import com.numberone.numberone.R
 import com.numberone.numberone.core.diagnostics.AppBlackBox
+import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.localization.trf
 
 @RequiresApi(Build.VERSION_CODES.Q)
 class NumberOneCallRedirectionService : CallRedirectionService() {
@@ -49,7 +51,7 @@ class NumberOneCallRedirectionService : CallRedirectionService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
-                "اقتراح الاتصال الخاص",
+                tr("اقتراح الاتصال الخاص"),
                 NotificationManager.IMPORTANCE_HIGH
             )
             nm.createNotificationChannel(channel)
@@ -68,8 +70,8 @@ class NumberOneCallRedirectionService : CallRedirectionService() {
 
         val notification = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("اتصال خاص عبر Number One")
-            .setContentText("اضغط للاتصال بـ $targetNumber برقم دولي خاص يحمي خصوصيتك")
+            .setContentTitle(tr("اتصال خاص عبر Number One"))
+            .setContentText(trf("اضغط للاتصال بـ {0} برقم دولي خاص يحمي خصوصيتك", targetNumber))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pi)
