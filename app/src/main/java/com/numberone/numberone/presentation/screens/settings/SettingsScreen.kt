@@ -27,10 +27,21 @@ import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.localization.AppLanguage
 import com.numberone.numberone.di.AppContainer
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.Button
+import androidx.compose.ui.platform.LocalContext
+import com.numberone.numberone.core.system.SystemOptimizationHelper
+
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? = null) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val roleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { }
+
     val prefs = AppContainer.appPreferences
     val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
     val theme by prefs.appTheme.collectAsState(initial = "dark")
@@ -93,6 +104,42 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
                     )
                 }
             }
+        }
+
+        // Smart Call Redirection & Battery Optimization Card
+        NOCard {
+            SectionTitle(tr("إعدادات الاتصال الذكي والخصوصية"))
+            Text(
+                tr("فعّل اقتراح الاتصال الخاص ليظهر لك خيار الاتصال برقم دولي خاص عند طلب أي رقم، واستثنِ التطبيق من توفير البطارية لضمان استقبال المكالمات الواردة في الخلفية."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = {
+                    val intent = SystemOptimizationHelper.buildCallRedirectionRoleIntent(context)
+                    if (intent != null) {
+                        roleLauncher.launch(intent)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(tr("🔒 تفعيل اقتراح الاتصال الخاص التلقائي"))
+            }
+            OutlinedButton(
+                onClick = {
+                    SystemOptimizationHelper.requestIgnoreBatteryOptimizations(context)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(tr("🔋 تفعيل استقبال المكالمات في الخلفية (البطارية)"))
+            }
+            Text(
+                tr("تنبيه: يتحمل المستخدم المسؤولية القانونية الكاملة عن استخدام الخدمة، ويُمنع استخدامها للإزعاج أو مخالفة القوانين."),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         NOCard {
