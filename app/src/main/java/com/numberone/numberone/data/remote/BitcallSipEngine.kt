@@ -103,8 +103,6 @@ class BitcallSipEngine {
         }
         val s = CallSession(target, creds, "${UUID.randomUUID()}@numberone")
         session = s
-        // Instant local ringback: starts with the call itself, not after the network handshake.
-        startRing()
         s.job = scope.launch(Dispatchers.IO) { runCall(s, scope, onState) }
     }
 
@@ -193,7 +191,6 @@ class BitcallSipEngine {
             s.inviteBranch = "z9hG4bK${branchSuffix()}"
             emitState(s, onState, CallState.DIALING)
             send(s, buildInvite(s, sdp, null))
-            // Ringback starts at once, not only when the network sends 180/183.
             // Watchdog: a silent network must not leave the screen ringing forever.
             scope.launch(Dispatchers.IO) {
             delay(INVITE_TIMEOUT_MS)
@@ -294,10 +291,13 @@ class BitcallSipEngine {
             code in 100..199 -> {
                 if (code == 180 || code == 183) {
                     val remote = parseRemoteMedia(msg.body)
+                    // Early media (183 or 180 with SDP): the network's own audio is used, so no local tone.
                     if (remote != null && !s.mediaStarted) {
                         startMedia(s, scope, InetAddress.getByName(remote.first), remote.second, remote.third)
                     }
-                    // Keep local ringback until 200 OK or actual early-media RTP arrives.
+                    val earlyMedia = s.mediaStarted
+                    // A real 180 Ringing without early audio: play the local ringback until answered.
+                    if (code == 180 && !earlyMedia && ringJob?.isActive != true) startRing()
                     emitState(s, onState, CallState.RINGING)
                 }
             }
@@ -343,8 +343,7 @@ class BitcallSipEngine {
         detail: String? = null,
     ) {
         // Local ringback ends as soon as the far end rings, answers, or the call closes.
-        if (state == CallState.RINGING || state == CallState.CONNECTED ||
-            state == CallState.ENDED || state == CallState.ERROR) stopRing()
+        if (state == CallState.CONNECTED || state == CallState.ENDED || state == CallState.ERROR) stopRing()
         withContext(Dispatchers.Main) { if (session === s) onState(state, detail) }
     }
 
