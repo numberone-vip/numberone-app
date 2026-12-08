@@ -31,7 +31,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Button
 import androidx.compose.ui.platform.LocalContext
+import com.numberone.numberone.core.system.SetupPermissions
 import com.numberone.numberone.core.system.SystemOptimizationHelper
+import com.numberone.numberone.core.system.rememberSetupStatus
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -49,6 +51,9 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
     val prefs = AppContainer.appPreferences
     val language by prefs.appLanguage.collectAsState(initial = AppLanguage.ARABIC)
     val theme by prefs.appTheme.collectAsState(initial = "dark")
+
+    // Live status of the three system permissions: each button shows a check mark once it is active.
+    val setup by rememberSetupStatus()
 
     val myUserId = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -126,33 +131,43 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                enabled = !setup.callRedirectionHeld
             ) {
-                Text(tr("🔒 تفعيل اقتراح الاتصال الخاص التلقائي"))
+                Text(
+                    if (setup.callRedirectionHeld) tr("✓ اقتراح الاتصال الخاص مفعّل")
+                    else tr("🔒 تفعيل اقتراح الاتصال الخاص التلقائي")
+                )
             }
             OutlinedButton(
                 onClick = {
                     SystemOptimizationHelper.requestIgnoreBatteryOptimizations(context)
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                enabled = !setup.batteryUnrestricted
             ) {
-                Text(tr("🔋 تفعيل استقبال المكالمات في الخلفية (البطارية)"))
+                Text(
+                    if (setup.batteryUnrestricted) tr("✓ استقبال المكالمات في الخلفية مفعّل")
+                    else tr("🔋 تفعيل استقبال المكالمات في الخلفية (البطارية)")
+                )
             }
             // Android 14+: lets the incoming-call screen open full-screen over the lock screen.
             OutlinedButton(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= 34) {
-                        val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                            data = Uri.parse("package:${context.packageName}")
-                        }
+                        val intent = SetupPermissions.fullScreenSettingsIntent(context)
                         runCatching { context.startActivity(intent) }
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(12.dp),
+                enabled = !setup.fullScreenAllowed
             ) {
-                Text(tr("📞 تفعيل فتح المكالمات الواردة بملء الشاشة"))
+                Text(
+                    if (setup.fullScreenAllowed) tr("✓ فتح المكالمات الواردة بملء الشاشة مفعّل")
+                    else tr("📞 تفعيل فتح المكالمات الواردة بملء الشاشة")
+                )
             }
             Text(
                 tr("تنبيه: يتحمل المستخدم المسؤولية القانونية الكاملة عن استخدام الخدمة، ويُمنع استخدامها للإزعاج أو مخالفة القوانين."),
