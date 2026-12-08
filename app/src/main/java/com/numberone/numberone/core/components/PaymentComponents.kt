@@ -1,12 +1,10 @@
 package com.numberone.numberone.core.components
 
-import com.numberone.numberone.core.localization.tr
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -62,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,6 +81,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -94,6 +95,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.numberone.numberone.core.error.ErrorMapper
+import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.util.ReceiptFile
 import com.numberone.numberone.core.util.formatFileSize
 import com.numberone.numberone.core.util.readReceiptFile
@@ -103,6 +106,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
+
+// ---------------------------------------------------------------------------
+// Royal helpers
+// ---------------------------------------------------------------------------
+
+/** Gold-edge brush shared by the payment cards that sit on the card gradient. */
+private val PaymentEdge: Brush
+    get() = Brush.linearGradient(
+        listOf(NumberOneColors.GoldDeep.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
+    )
 
 // ---------------------------------------------------------------------------
 // Validation
@@ -453,7 +466,10 @@ fun ReceiptViewerDialog(url: String, onDismiss: () -> Unit) {
 // Method cards, steps, copy rows
 // ---------------------------------------------------------------------------
 
-/** Large selectable payment method card (used in a two-up row). */
+/**
+ * Large selectable payment method card (used in a two-up row).
+ * Painted with the card gradient. When [selected], it takes an accent tint and a thicker accent edge.
+ */
 @Composable
 fun PaymentMethodCard(
     title: String,
@@ -465,16 +481,24 @@ fun PaymentMethodCard(
     modifier: Modifier = Modifier,
     logo: (@Composable () -> Unit)? = null
 ) {
-    val border by animateColorAsState(
+    val edgeColor by animateColorAsState(
         if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
         label = "methodBorder"
     )
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = if (selected) accent.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, border)
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier = modifier
+            .shadow(
+                elevation = if (selected) 8.dp else 6.dp,
+                shape = shape,
+                ambientColor = if (selected) accent else Color.Black,
+                spotColor = NumberOneColors.GoldDeep
+            )
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .then(if (selected) Modifier.background(accent.copy(alpha = 0.10f)) else Modifier)
+            .border(if (selected) 2.dp else 1.dp, SolidColor(edgeColor), shape)
+            .clickable(role = Role.Button, onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -527,26 +551,31 @@ fun PaymentStepHeader(number: Int, title: String, subtitle: String? = null, done
     }
 }
 
-/** Pill used for amount presets and currency choices. */
+/**
+ * Pill used for amount presets and currency choices.
+ * Selected: gold gradient with ink text. Unselected: card gradient with a gold edge.
+ */
 @Composable
 fun ChoicePill(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) accent.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) accent else MaterialTheme.colorScheme.outlineVariant)
+    val shape = RoundedCornerShape(14.dp)
+    val background: Brush = if (selected) NumberOneColors.GoldGradient else NumberOneColors.CardGradient
+    val edge: Brush = if (selected) SolidColor(NumberOneColors.GoldLight) else PaymentEdge
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(background)
+            .border(if (selected) 1.5.dp else 1.dp, edge, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp), contentAlignment = Alignment.Center) {
-            Text(
-                text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-        }
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) NumberOneColors.InkOnGold else MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -577,15 +606,18 @@ fun CopyRow(
         .copy(textDirection = TextDirection.Ltr)
     if (monospace) valueStyle = valueStyle.copy(fontFamily = FontFamily.Monospace)
 
-    Surface(
-        onClick = {
-            clipboard.setText(AnnotatedString(copyValue))
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            copied = true
-        },
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = modifier.fillMaxWidth()
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(NumberOneColors.CardGradient)
+            .border(1.dp, PaymentEdge, shape)
+            .clickable(role = Role.Button) {
+                clipboard.setText(AnnotatedString(copyValue))
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                copied = true
+            }
     ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
