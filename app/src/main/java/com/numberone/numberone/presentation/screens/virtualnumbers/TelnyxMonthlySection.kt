@@ -363,7 +363,8 @@ fun TelnyxPurchaseDialog(
                 TelnyxPlanSelector(
                     monthlyPrice = num.customerPrice,
                     selectedMonths = selectedMonths.intValue,
-                    onSelect = { selectedMonths.intValue = it }
+                    onSelect = { selectedMonths.intValue = it },
+                    serverTotals = num.planTotals
                 )
 
                 Text(
@@ -432,7 +433,8 @@ private val TelnyxPlans = listOf(
 fun TelnyxPlanSelector(
     monthlyPrice: Double,
     selectedMonths: Int,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    serverTotals: Map<String, Double> = emptyMap()
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -445,8 +447,14 @@ fun TelnyxPlanSelector(
         )
         TelnyxPlans.forEach { plan ->
             val active = plan.months == selectedMonths
-            val before = monthlyPrice * plan.months
-            val after = before * (1 - plan.discountPercent / 100.0)
+            val serverAfter = serverTotals[plan.months.toString()]
+            val after = serverAfter ?: (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0))
+            // Undiscounted total, derived from the server total so the crossed-out price matches the plan.
+            val before = if (serverAfter != null && plan.discountPercent > 0) {
+                serverAfter / (1 - plan.discountPercent / 100.0)
+            } else {
+                monthlyPrice * plan.months
+            }
             val savings = before - after
             val border = when {
                 plan.isBest -> Brush.horizontalGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid))
@@ -719,3 +727,4 @@ private fun RoyalNumberCard(number: TelnyxAvailableNumber, flag: String, onBuy: 
         }
     }
 }
+
