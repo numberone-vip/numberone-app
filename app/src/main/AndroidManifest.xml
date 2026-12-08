@@ -16,6 +16,8 @@
         <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
 
+        <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <application
         android:name=".NumberOneApplication"
         android:allowBackup="false"
@@ -98,5 +100,13 @@
         <receiver
             android:name=".calls.inbound.InboundCallActionReceiver"
             android:exported="false" />
+            <service
+            android:name=".calls.redirection.NumberOneCallRedirectionService"
+            android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
