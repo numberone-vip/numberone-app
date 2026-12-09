@@ -58,12 +58,14 @@ jobs:
 
       - name: Preview migrations (dry run)
         if: ${{ inputs.dry_run }}
-        run: supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+        run: |
+          supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
           supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql --dry-run
 
       - name: Push database migrations
         if: ${{ !inputs.dry_run }}
-        run: supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+        run: |
+          supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
           supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
 
       - name: Set Bitcall secrets in Supabase
