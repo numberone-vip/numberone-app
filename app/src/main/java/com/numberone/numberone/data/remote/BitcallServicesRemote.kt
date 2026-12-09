@@ -68,6 +68,14 @@ private data class EsimPlansResponse(
     val plans: List<EsimPlan> = emptyList(),
 )
 
+@Serializable
+data class HlrConfigResponse(
+    val ok: Boolean = false,
+    val code: String? = null,
+    val detail: String? = null,
+    val priceUsdt: Double = 0.0,
+)
+
 /**
  * A business service failed. [code] and [detail] come from the server (or "TRANSPORT" when the call
  * never reached it), so the screen can show the real reason instead of a generic message.
@@ -120,6 +128,16 @@ object BitcallServicesRemote {
                 put("requestKey", requestKey)
             },
         )
+
+    /** Live HLR lookup price in USDT, as configured on the server. */
+    suspend fun hlrPrice(): Double {
+        val r: HlrConfigResponse = invoke(
+            function = "bitcall-hlr",
+            body = buildJsonObject { put("action", "config") },
+        )
+        if (!r.ok) throw BitcallServiceException(r.code, r.detail)
+        return r.priceUsdt
+    }
 
     fun newRequestKey(): String = UUID.randomUUID().toString()
 

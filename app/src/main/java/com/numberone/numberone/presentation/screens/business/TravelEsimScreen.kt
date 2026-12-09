@@ -63,6 +63,7 @@ import com.numberone.numberone.data.remote.EsimOrderResponse
 import com.numberone.numberone.data.remote.EsimPlan
 import com.numberone.numberone.data.remote.bitcallErrorDebug
 import com.numberone.numberone.data.remote.bitcallErrorMessage
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -374,8 +375,17 @@ private fun shareEsim(ctx: Context, qr: Bitmap, code: String) {
     }
 }
 
-private fun formatGb(gb: Double): String =
-    if (gb <= 0.0) tr("إنترنت") else if (gb % 1.0 == 0.0) "${gb.toInt()} GB" else "$gb GB"
+/**
+ * Under 1 GB shows megabytes (500 MB). From 1 GB up, two decimals at most with no trailing zeros
+ * (1.5 GB, 2 GB). Zero means unlimited data. Locale.US keeps the decimal point consistent in Arabic locales.
+ */
+private fun formatGb(gb: Double): String {
+    if (gb <= 0.0) return tr("إنترنت")
+    val mb = Math.round(gb * 1024.0)
+    if (gb < 1.0) return if (mb >= 1024) "1 GB" else "$mb MB"
+    val text = String.format(Locale.US, "%.2f", gb).trimEnd('0').trimEnd('.')
+    return "$text GB"
+}
 
-private fun formatUsdt(v: Double): String = String.format("%.2f", v)
+private fun formatUsdt(v: Double): String = String.format(Locale.US, "%.2f", v)
 

@@ -11,10 +11,17 @@ const TIMEOUT_MS = 20_000;
 const ORDERS = "bitcall_service_orders";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Our selling price, fixed on the server. The client never supplies it.
-// NOTE: Bitcall lists hlr products at about 1 EUR each, so 0.05 USDT loses money per lookup.
-// Set HLR_PRICE_USDT in Supabase secrets to the price you actually want to charge.
-const PRICE_USDT = Number(Deno.env.get("HLR_PRICE_USDT") ?? "0.05");
+// Our selling price comes from the HLR_PRICE_USDT secret and is read on every call, so a change
+// in the secret applies without redeploying the app. The client never supplies it.
+// Fail closed: a missing or invalid price is an error, never a silent default.
+function getPriceUsdt(): number {
+  const raw = Deno.env.get("HLR_PRICE_USDT");
+  const price = Number(raw);
+  if (!raw || !Number.isFinite(price) || price <= 0) {
+    throw new ApiFail("PRICING_NOT_CONFIGURED", "Set HLR_PRICE_USDT (a positive USDT amount) in Supabase secrets");
+  }
+  return price;
+}
 
 class ApiFail extends Error {
   constructor(public readonly code: string, public readonly detail?: string) {
@@ -88,10 +95,11 @@ async function handleLookup(admin: any, userId: string, body: any) {
   if (!UUID_RE.test(requestKey)) return json({ ok: false, code: "VALIDATION_ERROR", detail: "requestKey" });
 
   const productCode = await resolveProductCode();
+  const priceUsdt = getPriceUsdt();
 
   const { data, error } = await admin.rpc("bitcall_begin_order", {
     p_user_id: userId, p_kind: "hlr", p_request_key: requestKey,
-    p_product_ref: productCode, p_amount: PRICE_USDT, p_description: "HLR lookup",
+    p_product_ref: productCode, p_amount: priceUsdt, p_description: "HLR lookup",
   });
   if (error) {
     if (String(error.message).includes("INSUFFICIENT_BALANCE")) return json({ ok: false, code: "INSUFFICIENT_BALANCE" });
@@ -111,7 +119,7 @@ async function handleLookup(admin: any, userId: string, body: any) {
     if (!found) return json({ ok: true, status: "pending_verification" });
     const result = normalizeResult(number, found);
     await admin.from(ORDERS).update({ status: "completed", result, updated_at: new Date().toISOString() }).eq("id", rowId);
-    return json({ ok: true, status: "completed", result, charged: PRICE_USDT });
+    return json({ ok: true, status: "completed", result, charged: priceUsdt });
   }
 
   try {
@@ -125,7 +133,7 @@ async function handleLookup(admin: any, userId: string, body: any) {
     }
     const result = normalizeResult(number, job.result);
     await admin.from(ORDERS).update({ status: "completed", result, updated_at: new Date().toISOString() }).eq("id", rowId);
-    return json({ ok: true, status: "completed", result, charged: PRICE_USDT });
+    return json({ ok: true, status: "completed", result, charged: priceUsdt });
   } catch (e) {
     if (e instanceof BitcallDefiniteError) {
       await refund(admin, rowId, e.code);
@@ -138,7 +146,7 @@ async function handleLookup(admin: any, userId: string, body: any) {
       if (!found) return json({ ok: true, status: "pending_verification" });
       const result = normalizeResult(number, found);
       await admin.from(ORDERS).update({ status: "completed", result, updated_at: new Date().toISOString() }).eq("id", rowId);
-      return json({ ok: true, status: "completed", result, charged: PRICE_USDT });
+      return json({ ok: true, status: "completed", result, charged: priceUsdt });
     }
     throw e;
   }
@@ -160,6 +168,8 @@ Deno.serve(async (req) => {
   }
 
   try {
+    // Live price for the app: the screen shows this value instead of a hard-coded one.
+    if (body.action === "config") return json({ ok: true, priceUsdt: getPriceUsdt() });
     if (body.action === "lookup") return await handleLookup(admin, userId, body);
     return json({ ok: false, code: "VALIDATION_ERROR", detail: `unknown action "${body.action}"` });
   } catch (e) {

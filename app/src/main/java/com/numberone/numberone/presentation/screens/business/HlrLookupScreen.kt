@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,8 +41,10 @@ import com.numberone.numberone.data.remote.BitcallServiceException
 import com.numberone.numberone.data.remote.bitcallErrorDebug
 import com.numberone.numberone.data.remote.bitcallErrorMessage
 import kotlinx.coroutines.launch
+import java.util.Locale
 
-private const val LOOKUP_PRICE_USDT = "0.05"
+// Shown only until the live price arrives (or if the price request fails). The server price is authoritative.
+private const val FALLBACK_HLR_PRICE_USDT = 1.35
 
 @Composable
 fun HlrLookupScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
@@ -54,6 +57,11 @@ fun HlrLookupScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
     // One key per lookup press; a new key only after the attempt is settled, so a retry of an
     // unanswered press can never be charged twice.
     var requestKey by remember { mutableStateOf(BitcallServicesRemote.newRequestKey()) }
+
+    var priceUsdt by remember { mutableStateOf(FALLBACK_HLR_PRICE_USDT) }
+    LaunchedEffect(Unit) {
+        runCatching { BitcallServicesRemote.hlrPrice() }.onSuccess { priceUsdt = it }
+    }
 
     val digits = input.filter { it.isDigit() || it == '+' }
     val canSubmit = !busy && digits.count { it.isDigit() } >= 7
@@ -125,7 +133,7 @@ fun HlrLookupScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
                 }
             }
             Text(
-                "${tr("السعر")}: $LOOKUP_PRICE_USDT USDT ${tr("لكل فحص")}",
+                "${tr("السعر")}: ${String.format(Locale.US, "%.2f", priceUsdt)} USDT ${tr("لكل فحص")}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
