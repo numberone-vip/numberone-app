@@ -7,6 +7,7 @@ import io.ktor.client.request.setBody
 import io.github.jan.supabase.functions.functions
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
@@ -727,6 +728,34 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
 
 @Composable
 private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismiss: () -> Unit) {
+    var fwdPrice by remember { mutableStateOf(0.30) }
+    var vmPrice by remember { mutableStateOf(0.50) }
+    var cnamPrice by remember { mutableStateOf(0.60) }
+    LaunchedEffect(numberId) {
+        runCatching {
+            val rows = com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest["app_pricing_config"]
+                .select {
+                    filter {
+                        isIn("key", listOf(
+                            "telnyx_addon_forwarding_monthly_usdt",
+                            "telnyx_addon_voicemail_monthly_usdt",
+                            "telnyx_addon_cnam_monthly_usdt"
+                        ))
+                    }
+                }.decodeList<kotlinx.serialization.json.JsonObject>()
+            rows.forEach { r ->
+                val k = r["key"]?.toString()?.trim(') ?: 
+                val v = r[value_num]?.toString()?.trim(')?.toDoubleOrNull()
+                if (v != null && v > 0.0) {
+                    when (k) {
+                        "telnyx_addon_forwarding_monthly_usdt" -> fwdPrice = v
+                        "telnyx_addon_voicemail_monthly_usdt" -> vmPrice = v
+                        "telnyx_addon_cnam_monthly_usdt" -> cnamPrice = v
+                    }
+                }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     var fwdEnabled by remember { mutableStateOf(false) }
     var fwdTarget by remember { mutableStateOf("") }
