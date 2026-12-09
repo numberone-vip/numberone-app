@@ -100,7 +100,7 @@ private fun mainTabs() = listOf(
     MainTab(tr("حسابي"), Icons.Outlined.Person, Icons.Filled.Person)
 )
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, userEmail: String?, isAdmin: Boolean, onNavigate: (String) -> Unit, onLogout: () -> Unit) {
     val context = LocalContext.current
