@@ -6,6 +6,7 @@ import {
   adminClient, bitcallRequest, BitcallDefiniteError, BitcallUnknownOutcomeError,
   CORS, json, listAll, money, num, requireUser,
 } from "../_shared/bitcall.ts";
+import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 
 const TIMEOUT_MS = 20_000;
 const PLAN_ID_RE = /^pln_[A-Za-z0-9_-]{20,128}$/; // from the createEsimOrder schema
@@ -61,27 +62,7 @@ async function resolveRegionQueries(): Promise<Record<string, { query: string; c
   return map;
 }
 
-/** Converts a catalog price to USDT. Only USD/USDT are accepted directly; EUR needs BITCALL_EUR_USDT_RATE. */
-function toUsdt(price: any): number {
-  const m = money(price);
-  if (!m || !Number.isFinite(m.amount)) throw new ApiFail("PLAN_PRICE_INVALID", "price is not a Money object");
-  let usdt: number;
-  if (m.currency === "USD" || m.currency === "USDT") {
-    usdt = m.amount;
-  } else if (m.currency === "EUR") {
-    const rate = Number(Deno.env.get("BITCALL_EUR_USDT_RATE"));
-    if (!rate || rate <= 0) {
-      throw new ApiFail("PRICING_NOT_CONFIGURED", "Set BITCALL_EUR_USDT_RATE (USDT per 1 EUR) in Supabase secrets");
-    }
-    usdt = m.amount * rate;
-  } else {
-    throw new ApiFail("PRICING_NOT_CONFIGURED", `unsupported currency ${m.currency}`);
-  }
-  // Round up to the cent so the wallet never sells below the provider's price.
-  return Math.ceil(usdt * 100) / 100;
-}
-
-function normPlan(p: any, rawCurrency: string) {
+function normPlan(p: any, priceUsdt: number) {
   const dataMb = num(p.dataMb);
   return {
     planId: String(p.planId ?? ""),
@@ -91,12 +72,12 @@ function normPlan(p: any, rawCurrency: string) {
     countries: Array.isArray(p.countries) ? p.countries.map(String) : [],
     dataGb: p.unlimitedData ? 0 : dataMb / 1024,
     validityDays: num(p.validityDays),
-    priceUsdt: toUsdt(p.price),
-    priceCurrency: rawCurrency,
+    priceUsdt,
+    priceCurrency: String(p.price?.currency ?? ""),
   };
 }
 
-async function listPlans(regionKey: string) {
+async function listPlans(admin: any, regionKey: string) {
   const map = await resolveRegionQueries();
   const target = map[regionKey];
   if (!target) {
@@ -109,8 +90,16 @@ async function listPlans(regionKey: string) {
     );
   }
 
+  const fx = await getEurUsdRate(admin);
   const raw = await listAll("/v1/esim/plans", { region: target.query, sort: "price_asc" });
-  const plans = raw.map((p: any) => normPlan(p, String(p.price?.currency ?? "")));
+  // Provider cost -> USD at the live rate -> central sell formula (SQL), in one batch.
+  const costs = raw.map((p: any) => {
+    const m = money(p.price);
+    if (!m || !Number.isFinite(m.amount)) throw new ApiFail("PLAN_PRICE_INVALID", "price is not a Money object");
+    return costInUsd(m.amount, m.currency, fx.rate);
+  });
+  const prices = await appPriceBulk(admin, "esim", costs);
+  const plans = raw.map((p: any, i: number) => normPlan(p, prices[i]));
   const filtered = target.countryCodes
     ? plans.filter((p) => target.countryCodes!.includes(p.countryCode) || p.countries.some((c: string) => target.countryCodes!.includes(c)))
     : plans;
@@ -232,7 +221,7 @@ async function handleBuy(admin: any, userId: string, body: any) {
   }
 
   // Price is read from the provider now, never trusted from the client.
-  const plan = (await listPlans(region)).find((p) => p.planId === planId);
+  const plan = (await listPlans(admin, region)).find((p) => p.planId === planId);
   if (!plan) return json({ ok: false, code: "PLAN_NOT_FOUND" });
   if (Math.abs(plan.priceUsdt - expected) > 0.0001) {
     return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: plan.priceUsdt });
@@ -327,7 +316,7 @@ Deno.serve(async (req) => {
         if (!(region in REGION_KEYS || region in COUNTRY_KEYS)) {
           return json({ ok: false, code: "VALIDATION_ERROR", detail: `unknown region key "${region}"` });
         }
-        return json({ ok: true, plans: await listPlans(region) });
+        return json({ ok: true, plans: await listPlans(admin, region) });
       }
       case "buy":
         return await handleBuy(admin, userId, body);
@@ -338,6 +327,7 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     if (e instanceof ApiFail) return json({ ok: false, code: e.code, detail: e.detail });
+    if (e instanceof PricingError) return json({ ok: false, code: e.code, detail: e.detail });
     if (e instanceof BitcallDefiniteError) return json({ ok: false, code: mapProviderRefusal(e), detail: e.describe() });
     if (e instanceof BitcallUnknownOutcomeError) return json({ ok: false, code: "PROVIDER_TIMEOUT", detail: e.message });
     // Never log activation codes or secrets.

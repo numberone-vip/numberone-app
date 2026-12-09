@@ -26,7 +26,6 @@ const LOOKUP_TIMEOUT_MS = 12000;
 const UPSTREAM_LIMIT = 50;
 const US_LIMIT_DEFAULT = 20;
 const US_MESSAGE_AR = "الأرقام لهذه الدولة غير متوفرة حالياً في المخزون، يرجى اختيار دولة أخرى متاحة من القائمة.";
-const MARKUP_FALLBACK = 100;
 // Per-user limit on search requests (each request may run several Telnyx lookups).
 const SEARCH_LIMIT_PER_MINUTE = 12;
 
@@ -177,6 +176,27 @@ async function probeCountry(cc: string): Promise<{ cc: string; count: number }> 
   return { cc, count: 0 };
 }
 
+// Margin shown to the app for display only. Null when the central row cannot be read.
+async function marginForDisplay(): Promise<number | null> {
+  try {
+    return Number(await rpcCall<number>("app_margin_percent", { p_service: "telnyx_number" }));
+  } catch {
+    return null;
+  }
+}
+
+// Central pricing (SQL). Fails closed: if the database cannot price, nothing is shown.
+async function rpcCall<T>(name: string, body: unknown): Promise<T> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`rpc_${name}_failed:${res.status}`);
+  return (await res.json()) as T;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -220,7 +240,7 @@ Deno.serve(async (req) => {
   if (!DIRECT_COUNTRIES.includes(country)) {
     return json(200, {
       ok: true,
-      markup_percent: MARKUP_FALLBACK,
+      markup_percent: await marginForDisplay(),
       coverage_checked: false,
       numbers: [],
       errors: [US_MESSAGE_AR],
@@ -251,7 +271,13 @@ Deno.serve(async (req) => {
   const cfgRes = await db("telnyx_config?id=eq.true&select=enabled,markup_percent,monthly_price");
   const c = cfgRes.data?.[0];
   if (!c?.enabled) return json(403, { error: "offer_unavailable" });
-  const markup = Number(c.markup_percent ?? 100);
+  let markup: number;
+  try {
+    markup = Number(await rpcCall<number>("app_margin_percent", { p_service: "telnyx_number" }));
+  } catch (e) {
+    console.error("pricing unavailable:", String(e));
+    return json(503, { error: "pricing_unavailable" });
+  }
   const monthlyFallback = Number(c.monthly_price);
   if (!Number.isFinite(monthlyFallback) || monthlyFallback <= 0) return json(500, { error: "invalid_monthly_fallback_price" });
 
@@ -268,18 +294,25 @@ Deno.serve(async (req) => {
     });
   }
 
-  const numbers = s.items.map((n: any) => {
+  const providerCosts = s.items.map((n: any) => {
     const rawCost = Number(n?.cost_information?.monthly_cost ?? n?.cost_information?.upfront_cost);
-    const providerCost = Number.isFinite(rawCost) && rawCost > 0 ? money(rawCost) : money(monthlyFallback);
-    return {
-      phone_number: str(n.phone_number),
-      country_code: country,
-      region: str(n?.region_information?.[0]?.region_name),
-      provider_cost: providerCost,
-      customer_price: money(providerCost * (1 + markup / 100)),
-      features: featureNames(n.features),
-    };
+    return Number.isFinite(rawCost) && rawCost > 0 ? money(rawCost) : money(monthlyFallback);
   });
+  let customerPrices: number[];
+  try {
+    customerPrices = (await rpcCall<number[]>("app_price_bulk", { p_service: "telnyx_number", p_costs: providerCosts })).map(Number);
+  } catch (e) {
+    console.error("pricing unavailable:", String(e));
+    return json(503, { error: "pricing_unavailable" });
+  }
+  const numbers = s.items.map((n: any, i: number) => ({
+    phone_number: str(n.phone_number),
+    country_code: country,
+    region: str(n?.region_information?.[0]?.region_name),
+    provider_cost: providerCosts[i],
+    customer_price: customerPrices[i],
+    features: featureNames(n.features),
+  }));
 
   return json(200, {
     ok: true,

@@ -6,22 +6,11 @@ import {
   adminClient, bitcallRequest, BitcallDefiniteError, BitcallUnknownOutcomeError,
   CORS, json, listAll, money, requireUser,
 } from "../_shared/bitcall.ts";
+import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 
 const TIMEOUT_MS = 20_000;
 const ORDERS = "bitcall_service_orders";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// Our selling price comes from the HLR_PRICE_USDT secret and is read on every call, so a change
-// in the secret applies without redeploying the app. The client never supplies it.
-// Fail closed: a missing or invalid price is an error, never a silent default.
-function getPriceUsdt(): number {
-  const raw = Deno.env.get("HLR_PRICE_USDT");
-  const price = Number(raw);
-  if (!raw || !Number.isFinite(price) || price <= 0) {
-    throw new ApiFail("PRICING_NOT_CONFIGURED", "Set HLR_PRICE_USDT (a positive USDT amount) in Supabase secrets");
-  }
-  return price;
-}
 
 class ApiFail extends Error {
   constructor(public readonly code: string, public readonly detail?: string) {
@@ -29,19 +18,31 @@ class ApiFail extends Error {
   }
 }
 
-/** Product code: HLR_PRODUCT_CODE if set, otherwise the cheapest hlr product on your account. */
-let productCache: string | null = null;
-async function resolveProductCode(): Promise<string> {
-  const fromEnv = Deno.env.get("HLR_PRODUCT_CODE");
-  if (fromEnv) return fromEnv;
-  if (productCache) return productCache;
+/** Chosen HLR product and its provider cost, cached for an hour. HLR_PRODUCT_CODE pins one; otherwise the cheapest. */
+let productCache: { at: number; productCode: string; amount: number; currency: string } | null = null;
+async function resolveHlrProduct() {
+  if (productCache && Date.now() - productCache.at < 60 * 60_000) return productCache;
+  const pinned = Deno.env.get("HLR_PRODUCT_CODE");
   const products = await listAll("/v1/hlr/products", {});
-  const hlr = products
-    .filter((p: any) => String(p.category ?? "hlr") === "hlr" && p.productCode)
-    .sort((a: any, b: any) => (money(a.price)?.amount ?? Infinity) - (money(b.price)?.amount ?? Infinity));
-  if (!hlr.length) throw new ApiFail("PRODUCT_UNAVAILABLE", "no hlr product on this account (GET /v1/hlr/products is empty)");
-  productCache = String(hlr[0].productCode);
+  const hlr = products.filter((p: any) => String(p.category ?? "hlr") === "hlr" && p.productCode);
+  const chosen = pinned
+    ? hlr.find((p: any) => p.productCode === pinned)
+    : [...hlr].sort((a: any, b: any) => (money(a.price)?.amount ?? Infinity) - (money(b.price)?.amount ?? Infinity))[0];
+  if (!chosen) throw new ApiFail("PRODUCT_UNAVAILABLE", "no matching hlr product on this account (GET /v1/hlr/products)");
+  const m = money(chosen.price);
+  if (!m || !Number.isFinite(m.amount)) throw new ApiFail("PRODUCT_UNAVAILABLE", "hlr product has no price");
+  productCache = { at: Date.now(), productCode: String(chosen.productCode), amount: m.amount, currency: m.currency };
   return productCache;
+}
+
+/** Live HLR sell price from current cost, FX rate and the configured profit. */
+async function currentHlrPrice(admin: any) {
+  const product = await resolveHlrProduct();
+  const fx = await getEurUsdRate(admin);
+  const costUsd = costInUsd(product.amount, product.currency, fx.rate);
+  // Sell price from the central formula (app_price_bulk). Margins are edited in app_pricing_config.
+  const [priceUsdt] = await appPriceBulk(admin, "hlr", [costUsd]);
+  return { priceUsdt, productCode: product.productCode };
 }
 
 /** Accepts 6 to 15 digits after an optional +, per the createLookup schema. Returns digits only. */
@@ -94,8 +95,9 @@ async function handleLookup(admin: any, userId: string, body: any) {
   if (!number) return json({ ok: false, code: "INVALID_NUMBER" });
   if (!UUID_RE.test(requestKey)) return json({ ok: false, code: "VALIDATION_ERROR", detail: "requestKey" });
 
-  const productCode = await resolveProductCode();
-  const priceUsdt = getPriceUsdt();
+  const pricing = await currentHlrPrice(admin);
+  const productCode = pricing.productCode;
+  const priceUsdt = pricing.priceUsdt;
 
   const { data, error } = await admin.rpc("bitcall_begin_order", {
     p_user_id: userId, p_kind: "hlr", p_request_key: requestKey,
@@ -169,11 +171,15 @@ Deno.serve(async (req) => {
 
   try {
     // Live price for the app: the screen shows this value instead of a hard-coded one.
-    if (body.action === "config") return json({ ok: true, priceUsdt: getPriceUsdt() });
+    if (body.action === "config") {
+      const p = await currentHlrPrice(admin);
+      return json({ ok: true, priceUsdt: p.priceUsdt });
+    }
     if (body.action === "lookup") return await handleLookup(admin, userId, body);
     return json({ ok: false, code: "VALIDATION_ERROR", detail: `unknown action "${body.action}"` });
   } catch (e) {
     if (e instanceof ApiFail) return json({ ok: false, code: e.code, detail: e.detail });
+    if (e instanceof PricingError) return json({ ok: false, code: e.code, detail: e.detail });
     if (e instanceof BitcallDefiniteError) return json({ ok: false, code: e.code, detail: e.describe() });
     console.error("bitcall-hlr failed:", (e as Error)?.name, (e as Error)?.message);
     return json({ ok: false, code: "INTERNAL_ERROR", detail: String((e as any)?.message ?? e) });

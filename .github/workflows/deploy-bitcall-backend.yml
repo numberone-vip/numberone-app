@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only preview the migration (supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql --dry-run). Nothing is deployed."
+        description: "Only preview the migration (supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql --dry-run). Nothing is deployed."
         type: boolean
         default: false
 
@@ -55,11 +56,13 @@ jobs:
 
       - name: Preview migrations (dry run)
         if: ${{ inputs.dry_run }}
-        run: supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql --dry-run
+        run: supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql --dry-run
 
       - name: Push database migrations
         if: ${{ !inputs.dry_run }}
         run: supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
 
       - name: Set Bitcall secrets in Supabase
         if: ${{ !inputs.dry_run }}
@@ -70,9 +73,8 @@ jobs:
           {
             printf 'BITCALL_KEY_ID=%s\n' "$BITCALL_KEY_ID"
             printf 'BITCALL_API_SECRET=%s\n' "$BITCALL_API_SECRET"
-            printf 'BITCALL_EUR_USDT_RATE=%s\n' '1.12'
-            printf 'HLR_PRICE_USDT=%s\n' '1.35'
-          } > "$envfile"
+            printf 'FX_FALLBACK_EUR_USD=%s\n' '1.10'
+                      } > "$envfile"
           supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" --env-file "$envfile"
           rm -f "$envfile"
 
@@ -82,4 +84,5 @@ jobs:
 
       - name: Deploy bitcall-hlr
         if: ${{ !inputs.dry_run }}
-        run: supabase functions deploy --yes bitcall-hlr --project-ref "$SUPABASE_PROJECT_REF"
+        run: supabase functions deploy --yes bitcall-hlr
+          supabase functions deploy --yes telnyx-search-numbers --project-ref "$SUPABASE_PROJECT_REF"
