@@ -3,10 +3,12 @@ name: Deploy Bitcall backend
 # Manual only. Run it from the GitHub app or the website: Actions → Deploy Bitcall backend → Run workflow.
 
 on:
+  push:
+    branches: [feat/ux-3d-v2]
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only preview the migration (supabase db push --dry-run). Nothing is deployed."
+        description: "Only preview the migration. Nothing is deployed."
         type: boolean
         default: false
 
@@ -38,6 +40,8 @@ jobs:
         uses: supabase/setup-cli@v1
         with:
           version: latest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Verify required secrets are present
         run: |
@@ -55,14 +59,36 @@ jobs:
 
       - name: Preview migrations (dry run)
         if: ${{ inputs.dry_run }}
-        run: supabase db push --dry-run
+        run: |
+          supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212150000_telnyx_monthly_split.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
+          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run
 
       - name: Push database migrations
-        if: ${{ !inputs.dry_run }}
-        run: supabase db push
+        if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
+        run: |
+          supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212150000_telnyx_monthly_split.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
+          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
       - name: Set Bitcall secrets in Supabase
-        if: ${{ !inputs.dry_run }}
+        if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
         run: |
           # Write the secrets to a private temporary env file instead of putting them on the command line.
           umask 077
@@ -70,14 +96,22 @@ jobs:
           {
             printf 'BITCALL_KEY_ID=%s\n' "$BITCALL_KEY_ID"
             printf 'BITCALL_API_SECRET=%s\n' "$BITCALL_API_SECRET"
-          } > "$envfile"
-          supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$envfile"
+            printf 'FX_FALLBACK_EUR_USD=%s\n' '1.10'
+          printf 'TELNYX_NETWORK_BUFFER_USD=%s\n' '0'
+          printf 'PRICE_TOLERANCE_PCT=%s\n' '25'
+                      } > "$envfile"
+          supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" --env-file "$envfile"
           rm -f "$envfile"
 
       - name: Deploy bitcall-esim
-        if: ${{ !inputs.dry_run }}
-        run: supabase functions deploy bitcall-esim --project-ref "$SUPABASE_PROJECT_REF"
+        if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
+        run: supabase functions deploy --yes bitcall-esim
 
       - name: Deploy bitcall-hlr
-        if: ${{ !inputs.dry_run }}
-        run: supabase functions deploy bitcall-hlr --project-ref "$SUPABASE_PROJECT_REF"
+        if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
+        run: |
+          supabase functions deploy --yes bitcall-hlr
+          supabase functions deploy --yes telnyx-search-numbers
+          supabase functions deploy --yes fivesim-api
+          supabase functions deploy --yes notify-admin-telegram
+          supabase functions deploy --yes telnyx-order

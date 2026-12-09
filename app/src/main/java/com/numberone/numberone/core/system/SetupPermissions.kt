@@ -33,15 +33,11 @@ data class SetupStatus(
     val callRedirectionHeld: Boolean
 ) {
     val allDone: Boolean
-        get() = standardGranted && batteryUnrestricted && overlayAllowed &&
-            fullScreenAllowed && callRedirectionHeld
+        get() = standardGranted && batteryUnrestricted && callRedirectionHeld
 
     /** Special steps still missing, in the order they should be opened. */
     fun missingSteps(): List<SetupStep> = buildList {
         if (!batteryUnrestricted) add(SetupStep.BATTERY)
-        // Overlay comes before full-screen: it lets the call screen open directly on Samsung.
-        if (!overlayAllowed) add(SetupStep.OVERLAY)
-        if (!fullScreenAllowed) add(SetupStep.FULL_SCREEN)
         if (!callRedirectionHeld) add(SetupStep.CALL_REDIRECTION)
     }
 }
@@ -62,11 +58,9 @@ object SetupPermissions {
         }
         val battery = context.getSystemService(PowerManager::class.java)
             ?.isIgnoringBatteryOptimizations(context.packageName) == true
-        // "Display over other apps". Required so the incoming-call screen can be opened
-        // directly from the background on Android 10+ and on Samsung One UI.
-        val overlay = Settings.canDrawOverlays(context)
-        val fullScreen = Build.VERSION.SDK_INT < 34 ||
-            context.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() == true
+        // Overlay and full-screen intent are no longer requested. Incoming calls use a heads-up notification.
+        val overlay = true
+        val fullScreen = true
         val redirect = Build.VERSION.SDK_INT < 29 ||
             context.getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_CALL_REDIRECTION) == true
         return SetupStatus(
@@ -108,3 +102,4 @@ fun rememberSetupStatus(): MutableState<SetupStatus> {
     }
     return status
 }
+

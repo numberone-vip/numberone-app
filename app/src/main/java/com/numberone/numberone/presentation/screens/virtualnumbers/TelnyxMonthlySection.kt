@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -318,7 +319,7 @@ fun NumbersSectionHero(monthly: Boolean) {
 private fun friendlyPurchaseError(raw: String?): String {
     val r = raw.orEmpty().lowercase()
     return if (r.contains("balance") || r.contains("insufficient") || r.contains("رصيد")) {
-        tr("رصيدك لا يكفي لهذه المدة. اشحن محفظتك وامتلك رقمك.")
+        tr("رصيدك لا يكفي لهذه المدة. اشحن محفظتك وشراء رقمك.")
     } else {
         tr("سبقك أحدهم إلى هذا الرقم أو تعذّر حجزه الآن. اختر رقماً آخر.")
     }
@@ -339,7 +340,7 @@ fun TelnyxPurchaseDialog(
         onDismissRequest = { if (!state.isBuying.value) state.numberToBuy.value = null },
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(28.dp),
-        title = { Text(tr("امتلك هذا الرقم"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge) },
+        title = { Text(tr("شراء هذا الرقم"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Surface(
@@ -368,15 +369,43 @@ fun TelnyxPurchaseDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                TelnyxPlanSelector(
-                    monthlyPrice = num.customerPrice,
+                if (num.upfrontUsdt > 0.0) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFFD54F).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = Color(0xFFFFD54F),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "${tr("رسم التأسيس والتفعيل")}: ${String.format(java.util.Locale.US, "%.2f", num.upfrontUsdt)} USDT (${tr("يُدفع لمرة واحدة فقط")})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFFD54F)
+                        )
+                    }
+                }
+            }
+            TelnyxPlanSelector(
+                    monthlyPrice = if (num.monthlyUsdt > 0.0) num.monthlyUsdt else num.customerPrice,
+                upfrontFee = num.upfrontUsdt,
                     selectedMonths = selectedMonths.intValue,
                     onSelect = { selectedMonths.intValue = it },
                     serverTotals = num.planTotals
                 )
 
                 Text(
-                    tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
+                    (if (num.upfrontUsdt > 0.0) "${tr("يشمل رسم تأسيس لمرة واحدة")}: ${String.format(java.util.Locale.US, "%.2f", num.upfrontUsdt)} USDT" else tr("السعر النهائي شامل لضرائب الشبكة دون رسوم تأسيس إضافية.")) + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -440,6 +469,7 @@ private val TelnyxPlans = listOf(
 @Composable
 fun TelnyxPlanSelector(
     monthlyPrice: Double,
+    upfrontFee: Double = 0.0,
     selectedMonths: Int,
     onSelect: (Int) -> Unit,
     serverTotals: Map<String, Double> = emptyMap()
@@ -456,14 +486,9 @@ fun TelnyxPlanSelector(
         TelnyxPlans.forEach { plan ->
             val active = plan.months == selectedMonths
             val serverAfter = serverTotals[plan.months.toString()]
-            val after = serverAfter ?: (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0))
-            // Undiscounted total, derived from the server total so the crossed-out price matches the plan.
-            val before = if (serverAfter != null && plan.discountPercent > 0) {
-                serverAfter / (1 - plan.discountPercent / 100.0)
-            } else {
-                monthlyPrice * plan.months
-            }
-            val savings = before - after
+            val after = upfrontFee + (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0))
+        val before = upfrontFee + (monthlyPrice * plan.months)
+        val savings = before - after
             val border = when {
                 plan.isBest -> Brush.horizontalGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid))
                 active -> Brush.horizontalGradient(listOf(NumberOneColors.GoldMid, NumberOneColors.GoldMid))
@@ -671,7 +696,7 @@ fun LazyListScope.telnyxMonthlyItems(
 
 /**
  * One number as a horizontal banking row: flag, then the number and its price in the middle,
- * then a compact gold "امتلك" pill at the end. Rows live inside a shared [GroupedSurface].
+ * then a compact gold "شراء" pill at the end. Rows live inside a shared [GroupedSurface].
  */
 @Composable
 private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: () -> Unit) {
@@ -722,7 +747,7 @@ private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: ()
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
-                tr("امتلك"),
+                tr("شراء"),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Black,
                 color = NumberOneColors.Obsidian

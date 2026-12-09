@@ -45,6 +45,8 @@ import com.numberone.numberone.presentation.screens.subscription.SubscriptionsSc
 import com.numberone.numberone.presentation.screens.support.SupportScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
+import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
+import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
@@ -177,7 +179,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         .align(Alignment.TopCenter)
                         .padding(16.dp)
                 ) {
-                    FullScreenIntentNotice()
+                    // FullScreenIntentNotice() handled in unified setup
                 }
             }
         }
@@ -226,6 +228,18 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(AppRoutes.SUPPORT_CHAT) {
             SupportChatScreen(onBack = { navController.popBackStack() })
         }
+        composable(BusinessRoutes.TRAVEL_ESIM) {
+            TravelEsimScreen(
+                onBack = { navController.popBackStack() },
+                onTopUp = { navController.navigate(AppRoutes.WALLET) }
+            )
+        }
+        composable(BusinessRoutes.HLR_LOOKUP) {
+            HlrLookupScreen(
+                onBack = { navController.popBackStack() },
+                onTopUp = { navController.navigate(AppRoutes.WALLET) }
+            )
+        }
         composable(AppRoutes.ADMIN) {
             if (isAdmin) {
                 AdminScreen(onBack = { navController.popBackStack() })
@@ -238,3 +252,4 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
     InboundCallHost()
 }
+

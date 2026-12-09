@@ -26,11 +26,44 @@ const LOOKUP_TIMEOUT_MS = 12000;
 const UPSTREAM_LIMIT = 50;
 const US_LIMIT_DEFAULT = 20;
 const US_MESSAGE_AR = "الأرقام لهذه الدولة غير متوفرة حالياً في المخزون، يرجى اختيار دولة أخرى متاحة من القائمة.";
-const MARKUP_FALLBACK = 100;
 // Per-user limit on search requests (each request may run several Telnyx lookups).
 const SEARCH_LIMIT_PER_MINUTE = 12;
 
 const money = (n: number) => Math.round(n * 100) / 100;
+
+// Pricing (agreed formula)
+//   monthly_usdt = sell(monthly_cost)                              recurring, with margin
+//   upfront_usdt = sell(max(0, upfront_cost - monthly_cost))       one-time, with margin (0 if none)
+//   first bill   = upfront_usdt + monthly_usdt * months * (1 - discount%), rounded UP to the cent
+//   renewal      = monthly_usdt only
+const DISCOUNT_BY_MONTHS: Record<number, number> = { 1: 0, 3: 10, 6: 15, 12: 20 };
+// Optional network/E911 allowance added to the one-time part. Default 0.
+const NETWORK_BUFFER_USD = Math.max(0, Number(Deno.env.get("TELNYX_NETWORK_BUFFER_USD") ?? "0") || 0);
+const ceilCent = (x: number) => Math.ceil(x * 100 - 1e-9) / 100;
+type ProviderParts = { monthlyCost: number; oneTimeCost: number };
+function providerParts(n: any, fallback: number): ProviderParts {
+  const cc = String(n?.country_code ?? "").toUpperCase();
+  const smsMrc = (cc === "US" || cc === "CA") ? 0.10 : 0.0;
+  const monthly = Number(n?.cost_information?.monthly_cost) + smsMrc;
+  const upfront = Number(n?.cost_information?.upfront_cost);
+  const m = Number.isFinite(monthly) && monthly > 0 ? monthly : fallback;
+  const extra = Number.isFinite(upfront) && upfront > 0 ? Math.max(1.0, upfront) : 1.0;
+  return { monthlyCost: ceilCent(m), oneTimeCost: ceilCent(extra + NETWORK_BUFFER_USD) };
+}
+function billUsdt(upfront: number, monthly: number, months: number): number {
+  return ceilCent(upfront + monthly * months * (1 - (DISCOUNT_BY_MONTHS[months] ?? 0) / 100));
+}
+// Central SQL sell prices. A one-time cost of 0 gets a sell price of 0 (no margin on nothing).
+async function sellParts(parts: ProviderParts[]): Promise<{ monthly: number; upfront: number }[]> {
+  if (parts.length === 0) return [];
+  const oneIdx = parts.map((p, i) => (p.oneTimeCost > 0 ? i : -1)).filter((i) => i >= 0);
+  const all = [...parts.map((p) => p.monthlyCost), ...oneIdx.map((i) => parts[i].oneTimeCost)];
+  const values = (await rpcCall<number[]>("app_price_bulk", { p_service: "telnyx_number", p_costs: all })).map(Number);
+  if (values.length !== all.length) throw new Error("pricing_unavailable");
+  const out = parts.map((_, i) => ({ monthly: values[i], upfront: 0 }));
+  oneIdx.forEach((i, k) => { out[i].upfront = values[parts.length + k]; });
+  return out;
+}
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 async function db(path: string) {
@@ -177,6 +210,27 @@ async function probeCountry(cc: string): Promise<{ cc: string; count: number }> 
   return { cc, count: 0 };
 }
 
+// Margin shown to the app for display only. Null when the central row cannot be read.
+async function marginForDisplay(): Promise<number | null> {
+  try {
+    return Number(await rpcCall<number>("app_margin_percent", { p_service: "telnyx_number" }));
+  } catch {
+    return null;
+  }
+}
+
+// Central pricing (SQL). Fails closed: if the database cannot price, nothing is shown.
+async function rpcCall<T>(name: string, body: unknown): Promise<T> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+    method: "POST",
+    headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`rpc_${name}_failed:${res.status}`);
+  return (await res.json()) as T;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -220,7 +274,7 @@ Deno.serve(async (req) => {
   if (!DIRECT_COUNTRIES.includes(country)) {
     return json(200, {
       ok: true,
-      markup_percent: MARKUP_FALLBACK,
+      markup_percent: await marginForDisplay(),
       coverage_checked: false,
       numbers: [],
       errors: [US_MESSAGE_AR],
@@ -251,7 +305,13 @@ Deno.serve(async (req) => {
   const cfgRes = await db("telnyx_config?id=eq.true&select=enabled,markup_percent,monthly_price");
   const c = cfgRes.data?.[0];
   if (!c?.enabled) return json(403, { error: "offer_unavailable" });
-  const markup = Number(c.markup_percent ?? 100);
+  let markup: number;
+  try {
+    markup = Number(await rpcCall<number>("app_margin_percent", { p_service: "telnyx_number" }));
+  } catch (e) {
+    console.error("pricing unavailable:", String(e));
+    return json(503, { error: "pricing_unavailable" });
+  }
   const monthlyFallback = Number(c.monthly_price);
   if (!Number.isFinite(monthlyFallback) || monthlyFallback <= 0) return json(500, { error: "invalid_monthly_fallback_price" });
 
@@ -268,18 +328,24 @@ Deno.serve(async (req) => {
     });
   }
 
-  const numbers = s.items.map((n: any) => {
-    const rawCost = Number(n?.cost_information?.monthly_cost ?? n?.cost_information?.upfront_cost);
-    const providerCost = Number.isFinite(rawCost) && rawCost > 0 ? money(rawCost) : money(monthlyFallback);
-    return {
-      phone_number: str(n.phone_number),
-      country_code: country,
-      region: str(n?.region_information?.[0]?.region_name),
-      provider_cost: providerCost,
-      customer_price: money(providerCost * (1 + markup / 100)),
-      features: featureNames(n.features),
-    };
-  });
+  const parts = s.items.map((n: any) => providerParts(n, monthlyFallback));
+  let sold: { monthly: number; upfront: number }[];
+  try {
+    sold = await sellParts(parts);
+  } catch (e) {
+    console.error("pricing unavailable:", String(e));
+    return json(503, { error: "pricing_unavailable" });
+  }
+  const numbers = s.items.map((n: any, i: number) => ({
+    phone_number: str(n.phone_number),
+    country_code: country,
+    region: str(n?.region_information?.[0]?.region_name),
+    provider_cost: money(parts[i].monthlyCost + parts[i].oneTimeCost),
+    monthly_usdt: sold[i].monthly,
+    upfront_usdt: sold[i].upfront,
+    customer_price: billUsdt(sold[i].upfront, sold[i].monthly, 1),
+    features: featureNames(n.features),
+  }));
 
   return json(200, {
     ok: true,

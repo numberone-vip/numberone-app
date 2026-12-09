@@ -2,6 +2,7 @@ package com.numberone.numberone.data.remote
 
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.util.MoneyFormat
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.*
 
@@ -25,7 +26,7 @@ object WalletTransferRemote {
         val text = error?.message.orEmpty()
         return when {
             "minimum transfer" in text -> tr("الحد الأدنى للتحويل 1.00 USDT")
-            "insufficient transferable" in text -> tr("رصيدك القابل للتحويل لا يكفي (المبلغ + رسم 0.10 USDT)")
+            "insufficient transferable" in text -> tr("رصيدك القابل للتحويل لا يكفي (المبلغ + رسم 0.25 USDT)")
             "recipient not found" in text -> tr("لم نجد مستخدماً بهذا البريد أو الكود")
             "yourself" in text -> tr("لا يمكنك التحويل لنفسك")
             "confirm your email" in text -> tr("أكّد بريدك الإلكتروني أولاً")

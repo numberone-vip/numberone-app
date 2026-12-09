@@ -127,7 +127,7 @@ class InboundCallActivity : ComponentActivity() {
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF0B0B0D), Color(0xFF1C1607), Color(0xFF0B0B0D))
+                            listOf(NumberOneColors.Obsidian, Color(0xFF14110A), NumberOneColors.Obsidian)
                         )
                     )
             ) {
@@ -369,4 +369,5 @@ private fun CallActionButton(
         Text(label, color = labelColor, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
     }
 }
+
 

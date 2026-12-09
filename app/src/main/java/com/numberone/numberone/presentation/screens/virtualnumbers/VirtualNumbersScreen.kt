@@ -395,7 +395,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         onBack = if (embedded) null else onBack
                     )
                 }
-                item { com.numberone.numberone.calls.inbound.FullScreenIntentNotice() }
+                
                 if (lockedSection == null) {
                     item { TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null }) }
                 }

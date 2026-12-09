@@ -100,7 +100,7 @@ fun LoginScreen(
     )
 
     val obPrefs = remember(context) { context.getSharedPreferences("numberone_onboarding", android.content.Context.MODE_PRIVATE) }
-    var showOb by remember { mutableStateOf(!obPrefs.getBoolean("seen", false)) }
+    var showOb by remember { mutableStateOf(false) }
     var obIdx by remember { mutableStateOf(0) }
     if (showOb) {
         val slides = listOf(
