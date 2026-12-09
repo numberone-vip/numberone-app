@@ -292,7 +292,23 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             }
             if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل على رقم دولي من أكثر من 180 دولة، واستمتع بإمكانية تفعيل أكثر من 1350 تطبيقًا حول العالم، بما فيها تيليجرام وفيسبوك، بسهولة عبر خدمات NUMBER ONE."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else GroupedSurface {
-                myNums.forEachIndexed { index, n ->
+                val hasLowBal = (offer?.walletBalance ?: 0.0) < 1.50
+                            if (hasLowBal) {
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFFFFD54F).copy(alpha = 0.14f),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.4f))
+                                ) {
+                                    Text(
+                                        text = tr("تنبيه: رصيد محفظتك منخفض عن قيمة التجديد الشهري. اشحن محفظتك أو مدّد اشتراك رقمك لضمان استمراره."),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFFFD54F)
+                                    )
+                                }
+                            }
+                            myNums.forEachIndexed { index, n ->
                     val isCaller = (selectedCaller.ifBlank { myNums.first().phoneNumber }) == n.phoneNumber
                     Row(
                         modifier = Modifier
@@ -819,6 +835,33 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                     })
                 }
                 OutlinedTextField(value = cnamText, onValueChange = { cnamText = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(tr("الاسم الظاهر (15 حرفاً)")) })
+                androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text(tr("تمديد صلاحية الرقم مسبقاً"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(1 to "1ش", 3 to "3ش -10%", 6 to "6ش -15%", 12 to "سنة -20%").forEach { (m, lbl) ->
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    busy = true; statusMsg = null
+                                    try {
+                                        com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest.rpc(
+                                            "user_extend_telnyx_number",
+                                            buildJsonObject { put("p_number_id", numberId); put("p_months", m) }
+                                        )
+                                        statusMsg = "${tr("تم تمديد صلاحية الرقم بنجاح لمدة")} $m ${tr("شهر")}."
+                                    } catch (e: Exception) {
+                                        statusMsg = e.message ?: tr("تعذّر التمديد، تأكد من توفر الرصيد.")
+                                    } finally { busy = false }
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            Text(lbl, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    }
+                }
                 if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp))
                 statusMsg?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F)) }
             }
