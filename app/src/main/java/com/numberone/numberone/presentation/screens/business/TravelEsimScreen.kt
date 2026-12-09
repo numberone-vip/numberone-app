@@ -57,9 +57,11 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.numberone.numberone.core.components.GroupedSurface
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.data.remote.BitcallServiceException
 import com.numberone.numberone.data.remote.BitcallServicesRemote
 import com.numberone.numberone.data.remote.EsimOrderResponse
 import com.numberone.numberone.data.remote.EsimPlan
+import com.numberone.numberone.data.remote.bitcallErrorDebug
 import com.numberone.numberone.data.remote.bitcallErrorMessage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -101,7 +103,7 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
             .onSuccess { plans = it }
             .onFailure {
                 plans = emptyList()
-                loadError = tr("تعذّر تحميل الباقات، حاول لاحقاً.")
+                loadError = tr("تعذّر تحميل الباقات") + "\n" + bitcallErrorDebug((it as? BitcallServiceException)?.code, (it as? BitcallServiceException)?.detail ?: it.message)
             }
         loading = false
     }
@@ -191,17 +193,17 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
                                         purchase = response
                                     response.code == "PRICE_CHANGED" -> {
                                         // Nothing was bought: keep the key, refresh the price list.
-                                        purchaseError = bitcallErrorMessage(response.code)
+                                        purchaseError = bitcallErrorMessage(response.code) + "\n" + bitcallErrorDebug(response.code, response.detail)
                                         reloadTick++
                                     }
                                     else -> {
                                         // The attempt ended (refunded or refused): a retry must be a new attempt.
-                                        purchaseError = bitcallErrorMessage(response.code)
+                                        purchaseError = bitcallErrorMessage(response.code) + "\n" + bitcallErrorDebug(response.code, response.detail)
                                         requestKey = BitcallServicesRemote.newRequestKey()
                                     }
                                 }
                             }.onFailure {
-                                purchaseError = tr("تعذّر إتمام الطلب الآن. حاول لاحقاً.")
+                                purchaseError = tr("تعذّر إتمام الطلب الآن.") + "\n" + bitcallErrorDebug((it as? BitcallServiceException)?.code, (it as? BitcallServiceException)?.detail ?: it.message)
                             }
                         }
                     },
@@ -376,3 +378,4 @@ private fun formatGb(gb: Double): String =
     if (gb <= 0.0) tr("إنترنت") else if (gb % 1.0 == 0.0) "${gb.toInt()} GB" else "$gb GB"
 
 private fun formatUsdt(v: Double): String = String.format("%.2f", v)
+

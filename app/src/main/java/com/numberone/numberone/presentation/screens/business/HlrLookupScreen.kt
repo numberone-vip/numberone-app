@@ -36,6 +36,8 @@ import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.BitcallServicesRemote
 import com.numberone.numberone.data.remote.HlrResult
+import com.numberone.numberone.data.remote.BitcallServiceException
+import com.numberone.numberone.data.remote.bitcallErrorDebug
 import com.numberone.numberone.data.remote.bitcallErrorMessage
 import kotlinx.coroutines.launch
 
@@ -102,12 +104,12 @@ fun HlrLookupScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
                                     pendingMessage = bitcallErrorMessage(r.status)
                                 }
                                 else -> {
-                                    errorMessage = bitcallErrorMessage(r.code)
+                                    errorMessage = bitcallErrorMessage(r.code) + "\n" + bitcallErrorDebug(r.code, r.detail)
                                     requestKey = BitcallServicesRemote.newRequestKey()
                                 }
                             }
                         }.onFailure {
-                            errorMessage = tr("تعذّر الاتصال بالخدمة. تحقّق من الشبكة ثم حاول مجدداً.")
+                            errorMessage = tr("تعذّر الاتصال بالخدمة.") + "\n" + bitcallErrorDebug((it as? BitcallServiceException)?.code, (it as? BitcallServiceException)?.detail ?: it.message)
                         }
                     }
                 },
@@ -197,3 +199,4 @@ private fun yesNo(v: Boolean?): String = when (v) {
     false -> tr("لا")
     null -> tr("غير متاح")
 }
+

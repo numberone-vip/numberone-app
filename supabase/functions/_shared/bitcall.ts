@@ -1,9 +1,10 @@
 // deno-lint-ignore-file no-explicit-any
 // Shared helpers for the Bitcall business-service edge functions.
-// Secrets (BITCALL_KEY_ID, BITCALL_API_SECRET) live only in Supabase secrets.
-// They never reach the Android app.
+// Auth per https://docs.bitcall.io/docs/authentication: two headers, x-key-id and x-api-secret.
+// Secrets live only in Supabase secrets and never reach the Android app.
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
+// Gateway base URL from the Bitcall docs (curl and SDK examples use https://api.bitcall.io).
 const BITCALL_BASE = Deno.env.get("BITCALL_API_BASE") ?? "https://api.bitcall.io";
 
 export const CORS = {
@@ -19,10 +20,21 @@ export function json(body: unknown, status = 200): Response {
   });
 }
 
-/** Bitcall answered and refused: nothing was bought, so the wallet can be refunded safely. */
+/** Bitcall answered with a definite refusal (4xx). Nothing was bought, so a refund is safe. */
 export class BitcallDefiniteError extends Error {
-  constructor(public readonly httpStatus: number, public readonly code: string, message?: string) {
+  constructor(
+    public readonly httpStatus: number,
+    public readonly code: string,
+    public readonly fields: string[] = [],
+    message?: string,
+  ) {
     super(message ?? code);
+  }
+
+  /** Short, non-sensitive text that the app can display for debugging. */
+  describe(): string {
+    const f = this.fields.length ? ` fields=${this.fields.join(",")}` : "";
+    return `HTTP ${this.httpStatus} ${this.code}${f}: ${this.message}`;
   }
 }
 
@@ -40,13 +52,18 @@ export async function bitcallRequest<T = any>(
   const keyId = Deno.env.get("BITCALL_KEY_ID");
   const secret = Deno.env.get("BITCALL_API_SECRET");
   if (!keyId || !secret) {
-    throw new BitcallDefiniteError(500, "CONFIG_MISSING", "Bitcall credentials are not configured");
+    throw new BitcallDefiniteError(500, "CONFIG_MISSING", [], "BITCALL_KEY_ID / BITCALL_API_SECRET not set");
   }
 
   let url = BITCALL_BASE + path;
   if (opts.query) {
-    const qs = new URLSearchParams(Object.entries(opts.query).map(([k, v]) => [k, String(v)]));
-    url += "?" + qs.toString();
+    const qs = new URLSearchParams(
+      Object.entries(opts.query)
+        .filter(([, v]) => v !== undefined && v !== null && v !== "")
+        .map(([k, v]) => [k, String(v)]),
+    );
+    const s = qs.toString();
+    if (s) url += "?" + s;
   }
 
   const headers: Record<string, string> = { "x-key-id": keyId, "x-api-secret": secret };
@@ -76,11 +93,18 @@ export async function bitcallRequest<T = any>(
     parsed = {};
   }
 
-  if (res.status >= 500) throw new BitcallUnknownOutcomeError(`HTTP ${res.status}`);
-  if (!res.ok) {
-    throw new BitcallDefiniteError(res.status, parsed?.error?.code ?? `HTTP_${res.status}`, parsed?.error?.message);
+  if (res.ok) return (parsed?.data ?? parsed) as T;
+
+  // Docs: every error is { error: { code, message, requestId, fields? } }.
+  const err = parsed?.error ?? {};
+  const code = String(err.code ?? `HTTP_${res.status}`);
+  const fields: string[] = Array.isArray(err.fields)
+    ? err.fields.map((x: any) => String(x?.path ?? x?.field ?? x))
+    : [];
+  if (res.status >= 500) {
+    throw new BitcallUnknownOutcomeError(`HTTP ${res.status} ${code}`);
   }
-  return (parsed?.data ?? parsed) as T;
+  throw new BitcallDefiniteError(res.status, code, fields, String(err.message ?? ""));
 }
 
 export function adminClient(): SupabaseClient {
@@ -102,3 +126,24 @@ export const num = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
+
+/** Reads a Bitcall Money object { amount, currency }. Returns null when the shape is not a money object. */
+export function money(v: any): { amount: number; currency: string } | null {
+  if (v && typeof v === "object" && "amount" in v) {
+    return { amount: Number(v.amount), currency: String(v.currency ?? "").toUpperCase() };
+  }
+  if (typeof v === "number") return { amount: v, currency: "" };
+  return null;
+}
+
+/** Walks every page of a Bitcall list endpoint. Stops on a short page. */
+export async function listAll(path: string, query: Record<string, string | number>, maxPages = 10): Promise<any[]> {
+  const out: any[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const items = await bitcallRequest<any[]>("GET", path, { query: { ...query, page, pageSize: 200 } });
+    const arr = Array.isArray(items) ? items : [];
+    out.push(...arr);
+    if (arr.length < 200) break;
+  }
+  return out;
+}
