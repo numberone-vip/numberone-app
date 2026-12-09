@@ -108,7 +108,6 @@ fun CallsTab(
     var hasContacts by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
     }
-    val contactsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hasContacts = it }
 
     val calls = activity?.recentCalls.orEmpty()
     val numbers = offer?.numbers.orEmpty().map { it.phoneNumber }
@@ -299,16 +298,11 @@ fun CallsTab(
 
                         else -> Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (!hasContacts) {
-                                NOCard {
-                                    Text(
-                                        tr("اسمح بالوصول إلى جهات الاتصال للاتصال بأصدقائك مباشرة."),
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Button(onClick = { contactsPerm.launch(Manifest.permission.READ_CONTACTS) }) {
-                                        Text(tr("السماح بجهات الاتصال"), fontWeight = FontWeight.Bold)
-                                    }
-                                }
+                                Text(
+                                    tr("جهات الاتصال غير مفعّلة من إعدادات الجهاز."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             } else {
                                 OutlinedTextField(
                                     value = contactQuery,
@@ -476,7 +470,7 @@ private fun CallerIdentityPicker(
             CallerCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Language,
-                title = tr("رقم خاص"),
+                title = "",
                 subtitle = UNIFIED_LINE_NUMBER,
                 selected = !businessSelected,
                 enabled = enabled,
@@ -907,3 +901,5 @@ private fun TrialEndedCard(onRecharge: () -> Unit) {
         RoyalButton(text = tr("شحن الرصيد"), onClick = onRecharge)
     }
 }
+
+

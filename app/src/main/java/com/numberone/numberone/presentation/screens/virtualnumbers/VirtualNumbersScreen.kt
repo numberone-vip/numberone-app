@@ -1,5 +1,34 @@
 package com.numberone.numberone.presentation.screens.virtualnumbers
 
+
+import androidx.compose.ui.text.style.TextOverflow
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.material3.IconButton
+
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
+import com.numberone.numberone.core.theme.NumberOneColors
+
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.foundation.background
+
+import com.numberone.numberone.core.ui.pressScale
+
+import com.numberone.numberone.core.ui.layeredGlass
+
+import androidx.compose.foundation.layout.ColumnScope
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
+import androidx.compose.foundation.LocalIndication
+
+import androidx.compose.foundation.layout.imePadding
+
+import kotlinx.coroutines.withTimeoutOrNull
+
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import androidx.compose.foundation.clickable
@@ -243,7 +272,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         if (!isResumed || !isLive(activeStatus)) return@LaunchedEffect
         while (true) {
             delay(POLL_INTERVAL_MS)
-            val fresh = repository.poll(id).getOrNull() ?: continue
+            val fresh = withTimeoutOrNull(12_000L) { repository.poll(id).getOrNull() } ?: continue
             val previousCode = order?.smsCode
             order = fresh
             if (!fresh.smsCode.isNullOrBlank() && fresh.smsCode != previousCode) {
@@ -264,9 +293,10 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         successMessage: String,
         afterSuccess: () -> Unit = {}
     ) {
+        // Set synchronously so a second tap in the same frame is rejected before the coroutine starts.
         if (actionLoading) return
+        actionLoading = true
         scope.launch {
-            actionLoading = true
             try {
                 action()
                     .onSuccess { result ->
@@ -346,7 +376,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
     Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            topBar = { if (!embedded) NOTopBar(title = when (lockedSection) { NumbersSection.MONTHLY -> tr("رقمك الخاص"); NumbersSection.INSTANT -> tr("التفعيل الفوري"); null -> tr("أرقام Number One") }, onBack = onBack) },
+            topBar = { },
             // Inside the main tabs the shell already handles the system bars.
             contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets
         ) { padding ->
@@ -356,12 +386,19 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                item {
+                    CompactBankHeader(
+                        title = if (rentMode) tr("رقمك الخاص") else tr("التفعيل الفوري"),
+                        balance = vm.wallet.balance,
+                        currency = vm.wallet.currency,
+                        onTopUp = onTopUp,
+                        onBack = if (embedded) null else onBack
+                    )
+                }
                 item { com.numberone.numberone.calls.inbound.FullScreenIntentNotice() }
                 if (lockedSection == null) {
                     item { TelnyxModeHeader(isMonthly = rentMode, onSelectMode = { rentMode = it; pendingRequestId = null }) }
                 }
-                item { NumbersSectionHero(monthly = rentMode) }
-                item { BalanceHeader(balance = vm.wallet.balance, currency = vm.wallet.currency, onTopUp = onTopUp) }
                 
                 if (rentMode) {
                 telnyxMonthlyItems(state = telnyxState, onMessage = { msg -> sayIfUseful(msg) })
@@ -498,7 +535,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             }
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(tr("اختر الدولة"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -561,7 +598,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     if (serviceSheetOpen) {
         ModalBottomSheet(onDismissRequest = { serviceSheetOpen = false; serviceSearch = ""}) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("اختر الخدمة"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text("${filteredServices.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -592,6 +629,54 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     }
 }
 
+/**
+ * One compact banking bar: optional back button, the section title, a balance chip and a quick top-up pill.
+ * It replaces the large welcome card and the separate balance card, so the choices sit at the top.
+ */
+@Composable
+private fun CompactBankHeader(title: String, balance: Double, currency: String, onTopUp: () -> Unit, onBack: (() -> Unit)?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onBack != null) Modifier.statusBarsPadding() else Modifier)
+            .layeredGlass(radius = 20.dp, elevation = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (onBack != null) IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("رجوع"), tint = MaterialTheme.colorScheme.onSurface)
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
+            Text(
+                com.numberone.numberone.core.components.ltr(String.format(java.util.Locale.US, "%.2f %s", balance, currency)),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(NumberOneColors.GoldGradient)
+                .clickable(role = Role.Button, onClick = onTopUp)
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+        ) {
+            Text(tr("شحن سريع"), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, color = NumberOneColors.InkOnGold)
+        }
+    }
+}
+
 @Composable
 private fun BalanceHeader(balance: Double, currency: String, onTopUp: () -> Unit) {
     Surface(
@@ -618,7 +703,7 @@ private fun BalanceHeader(balance: Double, currency: String, onTopUp: () -> Unit
 
 @Composable
 private fun ServicePicker(service: VirtualNumberService?, totalCount: Int, onClick: () -> Unit) {
-    NOCard(onClick = onClick) {
+    GlassClickCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
@@ -634,7 +719,7 @@ private fun ServicePicker(service: VirtualNumberService?, totalCount: Int, onCli
 
 @Composable
 private fun CountryPicker(country: VirtualNumberCountry?, onClick: () -> Unit) {
-    NOCard(onClick = onClick) {
+    GlassClickCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 flagEmoji(country?.iso.orEmpty()),
@@ -923,4 +1008,22 @@ private fun flagEmoji(iso: String): String {
     return letters
         .map { letter -> String(Character.toChars(0x1F1E6 + (letter - 'A'))) }
         .joinToString("")
+}
+
+
+
+/** Tappable picker card on layered glass: depth, press scale, and ripple. */
+@Composable
+private fun GlassClickCard(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction)
+            .layeredGlass(radius = 22.dp)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
 }

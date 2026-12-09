@@ -1,5 +1,13 @@
 package com.numberone.numberone.presentation.screens.virtualnumbers
 
+import androidx.compose.ui.draw.clip
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.foundation.clickable
+
+import com.numberone.numberone.core.components.GroupedSurface
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -644,87 +652,83 @@ fun LazyListScope.telnyxMonthlyItems(
 
         else -> {
             val flag = countryFlag(state.selectedCountry.value)
-            items(state.availableNumbers.value, key = { it.phoneNumber }) { itemNum ->
-                RoyalNumberCard(number = itemNum, flag = flag, onBuy = { state.numberToBuy.value = itemNum })
+            val numbers = state.availableNumbers.value
+            item {
+                GroupedSurface {
+                    numbers.forEachIndexed { index, itemNum ->
+                        NumberBankRow(number = itemNum, flag = flag, onBuy = { state.numberToBuy.value = itemNum })
+                        if (index < numbers.lastIndex) HorizontalDivider(
+                            modifier = Modifier.padding(start = 56.dp),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** Royal number card: flag, number, instant-activation line, monthly price and a bold gold buy button. */
+/**
+ * One number as a horizontal banking row: flag, then the number and its price in the middle,
+ * then a compact gold "امتلك" pill at the end. Rows live inside a shared [GroupedSurface].
+ */
 @Composable
-private fun RoyalNumberCard(number: TelnyxAvailableNumber, flag: String, onBuy: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Brush.linearGradient(listOf(NumberOneColors.GoldLight.copy(alpha = 0.7f), NumberOneColors.GoldDeep.copy(alpha = 0.25f)))),
-        modifier = Modifier.fillMaxWidth()
+private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.horizontalGradient(listOf(NumberOneColors.GoldMid.copy(alpha = 0.10f), Color.Transparent)))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    border = BorderStroke(1.2.dp, GoldBrush),
-                    modifier = Modifier.size(50.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) { Text(flag, style = MaterialTheme.typography.titleLarge) }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // The number is the star of the card: bold, large, with air between the digits.
-                    Text(
-                        text = number.phoneNumber,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            textDirection = TextDirection.Ltr,
-                            fontSize = 25.sp,
-                            lineHeight = 32.sp,
-                            letterSpacing = 1.sp
-                        ),
-                        fontWeight = FontWeight.Bold,
-                        color = NumberOneColors.GoldLight,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Filled.Bolt, null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(14.dp))
-                        Text(tr("تفعيل فوري • مكالمات ورسائل"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    Text(
-                        buildString {
-                            if (number.region.isNotBlank()) append(number.region).append("  •  ")
-                            append(String.format(Locale.US, "%.2f USDT / ", number.customerPrice)).append(tr("شهر"))
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Button(
-                onClick = onBuy,
-                shape = RoundedCornerShape(16.dp),
-                contentPadding = PaddingValues(0.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = NumberOneColors.Obsidian),
-                modifier = Modifier.fillMaxWidth().height(50.dp)
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().height(50.dp).background(GoldBrush, RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Filled.Star, null, tint = NumberOneColors.Obsidian, modifier = Modifier.size(18.dp))
-                        Text(tr("امتلك الرقم"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black, color = NumberOneColors.Obsidian)
-                    }
-                }
-            }
+            Text(flag, style = MaterialTheme.typography.titleMedium)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = number.phoneNumber,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    textDirection = TextDirection.Ltr,
+                    letterSpacing = 0.5.sp
+                ),
+                fontWeight = FontWeight.Bold,
+                color = NumberOneColors.GoldLight,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                buildString {
+                    if (number.region.isNotBlank()) append(number.region).append("  •  ")
+                    append(String.format(Locale.US, "%.2f USDT / ", number.customerPrice)).append(tr("شهر"))
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(GoldBrush)
+                .clickable(role = Role.Button, onClick = onBuy)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
+        ) {
+            Text(
+                tr("امتلك"),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Black,
+                color = NumberOneColors.Obsidian
+            )
         }
     }
 }
+
 

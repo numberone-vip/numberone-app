@@ -412,7 +412,6 @@ fun MessagesTab(
             threads = threads,
             names = contactNames,
             contactsGranted = contactsGranted,
-            onEnableContacts = { contactsLauncher.launch(contactsPermission) },
             onOpenThread = { openThread = it },
             onNewChat = { newChatOpen = true },
             onRefresh = onRefreshAll,
@@ -487,7 +486,6 @@ private fun ThreadListScreen(
     threads: List<ThreadSummary>,
     names: Map<String, String>,
     contactsGranted: Boolean,
-    onEnableContacts: () -> Unit,
     onOpenThread: (String) -> Unit,
     onNewChat: () -> Unit,
     onRefresh: () -> Unit,
@@ -514,30 +512,6 @@ private fun ThreadListScreen(
             if (ownedNumbers.isNotEmpty()) {
                 Spacer(Modifier.height(6.dp))
                 SenderChips(ownedNumbers, selectedFrom, onSelectFrom, onCopyNumber)
-            }
-
-            if (!contactsGranted && threads.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                RoyalCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                tr("أظهر أسماء جهات الاتصال"),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = NumberOneColors.Ivory
-                            )
-                            Text(
-                                tr("تُقرأ الأسماء من جهازك لعرضها بجانب الأرقام فقط، ولا تُرسل إلى الخادم."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = NumberOneColors.DarkMutedText
-                            )
-                        }
-                        TextButton(onClick = onEnableContacts) {
-                            Text(tr("تفعيل"), fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
-                        }
-                    }
-                }
             }
 
             Spacer(Modifier.height(8.dp))
@@ -1341,7 +1315,7 @@ private fun ContactPickerDialog(
         shape = RoundedCornerShape(24.dp),
         title = { Text(tr("جهات الاتصال"), fontWeight = FontWeight.Black, color = NumberOneColors.Ivory) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(modifier = Modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = query,
                     onValueChange = onQueryChange,
@@ -1394,3 +1368,4 @@ private fun ContactPickerDialog(
         }
     )
 }
+

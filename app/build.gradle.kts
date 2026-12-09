@@ -53,8 +53,8 @@ android {
         applicationId = "com.numberone.numberone"
         minSdk = 26
         targetSdk = 36
-        versionCode = 131
-        versionName = "1.9.70-release"
+        versionCode = 135
+        versionName = "1.9.74-release"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -189,7 +189,8 @@ dependencies {
 
     // Ktor
     implementation(platform(libs.ktor.bom))
-    implementation(libs.ktor.client.cio)
+    // OkHttp engine: HTTP/2 + connection pooling for Supabase. Version comes from the Ktor BOM above.
+    implementation("io.ktor:ktor-client-okhttp")
     implementation(libs.ktor.client.websockets)
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.serialization.kotlinx.json)

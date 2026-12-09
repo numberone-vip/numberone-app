@@ -214,7 +214,18 @@ fun NOCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    RoyalCard(modifier = modifier, onClick = onClick, content = content)
+    // Soft tonal surface with no border: content groups stay calm instead of boxed.
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
 }
 
 @Composable
@@ -635,3 +646,4 @@ fun ReceiptConfirmCard(
         onRemove = onCancel
     )
 }
+
