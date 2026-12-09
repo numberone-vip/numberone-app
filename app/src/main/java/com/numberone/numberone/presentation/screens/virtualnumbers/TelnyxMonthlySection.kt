@@ -368,7 +368,34 @@ fun TelnyxPurchaseDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                TelnyxPlanSelector(
+                if (num.monthlyUsdt > 0.0 && num.upfrontUsdt > 0.0) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFFFD54F).copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, Color(0xFFFFD54F).copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = Color(0xFFFFD54F),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "${tr("رسم التأسيس والتفعيل")}: ${String.format(java.util.Locale.US, "%.2f", num.upfrontUsdt)} USDT (${tr("يُدفع لمرة واحدة فقط")})",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFFD54F)
+                        )
+                    }
+                }
+            }
+            TelnyxPlanSelector(
                     monthlyPrice = if (num.monthlyUsdt > 0.0) num.monthlyUsdt else num.customerPrice,
                 upfrontFee = if (num.monthlyUsdt > 0.0) num.upfrontUsdt else 0.0,
                     selectedMonths = selectedMonths.intValue,
