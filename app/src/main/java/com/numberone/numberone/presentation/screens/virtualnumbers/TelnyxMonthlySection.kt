@@ -376,7 +376,7 @@ fun TelnyxPurchaseDialog(
                 )
 
                 Text(
-                    tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
+                    tr("السعر النهائي شامل لرسوم التفعيل والتأسيس لمرة واحدة وضرائب الشبكة.") + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

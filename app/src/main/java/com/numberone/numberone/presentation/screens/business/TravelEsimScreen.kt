@@ -167,7 +167,12 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(plan.name, fontWeight = FontWeight.Bold)
                     Text(
-                        "${formatGb(plan.dataGb)} • ${plan.validityDays} ${tr("يوم")}",
+                        "${formatGb(plan.dataGb)} • ${plan.validityDays} ${tr("يوم")
+                    Text(
+                        tr("السعر النهائي شامل لرسوم التفعيل والتأسيس لمرة واحدة وضرائب الشبكة."),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
