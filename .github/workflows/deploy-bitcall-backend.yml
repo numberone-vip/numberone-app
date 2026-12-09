@@ -8,10 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only preview the migration (supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
-          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
-          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run). Nothing is deployed."
+        description: "Only preview the migration. Nothing is deployed."
         type: boolean
         default: false
 
