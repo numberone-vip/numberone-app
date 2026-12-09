@@ -65,6 +65,7 @@ jobs:
           supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
           supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
           supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
           supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run
 
       - name: Push database migrations
@@ -75,6 +76,7 @@ jobs:
           supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
           supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
           supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
           supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
       - name: Set Bitcall secrets in Supabase
