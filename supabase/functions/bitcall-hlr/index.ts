@@ -1,3 +1,4 @@
+
 // deno-lint-ignore-file no-explicit-any
 // HLR number lookup via Bitcall (https://docs.bitcall.io/openapi/hlr/lookups/createLookup).
 // Action: lookup. A single lookup returns its result inline. The docs say single lookups are NOT
@@ -9,6 +10,12 @@ import {
 import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 
 const TIMEOUT_MS = 20_000;
+// Price tolerance: a live increase up to this share of the price shown is absorbed by the server (no refusal).
+// Larger increases are refused and refunded. Set PRICE_TOLERANCE_PCT to change it (default 10).
+const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
+function isAbnormalIncrease(newPrice, oldPrice) {
+  return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
+}
 const ORDERS = "bitcall_service_orders";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -20,8 +27,8 @@ class ApiFail extends Error {
 
 /** Chosen HLR product and its provider cost, cached for an hour. HLR_PRODUCT_CODE pins one; otherwise the cheapest. */
 let productCache: { at: number; productCode: string; amount: number; currency: string } | null = null;
-async function resolveHlrProduct() {
-  if (productCache && Date.now() - productCache.at < 60 * 60_000) return productCache;
+async function resolveHlrProduct(fresh = false) {
+  if (!fresh && productCache && Date.now() - productCache.at < 60 * 60_000) return productCache;
   const pinned = Deno.env.get("HLR_PRODUCT_CODE");
   const products = await listAll("/v1/hlr/products", {});
   const hlr = products.filter((p: any) => String(p.category ?? "hlr") === "hlr" && p.productCode);
@@ -36,8 +43,8 @@ async function resolveHlrProduct() {
 }
 
 /** Live HLR sell price from current cost, FX rate and the configured profit. */
-async function currentHlrPrice(admin: any) {
-  const product = await resolveHlrProduct();
+async function currentHlrPrice(admin: any, fresh = false) {
+  const product = await resolveHlrProduct(fresh);
   const fx = await getEurUsdRate(admin);
   const costUsd = costInUsd(product.amount, product.currency, fx.rate);
   // Sell price from the central formula (app_price_bulk). Margins are edited in app_pricing_config.
@@ -95,9 +102,14 @@ async function handleLookup(admin: any, userId: string, body: any) {
   if (!number) return json({ ok: false, code: "INVALID_NUMBER" });
   if (!UUID_RE.test(requestKey)) return json({ ok: false, code: "VALIDATION_ERROR", detail: "requestKey" });
 
-  const pricing = await currentHlrPrice(admin);
+  // Live price (cache bypassed). A stale or changed price is refused before any debit.
+  const pricing = await currentHlrPrice(admin, true);
   const productCode = pricing.productCode;
   const priceUsdt = pricing.priceUsdt;
+  const expected = body.expectedPriceUsdt == null ? null : Number(body.expectedPriceUsdt);
+  if (expected !== null && (!Number.isFinite(expected) || isAbnormalIncrease(priceUsdt, expected))) {
+    return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: priceUsdt });
+  }
 
   const { data, error } = await admin.rpc("bitcall_begin_order", {
     p_user_id: userId, p_kind: "hlr", p_request_key: requestKey,
@@ -124,6 +136,12 @@ async function handleLookup(admin: any, userId: string, body: any) {
     return json({ ok: true, status: "completed", result, charged: priceUsdt });
   }
 
+  // Live re-check right before the provider call. The debit is already recorded, so a change refunds it.
+  const recheck = await currentHlrPrice(admin, true).catch(() => null);
+  if (!recheck || isAbnormalIncrease(recheck.priceUsdt, priceUsdt)) {
+    await refund(admin, rowId, "PRICE_CHANGED");
+    return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: recheck?.priceUsdt ?? null, status: "refunded" });
+  }
   try {
     const job = await bitcallRequest<any>("POST", "/v1/hlr/lookups", {
       body: { lookupType: "hlr-single", productCode, number },

@@ -66,6 +66,7 @@ jobs:
           supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
           supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
           supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run
 
@@ -78,6 +79,7 @@ jobs:
           supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
           supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
           supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
@@ -91,6 +93,8 @@ jobs:
             printf 'BITCALL_KEY_ID=%s\n' "$BITCALL_KEY_ID"
             printf 'BITCALL_API_SECRET=%s\n' "$BITCALL_API_SECRET"
             printf 'FX_FALLBACK_EUR_USD=%s\n' '1.10'
+          printf 'TELNYX_NETWORK_BUFFER_USD=%s\n' '0.15'
+          printf 'PRICE_TOLERANCE_PCT=%s\n' '10'
                       } > "$envfile"
           supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" --env-file "$envfile"
           rm -f "$envfile"
@@ -104,3 +108,5 @@ jobs:
         run: |
           supabase functions deploy --yes bitcall-hlr
           supabase functions deploy --yes telnyx-search-numbers
+          supabase functions deploy --yes fivesim-api
+          supabase functions deploy --yes telnyx-order

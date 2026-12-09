@@ -1,3 +1,4 @@
+
 // deno-lint-ignore-file no-explicit-any
 // Travel eSIM via Bitcall (https://docs.bitcall.io/docs/products/esim).
 // Actions: plans | buy | status. Every response is HTTP 200 with { ok, code?, detail?, ... }
@@ -9,6 +10,12 @@ import {
 import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 
 const TIMEOUT_MS = 20_000;
+// Price tolerance: a live increase up to this share of the price shown is absorbed by the server (no refusal).
+// Larger increases are refused and refunded. Set PRICE_TOLERANCE_PCT to change it (default 10).
+const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
+function isAbnormalIncrease(newPrice, oldPrice) {
+  return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
+}
 const PLAN_ID_RE = /^pln_[A-Za-z0-9_-]{20,128}$/; // from the createEsimOrder schema
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORDERS = "bitcall_service_orders";
@@ -223,7 +230,7 @@ async function handleBuy(admin: any, userId: string, body: any) {
   // Price is read from the provider now, never trusted from the client.
   const plan = (await listPlans(admin, region)).find((p) => p.planId === planId);
   if (!plan) return json({ ok: false, code: "PLAN_NOT_FOUND" });
-  if (Math.abs(plan.priceUsdt - expected) > 0.0001) {
+  if (isAbnormalIncrease(plan.priceUsdt, expected)) {
     return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: plan.priceUsdt });
   }
 
@@ -252,6 +259,12 @@ async function handleBuy(admin: any, userId: string, body: any) {
       // Debited but never placed (or placed by a crashed attempt): reconcile, then place once.
       providerId = await findRecentProviderOrder(planId, sinceMs).catch(() => null);
       if (!providerId) {
+        // Live re-check at execution: the price must still equal the debited price before anything is bought.
+        const live = (await listPlans(admin, region)).find((p) => p.planId === planId);
+        if (!live || isAbnormalIncrease(live.priceUsdt, plan.priceUsdt)) {
+          await admin.rpc("bitcall_refund_order", { p_order_id: rowId, p_reason: "PRICE_CHANGED" });
+          return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: live?.priceUsdt ?? null, orderId: rowId, status: "refunded" });
+        }
         try {
           const created = await bitcallRequest<any>("POST", "/v1/esim/orders", { body: { planId }, timeoutMs: TIMEOUT_MS });
           providerId = String(created.orderId);
