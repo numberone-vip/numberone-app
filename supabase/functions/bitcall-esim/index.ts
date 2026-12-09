@@ -261,6 +261,6 @@ Deno.serve(async (req) => {
     // Never log activation codes or secrets. Log only the class and code.
     console.error("bitcall-esim failed:", e instanceof BitcallDefiniteError ? e.code : (e as Error)?.name);
     if (e instanceof BitcallUnknownOutcomeError) return json({ ok: false, code: "PROVIDER_TIMEOUT" });
-    return json({ ok: false, code: "INTERNAL_ERROR" });
+    return json({ ok: false, code: "INTERNAL_ERROR", detail: String((e as any)?.message ?? e) });
   }
 });
