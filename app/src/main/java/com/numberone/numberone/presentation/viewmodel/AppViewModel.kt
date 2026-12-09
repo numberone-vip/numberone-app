@@ -166,6 +166,23 @@ class AppViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Immediate balance refresh after a deposit, purchase or call. A stale background poll is
+     * cancelled first, so the fresh balance is never queued behind an old request.
+     */
+    fun refreshBalanceNow() {
+        inFlight["wallet"]?.cancel()
+        inFlight["wallet"] = viewModelScope.launch {
+            try {
+                withTimeout(15_000) { wallet = AppContainer.walletRepository.getWallet().getOrThrow() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                com.numberone.numberone.core.log.AppLog.warn("AppViewModel", "balance refresh failed", e)
+            }
+        }
+    }
+
     /** Everything the main dashboard needs in one request (wallet, history and purchased numbers). */
     fun loadDashboard() = runSingleFlight("dashboard") {
         val repo = AppContainer.walletRepository
@@ -201,8 +218,11 @@ class AppViewModel : ViewModel() {
         run {
             val response = AppContainer.walletRepository.verifyDeposit(id, "").getOrThrow()
             message = response
-            deposits = AppContainer.walletRepository.getMyTopUpRequests().getOrThrow()
-            wallet = AppContainer.walletRepository.getWallet().getOrThrow()
+            coroutineScope {
+                val d = async { AppContainer.walletRepository.getMyTopUpRequests().getOrThrow() }
+                val w = async { AppContainer.walletRepository.getWallet().getOrThrow() }
+                deposits = d.await(); wallet = w.await()
+            }
         }
     }
 
@@ -214,8 +234,11 @@ class AppViewModel : ViewModel() {
             AppContainer.walletRepository.submitDepositTransaction(id, txHash).getOrThrow()
             val response = AppContainer.walletRepository.verifyDeposit(id, txHash).getOrThrow()
             message = response
-            deposits = AppContainer.walletRepository.getMyTopUpRequests().getOrThrow()
-            wallet = AppContainer.walletRepository.getWallet().getOrThrow()
+            coroutineScope {
+                val d = async { AppContainer.walletRepository.getMyTopUpRequests().getOrThrow() }
+                val w = async { AppContainer.walletRepository.getWallet().getOrThrow() }
+                deposits = d.await(); wallet = w.await()
+            }
         }
     }
 
@@ -274,8 +297,11 @@ class AppViewModel : ViewModel() {
             }
             walletRequestIds.remove(reqKey)
             message = trf("تم إنشاء الطلب {0} وخُصم المبلغ من محفظتك بنجاح", result.orderId)
-            wallet = AppContainer.walletRepository.getWallet().getOrThrow()
-            transactions = AppContainer.walletRepository.getTransactions().getOrThrow()
+            coroutineScope {
+                val w = async { AppContainer.walletRepository.getWallet().getOrThrow() }
+                val t = async { AppContainer.walletRepository.getTransactions().getOrThrow() }
+                wallet = w.await(); transactions = t.await()
+            }
         }
     }
 
@@ -358,3 +384,4 @@ class AppViewModel : ViewModel() {
         }
     }
 }
+

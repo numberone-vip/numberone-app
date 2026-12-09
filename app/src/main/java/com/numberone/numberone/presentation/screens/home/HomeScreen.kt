@@ -134,16 +134,18 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
 
     fun refreshTelnyx() {
         scope.launch {
-            runCatching { TelnyxClient.getOffer() }.onSuccess {
-                telnyxOffer = it
-                if (selectedCaller.isNotBlank() && it.numbers.none { n -> n.phoneNumber == selectedCaller }) {
+            // Offer and activity arrive in one parallel round-trip instead of two in a row.
+            val (offer, activity) = TelnyxClient.getLiveSnapshot()
+            if (offer != null) {
+                telnyxOffer = offer
+                if (selectedCaller.isNotBlank() && offer.numbers.none { n -> n.phoneNumber == selectedCaller }) {
                     selectedCaller = ""
-                } else if (!initialCallerSelected && selectedCaller.isBlank() && it.numbers.isNotEmpty()) {
-                    selectedCaller = it.numbers.first().phoneNumber
+                } else if (!initialCallerSelected && selectedCaller.isBlank() && offer.numbers.isNotEmpty()) {
+                    selectedCaller = offer.numbers.first().phoneNumber
                     initialCallerSelected = true
                 }
             }
-            runCatching { TelnyxClient.getUserActivity() }.onSuccess { telnyxActivity = it }
+            if (activity != null) telnyxActivity = activity
         }
     }
     LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); refreshTelnyx() }
@@ -334,12 +336,12 @@ private fun HeroBankCard(balance: String, idLabel: String?, lowBalance: Boolean,
             overflow = TextOverflow.Ellipsis
         )
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                if (lowBalance) tr("الرصيد منخفض") else tr("متاح للإنفاق"),
+            if (lowBalance) Text(
+                tr("الرصيد منخفض"),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (lowBalance) NumberOneColors.WarningOnDark else NumberOneColors.Ivory.copy(alpha = 0.7f),
+                color = NumberOneColors.WarningOnDark,
                 modifier = Modifier.weight(1f)
-            )
+            ) else Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
@@ -358,7 +360,7 @@ private fun HeroBankCard(balance: String, idLabel: String?, lowBalance: Boolean,
 private fun QuickActionRow(onPrivateNumber: () -> Unit, onInstant: () -> Unit, onTopUp: () -> Unit, onHistory: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         QuickAction(Icons.Filled.Add, tr("رقم خاص"), onPrivateNumber)
-        QuickAction(Icons.Filled.Bolt, tr("تفعيل فوري"), onInstant)
+        QuickAction(Icons.Filled.Bolt, tr("تفعيل تطبيقات"), onInstant)
         QuickAction(Icons.Filled.AccountBalanceWallet, tr("شحن الرصيد"), onTopUp)
         QuickAction(Icons.Filled.ReceiptLong, tr("السجل"), onHistory)
     }
@@ -665,4 +667,5 @@ private fun writeAppIcon(ctx: Context): File {
     if (!ok || file.length() == 0L) throw IllegalStateException("icon PNG encoding failed")
     return file
 }
+
 

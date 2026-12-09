@@ -1133,7 +1133,7 @@ internal object ActionGuard {
     private val last = HashMap<String, Long>()
 
     @Synchronized
-    fun allow(key: String, windowMs: Long = 1_500L): Boolean {
+    fun allow(key: String, windowMs: Long = 800L): Boolean {
         val now = System.currentTimeMillis()
         val previous = last[key] ?: 0L
         if (now - previous < windowMs) return false
@@ -1141,4 +1141,5 @@ internal object ActionGuard {
         return true
     }
 }
+
 

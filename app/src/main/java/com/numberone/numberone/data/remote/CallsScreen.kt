@@ -470,7 +470,7 @@ private fun CallerIdentityPicker(
             CallerCard(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Filled.Language,
-                title = tr("رقم خاص"),
+                title = "",
                 subtitle = UNIFIED_LINE_NUMBER,
                 selected = !businessSelected,
                 enabled = enabled,
@@ -901,4 +901,5 @@ private fun TrialEndedCard(onRecharge: () -> Unit) {
         RoyalButton(text = tr("شحن الرصيد"), onClick = onRecharge)
     }
 }
+
 

@@ -144,8 +144,9 @@ class VirtualNumberRepositoryImpl(
         const val TAG = "VirtualNumber"
         /** Budget for active-number polling. */
         const val POLL_TIMEOUT_MS = 12_000L
-        /** Budget for catalog and quote reads, which are slower than polling but still bounded. */
-        const val LIVE_TIMEOUT_MS = 20_000L
+        /** Budget for catalog and quote reads. Slow networks need more than 20 s for the full country list. */
+        const val LIVE_TIMEOUT_MS = 35_000L
         val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
     }
 }
+

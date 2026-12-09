@@ -1,5 +1,9 @@
 package com.numberone.numberone.data.remote
 
+import kotlinx.coroutines.coroutineScope
+
+import kotlinx.coroutines.async
+
 import com.numberone.numberone.core.localization.tr
 
 import androidx.compose.foundation.BorderStroke
@@ -85,6 +89,16 @@ object TelnyxClient {
         ).body<TelnyxSmsSendResult>()
         require(res.ok) { res.error ?: "Failed to send SMS"}
         Unit
+    }
+
+    /**
+     * Offer and user activity in one parallel round-trip, so screens do not wait for the two
+     * requests to run one after the other. A failure in one side does not hide the other.
+     */
+    suspend fun getLiveSnapshot(): Pair<TelnyxOffer?, TelnyxUserActivity?> = coroutineScope {
+        val offer = async { runCatching { getOffer() }.getOrNull() }
+        val activity = async { runCatching { getUserActivity() }.getOrNull() }
+        offer.await() to activity.await()
     }
 
     suspend fun getUserActivity(): TelnyxUserActivity {
@@ -272,5 +286,6 @@ fun TelnyxAdminCard() {
         }
     }
 }
+
 
 
