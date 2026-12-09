@@ -376,7 +376,7 @@ fun TelnyxPurchaseDialog(
                 )
 
                 Text(
-                    tr("السعر النهائي شامل لرسوم التفعيل والتأسيس لمرة واحدة وضرائب الشبكة.") + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
+                    (if (num.upfrontCost > num.monthlyCost) "${tr("يشمل رسم تأسيس لمرة واحدة")}: ${String.format(java.util.Locale.US, "%.2f", (num.upfrontCost - num.monthlyCost) * 1.5)} USDT\n" else "") + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
