@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh";
+import { createClient } from "https://esm.sh@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (telnyxKey && numRow?.provider_number_id) {
       const pid = numRow.provider_number_id;
       if (feature === "forwarding") {
-        await fetch(`https://telnyx.com{pid}/voice`, {
+        await fetch(`https://api.https://telnyx.com{pid}/voice`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${telnyxKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
           }),
         }).catch(() => {});
       } else if (feature === "cnam") {
-        await fetch(`https://telnyx.com{pid}/voice`, {
+        await fetch(`https://api.https://telnyx.com{pid}/voice`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${telnyxKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
