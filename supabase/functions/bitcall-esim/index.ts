@@ -253,11 +253,11 @@ async function handleBuy(admin: any, userId: string, body: any) {
   if (!providerId) {
     if (row.o_status === "unknown") {
       // A previous attempt timed out: reconcile only, never resend the purchase.
-      providerId = await findRecentProviderOrder(planId, sinceMs).catch(() => null);
+      providerId = await findRecentProviderOrder(planId, sinceMs);
       if (!providerId) return json({ ok: true, status: "pending_verification", orderId: rowId });
     } else {
       // Debited but never placed (or placed by a crashed attempt): reconcile, then place once.
-      providerId = await findRecentProviderOrder(planId, sinceMs).catch(() => null);
+      providerId = await findRecentProviderOrder(planId, sinceMs);
       if (!providerId) {
         // Live re-check at execution: the price must still equal the debited price before anything is bought.
         const live = (await listPlans(admin, region)).find((p) => p.planId === planId);

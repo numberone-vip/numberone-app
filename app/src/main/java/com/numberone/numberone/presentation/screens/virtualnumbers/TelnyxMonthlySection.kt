@@ -369,7 +369,7 @@ fun TelnyxPurchaseDialog(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-                if (num.monthlyUsdt > 0.0 && num.upfrontUsdt > 0.0) {
+                if (num.upfrontUsdt > 0.0) {
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     shape = RoundedCornerShape(12.dp),
@@ -398,14 +398,14 @@ fun TelnyxPurchaseDialog(
             }
             TelnyxPlanSelector(
                     monthlyPrice = if (num.monthlyUsdt > 0.0) num.monthlyUsdt else num.customerPrice,
-                upfrontFee = if (num.monthlyUsdt > 0.0) num.upfrontUsdt else 0.0,
+                upfrontFee = num.upfrontUsdt,
                     selectedMonths = selectedMonths.intValue,
                     onSelect = { selectedMonths.intValue = it },
                     serverTotals = num.planTotals
                 )
 
                 Text(
-                    (if (num.monthlyUsdt > 0.0 && num.upfrontUsdt > 0.0) "${tr("يشمل رسم تأسيس لمرة واحدة")}: ${String.format(java.util.Locale.US, "%.2f", num.upfrontUsdt)} USDT" else tr("السعر النهائي شامل لضرائب الشبكة دون رسوم تأسيس إضافية.")) + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
+                    (if (num.upfrontUsdt > 0.0) "${tr("يشمل رسم تأسيس لمرة واحدة")}: ${String.format(java.util.Locale.US, "%.2f", num.upfrontUsdt)} USDT" else tr("السعر النهائي شامل لضرائب الشبكة دون رسوم تأسيس إضافية.")) + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -486,7 +486,7 @@ fun TelnyxPlanSelector(
         TelnyxPlans.forEach { plan ->
             val active = plan.months == selectedMonths
             val serverAfter = serverTotals[plan.months.toString()]
-            val after = serverAfter ?: (upfrontFee + (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0)))
+            val after = upfrontFee + (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0))
         val before = upfrontFee + (monthlyPrice * plan.months)
         val savings = before - after
             val border = when {
