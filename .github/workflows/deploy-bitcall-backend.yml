@@ -67,6 +67,7 @@ jobs:
           supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
           supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
           supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run
 
@@ -80,6 +81,7 @@ jobs:
           supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
           supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
           supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_begin_order_guard.sql
           supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
@@ -109,4 +111,5 @@ jobs:
           supabase functions deploy --yes bitcall-hlr
           supabase functions deploy --yes telnyx-search-numbers
           supabase functions deploy --yes fivesim-api
+          supabase functions deploy --yes notify-admin-telegram
           supabase functions deploy --yes telnyx-order

@@ -7,6 +7,8 @@ const ALLOWED_CATEGORIES = new Set([
   "INBOUND_SVC",
   "INBOUND_RING",
   "INBOUND_ANSWER",
+  "BITCALL_ORDER",
+  "BITCALL_URGENT",
 ]);
 
 const corsHeaders = {
