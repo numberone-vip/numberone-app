@@ -70,6 +70,7 @@ import com.numberone.numberone.core.ui.pressScale
 import com.numberone.numberone.data.remote.*
 import com.numberone.numberone.notifications.PushTokenRegistrar
 import com.numberone.numberone.presentation.navigation.AppRoutes
+import com.numberone.numberone.presentation.navigation.BusinessRoutes
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersLaunch
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
@@ -266,6 +267,8 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 onTopUp = { onNavigate(AppRoutes.WALLET) },
                 onHistory = onOpenHistory
             )
+
+            BusinessServicesSection(onNavigate)
 
             val myNums = offer?.numbers.orEmpty()
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -668,4 +671,29 @@ private fun writeAppIcon(ctx: Context): File {
     return file
 }
 
-
+/** "خدمات رجال الأعمال والمسافرين": two entry points into the Bitcall-backed services. */
+@Composable
+private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            tr("خدمات رجال الأعمال والمسافرين"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Black,
+        )
+        GroupedSurface {
+            ActionRow(
+                tr("شريحة السفر eSIM"),
+                tr("باقات إنترنت حسب الدولة، تُدفع بـ USDT وتُفعَّل فوراً"),
+                Icons.Filled.SimCard,
+                { onNavigate(BusinessRoutes.TRAVEL_ESIM) },
+            )
+            ActionRow(
+                tr("فحص الأرقام للشركات"),
+                tr("حالة الرقم والشبكة والتجوال لأي رقم دولي"),
+                Icons.Filled.ManageSearch,
+                { onNavigate(BusinessRoutes.HLR_LOOKUP) },
+                showDivider = false,
+            )
+        }
+    }
+}
