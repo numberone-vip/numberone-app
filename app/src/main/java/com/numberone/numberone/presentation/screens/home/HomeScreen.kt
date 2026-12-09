@@ -1,4 +1,17 @@
 package com.numberone.numberone.presentation.screens.home
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
+import io.ktor.http.contentType
+import io.ktor.http.ContentType
+import io.ktor.client.request.setBody
+import io.github.jan.supabase.functions.functions
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
 
 import androidx.compose.foundation.layout.fillMaxHeight
 
@@ -271,6 +284,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             BusinessServicesSection(onNavigate)
 
             val myNums = offer?.numbers.orEmpty()
+        var managingNumber by remember { mutableStateOf<com.numberone.numberone.data.remote.OwnedTelnyxNumber?>(null) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
@@ -295,7 +309,20 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                             }
                             n.expiresAt?.let { Text(tr("يتجدد في ") + ltr(it.take(10)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
-                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = if (isCaller) 0.18f else 0.08f)) { Text(if (isCaller) "Caller ID ›" else tr("اتصال ›"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+                        Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFFFFD54F).copy(alpha = 0.16f),
+                                modifier = Modifier.clickable { managingNumber = n }
+                            ) {
+                                Text(
+                                    tr("مزايا"),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFFD54F)
+                                )
+                            }
+                            Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = if (isCaller) 0.18f else 0.08f)) { Text(if (isCaller) "Caller ID ›" else tr("اتصال ›"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
                     }
                     if (index < myNums.lastIndex) HorizontalDivider(
                         modifier = Modifier.padding(start = 52.dp),
@@ -303,6 +330,8 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
                 }
+        managingNumber?.let { targetNum -> NumberFeaturesDialog(targetNum.phoneNumber, targetNum.id) { managingNumber = null } }
+
             }
         }
     }
@@ -693,4 +722,78 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
             )
         }
     }
+}
+
+
+@Composable
+private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var fwdEnabled by remember { mutableStateOf(false) }
+    var fwdTarget by remember { mutableStateOf("") }
+    var vmEnabled by remember { mutableStateOf(false) }
+    var cnamEnabled by remember { mutableStateOf(false) }
+    var cnamText by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    fun toggleFeature(feature: String, enabled: Boolean, value: String? = null, onSuccess: () -> Unit) {
+        scope.launch {
+            busy = true; statusMsg = null
+            try {
+                com.numberone.numberone.data.remote.SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
+                    contentType(ContentType.Application.Json)
+                    setBody(buildJsonObject {
+                        put("number_id", numberId); put("feature", feature); put("enabled", enabled)
+                        if (value != null) put("value", value)
+                    })
+                }
+                onSuccess()
+                statusMsg = if (enabled) tr("تم تفعيل الميزة بنجاح على رقمك.") else tr("تم إيقاف الميزة بنجاح.")
+            } catch (e: Exception) {
+                statusMsg = e.message ?: tr("تعذّر تحديث الميزة، تحقق من رصيد المحفظة.")
+            } finally { busy = false }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("${tr("مزايا الرقم")} • $phoneNumber", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("جميع المزايا اختيارية ومجانية عند عدم التفعيل. فعّل فقط ما تحتاجه:"), style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("تحويل المكالمات التلقائي"), fontWeight = FontWeight.Bold)
+                        Text("0.30 USDT / ${tr("شهر")}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F))
+                    }
+                    Switch(checked = fwdEnabled, enabled = !busy, onCheckedChange = { w ->
+                        if (w && fwdTarget.isBlank()) statusMsg = tr("أدخل رقم التحويل أولاً.")
+                        else toggleFeature("forwarding", w, fwdTarget) { fwdEnabled = w }
+                    })
+                }
+                OutlinedTextField(value = fwdTarget, onValueChange = { fwdTarget = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(tr("رقم التحويل الدولي (+963...)")) })
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("البريد الصوتي الذكي"), fontWeight = FontWeight.Bold)
+                        Text("0.50 USDT / ${tr("شهر")}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F))
+                    }
+                    Switch(checked = vmEnabled, enabled = !busy, onCheckedChange = { w -> toggleFeature("voicemail", w) { vmEnabled = w } })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("إظهار اسم المتصل (CNAM)"), fontWeight = FontWeight.Bold)
+                        Text("0.60 USDT / ${tr("شهر")}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F))
+                    }
+                    Switch(checked = cnamEnabled, enabled = !busy, onCheckedChange = { w ->
+                        if (w && cnamText.isBlank()) statusMsg = tr("أدخل الاسم أولاً.")
+                        else toggleFeature("cnam", w, cnamText) { cnamEnabled = w }
+                    })
+                }
+                OutlinedTextField(value = cnamText, onValueChange = { cnamText = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), label = { Text(tr("الاسم الظاهر (15 حرفاً)")) })
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                statusMsg?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD54F)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { if (!busy) onDismiss() }) { Text(tr("إغلاق")) } }
+    )
 }
