@@ -88,5 +88,6 @@ jobs:
 
       - name: Deploy bitcall-hlr
         if: ${{ !inputs.dry_run }}
-        run: supabase functions deploy --yes bitcall-hlr
+        run: |
+          supabase functions deploy --yes bitcall-hlr
           supabase functions deploy --yes telnyx-search-numbers
