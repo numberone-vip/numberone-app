@@ -285,7 +285,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             BusinessServicesSection(onNavigate)
 
             val myNums = offer?.numbers.orEmpty()
-        var managingNumber by remember { mutableStateOf<com.numberone.numberone.data.remote.OwnedTelnyxNumber?>(null) }
+        var managingNumber by remember { mutableStateOf<Pair<String, String>?>(null) }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
@@ -329,7 +329,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                         Surface(
                                 shape = RoundedCornerShape(50),
                                 color = Color(0xFFFFD54F).copy(alpha = 0.16f),
-                                modifier = Modifier.clickable { managingNumber = n }
+                                modifier = Modifier.clickable { managingNumber = (n.id to n.phoneNumber) }
                             ) {
                                 Text(
                                     tr("مزايا"),
@@ -347,7 +347,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
                 }
-        managingNumber?.let { targetNum -> NumberFeaturesDialog(targetNum.phoneNumber, targetNum.id) { managingNumber = null } }
+        managingNumber?.let { targetNum -> NumberFeaturesDialog(targetNum.phoneNumber, targetNum.id) { managingNumber = (n.id to n.phoneNumber)ull } }
 
             }
         }
@@ -760,8 +760,8 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                     }
                 }.decodeList<kotlinx.serialization.json.JsonObject>()
             rows.forEach { r ->
-                val k = r["key"]?.toString()?.trim(') ?: 
-                val v = r[value_num]?.toString()?.trim(')?.toDoubleOrNull()
+                val k = r["key"]?.toString()?.trim(34.toChar()) ?: 
+                val v = r[value_num]?.toString()?.trim(34.toChar())?.toDoubleOrNull()
                 if (v != null && v > 0.0) {
                     when (k) {
                         "telnyx_addon_forwarding_monthly_usdt" -> fwdPrice = v
