@@ -66,7 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The unified line shown to the other party. Mirrors app_settings.welcome_outbound_line. */
-private const val UNIFIED_LINE_NUMBER = "+362122000000"
+private const val UNIFIED_LINE_NUMBER = "+13058880100"
 
 /** Gold hairline used on royal rows and cards in this screen. */
 private val CallsEdgeBrush: Brush = Brush.linearGradient(

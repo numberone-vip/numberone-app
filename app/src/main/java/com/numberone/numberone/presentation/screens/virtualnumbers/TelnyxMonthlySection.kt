@@ -319,7 +319,7 @@ fun NumbersSectionHero(monthly: Boolean) {
 private fun friendlyPurchaseError(raw: String?): String {
     val r = raw.orEmpty().lowercase()
     return if (r.contains("balance") || r.contains("insufficient") || r.contains("رصيد")) {
-        tr("رصيدك لا يكفي لهذه المدة. اشحن محفظتك وامتلك رقمك.")
+        tr("رصيدك لا يكفي لهذه المدة. اشحن محفظتك وشراء رقمك.")
     } else {
         tr("سبقك أحدهم إلى هذا الرقم أو تعذّر حجزه الآن. اختر رقماً آخر.")
     }
@@ -340,7 +340,7 @@ fun TelnyxPurchaseDialog(
         onDismissRequest = { if (!state.isBuying.value) state.numberToBuy.value = null },
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(28.dp),
-        title = { Text(tr("امتلك هذا الرقم"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge) },
+        title = { Text(tr("شراء هذا الرقم"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Surface(
@@ -696,7 +696,7 @@ fun LazyListScope.telnyxMonthlyItems(
 
 /**
  * One number as a horizontal banking row: flag, then the number and its price in the middle,
- * then a compact gold "امتلك" pill at the end. Rows live inside a shared [GroupedSurface].
+ * then a compact gold "شراء" pill at the end. Rows live inside a shared [GroupedSurface].
  */
 @Composable
 private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: () -> Unit) {
@@ -747,7 +747,7 @@ private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: ()
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
-                tr("امتلك"),
+                tr("شراء"),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Black,
                 color = NumberOneColors.Obsidian
