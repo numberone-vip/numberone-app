@@ -38,7 +38,7 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: 2.22.6
+          version: 2.75.0
 
       - name: Verify required secrets are present
         run: |
