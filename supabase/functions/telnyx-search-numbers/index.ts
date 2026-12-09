@@ -31,17 +31,36 @@ const SEARCH_LIMIT_PER_MINUTE = 12;
 
 const money = (n: number) => Math.round(n * 100) / 100;
 
-// Telnyx first-charge cost in USD: setup (upfront) + monthly. Rounded UP to the cent (conservative).
-// TELNYX_NETWORK_BUFFER_USD covers network/E911 fees Telnyx may add on top of the listed price.
+// Pricing (agreed formula)
+//   monthly_usdt = sell(monthly_cost)                              recurring, with margin
+//   upfront_usdt = sell(max(0, upfront_cost - monthly_cost))       one-time, with margin (0 if none)
+//   first bill   = upfront_usdt + monthly_usdt * months * (1 - discount%), rounded UP to the cent
+//   renewal      = monthly_usdt only
+const DISCOUNT_BY_MONTHS: Record<number, number> = { 1: 0, 3: 10, 6: 15, 12: 20 };
+// Optional network/E911 allowance added to the one-time part. Default 0.
 const NETWORK_BUFFER_USD = Math.max(0, Number(Deno.env.get("TELNYX_NETWORK_BUFFER_USD") ?? "0") || 0);
-function firstChargeCostUsd(n: any, fallback: number): number {
+const ceilCent = (x: number) => Math.ceil(x * 100 - 1e-9) / 100;
+type ProviderParts = { monthlyCost: number; oneTimeCost: number };
+function providerParts(n: any, fallback: number): ProviderParts {
   const monthly = Number(n?.cost_information?.monthly_cost);
   const upfront = Number(n?.cost_information?.upfront_cost);
-  const total =
-    (Number.isFinite(monthly) && monthly > 0 ? monthly : 0) +
-    (Number.isFinite(upfront) && upfront > 0 ? upfront : 0);
-  const base = total > 0 ? total : fallback;
-  return Math.ceil((base + NETWORK_BUFFER_USD) * 100 - 1e-9) / 100;
+  const m = Number.isFinite(monthly) && monthly > 0 ? monthly : fallback;
+  const extra = Number.isFinite(upfront) && upfront > 0 ? Math.max(0, upfront - m) : 0;
+  return { monthlyCost: ceilCent(m), oneTimeCost: ceilCent(extra + NETWORK_BUFFER_USD) };
+}
+function billUsdt(upfront: number, monthly: number, months: number): number {
+  return ceilCent(upfront + monthly * months * (1 - (DISCOUNT_BY_MONTHS[months] ?? 0) / 100));
+}
+// Central SQL sell prices. A one-time cost of 0 gets a sell price of 0 (no margin on nothing).
+async function sellParts(parts: ProviderParts[]): Promise<{ monthly: number; upfront: number }[]> {
+  if (parts.length === 0) return [];
+  const oneIdx = parts.map((p, i) => (p.oneTimeCost > 0 ? i : -1)).filter((i) => i >= 0);
+  const all = [...parts.map((p) => p.monthlyCost), ...oneIdx.map((i) => parts[i].oneTimeCost)];
+  const values = (await rpcCall<number[]>("app_price_bulk", { p_service: "telnyx_number", p_costs: all })).map(Number);
+  if (values.length !== all.length) throw new Error("pricing_unavailable");
+  const out = parts.map((_, i) => ({ monthly: values[i], upfront: 0 }));
+  oneIdx.forEach((i, k) => { out[i].upfront = values[parts.length + k]; });
+  return out;
 }
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -307,10 +326,10 @@ Deno.serve(async (req) => {
     });
   }
 
-  const providerCosts = s.items.map((n: any) => firstChargeCostUsd(n, monthlyFallback));
-  let customerPrices: number[];
+  const parts = s.items.map((n: any) => providerParts(n, monthlyFallback));
+  let sold: { monthly: number; upfront: number }[];
   try {
-    customerPrices = (await rpcCall<number[]>("app_price_bulk", { p_service: "telnyx_number", p_costs: providerCosts })).map(Number);
+    sold = await sellParts(parts);
   } catch (e) {
     console.error("pricing unavailable:", String(e));
     return json(503, { error: "pricing_unavailable" });
@@ -319,8 +338,10 @@ Deno.serve(async (req) => {
     phone_number: str(n.phone_number),
     country_code: country,
     region: str(n?.region_information?.[0]?.region_name),
-    provider_cost: providerCosts[i],
-    customer_price: customerPrices[i],
+    provider_cost: money(parts[i].monthlyCost + parts[i].oneTimeCost),
+    monthly_usdt: sold[i].monthly,
+    upfront_usdt: sold[i].upfront,
+    customer_price: billUsdt(sold[i].upfront, sold[i].monthly, 1),
     features: featureNames(n.features),
   }));
 

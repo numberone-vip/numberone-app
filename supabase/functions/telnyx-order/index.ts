@@ -43,21 +43,19 @@ const UPSTREAM_LIMIT = 50;
 const RESERVABLE_FILTERS = "&filter[reservable]=true&filter[exclude_held_numbers]=true";
 const AVAILABILITY_TIMEOUT_MS = 4000;
 const money = (n)=>Math.round(n * 100) / 100;
-// Telnyx first-charge cost in USD: setup (upfront) + monthly. Rounded UP to the cent (conservative).
-// TELNYX_NETWORK_BUFFER_USD covers network/E911 fees Telnyx may add on top of the listed price.
+// Pricing (agreed formula): see telnyx-search-numbers. Same arithmetic here so the price shown equals the price charged.
+const DISCOUNT_BY_MONTHS = { 1: 0, 3: 10, 6: 15, 12: 20 };
 const NETWORK_BUFFER_USD = Math.max(0, Number(Deno.env.get("TELNYX_NETWORK_BUFFER_USD") ?? "0") || 0);
-// Price tolerance: a live increase up to this share of the price shown is absorbed by the server (no refusal).
-// Larger increases are refused and refunded. Set PRICE_TOLERANCE_PCT to change it (default 10).
-const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
-function isAbnormalIncrease(newPrice, oldPrice) {
-  return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
-}
-function firstChargeCostUsd(n, fallback) {
+const ceilCent = (x)=>Math.ceil(x * 100 - 1e-9) / 100;
+function providerParts(n, fallback) {
   const monthly = Number(n?.cost_information?.monthly_cost);
   const upfront = Number(n?.cost_information?.upfront_cost);
-  const total = (Number.isFinite(monthly) && monthly > 0 ? monthly : 0) + (Number.isFinite(upfront) && upfront > 0 ? upfront : 0);
-  const base = total > 0 ? total : fallback;
-  return Math.ceil((base + NETWORK_BUFFER_USD) * 100 - 1e-9) / 100;
+  const m = Number.isFinite(monthly) && monthly > 0 ? monthly : fallback;
+  const extra = Number.isFinite(upfront) && upfront > 0 ? Math.max(0, upfront - m) : 0;
+  return { monthlyCost: ceilCent(m), oneTimeCost: ceilCent(extra + NETWORK_BUFFER_USD) };
+}
+function billUsdt(upfront, monthly, months) {
+  return ceilCent(upfront + monthly * months * (1 - DISCOUNT_BY_MONTHS[months] / 100));
 }
 const fail = (code, message, telnyx_status = null, telnyx_detail = null)=>({
     code,
@@ -251,31 +249,50 @@ async function lookup(path) {
   return r;
 }
 function toCandidate(n, country, markup, monthlyFallback) {
-  const providerCost = firstChargeCostUsd(n, monthlyFallback);
+  const parts = providerParts(n, monthlyFallback);
   return {
     phone_number: String(n.phone_number),
-    provider_cost: providerCost,
-    customer_price: null, // set by priceCandidates() using the central SQL formula (same as search)
+    parts,
+    provider_cost: money(parts.monthlyCost + parts.oneTimeCost),
+    customer_price: null, // set by priceCandidates()
     fallback: monthlyFallback,
     region: n?.region_information?.[0]?.region_name ?? null
   };
 }
-// Sell prices from the central SQL formula, identical to telnyx-search-numbers. Fails closed.
-async function priceCandidates(cands) {
-  if (cands.length === 0) return;
-  const r = await rpc("app_price_bulk", { p_service: "telnyx_number", p_costs: cands.map((c)=>c.provider_cost) });
-  if (!r.ok || !Array.isArray(r.data) || r.data.length !== cands.length) throw new Error("pricing_unavailable");
-  cands.forEach((c, i)=>{ c.customer_price = Number(r.data[i]); });
+// Central SQL sell prices for a batch of parts. A one-time cost of 0 gets a sell price of 0.
+async function sellParts(parts) {
+  if (parts.length === 0) return [];
+  const oneIdx = parts.map((p, i)=>(p.oneTimeCost > 0 ? i : -1)).filter((i)=>i >= 0);
+  const all = [...parts.map((p)=>p.monthlyCost), ...oneIdx.map((i)=>parts[i].oneTimeCost)];
+  const r = await rpc("app_price_bulk", { p_service: "telnyx_number", p_costs: all });
+  if (!r.ok || !Array.isArray(r.data) || r.data.length !== all.length) throw new Error("pricing_unavailable");
+  const out = parts.map((_, i)=>({ monthly: Number(r.data[i]), upfront: 0 }));
+  oneIdx.forEach((i, k)=>{ out[i].upfront = Number(r.data[parts.length + k]); });
+  return out;
 }
-// Live re-check of one number right before ordering: returns the current sell price, or null if unverifiable.
-async function freshSellPrice(phone, fallback) {
+async function priceCandidates(cands, months) {
+  if (cands.length === 0) return;
+  const sold = await sellParts(cands.map((c)=>c.parts));
+  cands.forEach((c, i)=>{
+    c.monthly_usdt = sold[i].monthly;
+    c.upfront_usdt = sold[i].upfront;
+    c.months = months;
+    c.customer_price = billUsdt(sold[i].upfront, sold[i].monthly, months);
+  });
+}
+// Live re-read of one number right before ordering. Returns the current components and first bill, or null.
+async function freshSellPrice(phone, fallback, months) {
   const r = await lookup(`/available_phone_numbers?filter[phone_number]=${encodeURIComponent(phone)}&filter[limit]=5${RESERVABLE_FILTERS}`);
   if (!r.ok) return null;
   const row = (Array.isArray(r.data?.data) ? r.data.data : []).find((n)=>String(n?.phone_number) === phone && n.reservable === true);
   if (!row) return null;
-  const res = await rpc("app_price_bulk", { p_service: "telnyx_number", p_costs: [firstChargeCostUsd(row, fallback)] });
-  if (!res.ok || !Array.isArray(res.data) || res.data.length !== 1) return null;
-  return Number(res.data[0]);
+  try {
+    const [s] = await sellParts([providerParts(row, fallback)]);
+    return { monthly: s.monthly, upfront: s.upfront, bill: billUsdt(s.upfront, s.monthly, months) };
+  } catch (e) {
+    console.error("fresh pricing failed", String(e));
+    return null;
+  }
 }
 // Same type rules as telnyx-search-numbers, so a number the customer saw in search is found here.
 function typesFor(country) {
@@ -415,25 +432,36 @@ async function purchaseNumber(candidates, reservedPrice, idempotencyKey, purchas
   let lastRejection = null;
   for (const cand of candidates){
     // Live re-check at execution: the sell price must still equal the reserved price before any order is placed.
-    const fresh = await freshSellPrice(cand.phone_number, cand.fallback);
+    const fresh = await freshSellPrice(cand.phone_number, cand.fallback, cand.months);
     if (fresh === null) {
       return { kind: "definitive", failure: fail("price_check_failed", "Could not re-verify the Telnyx price before ordering. No charge was made; please retry.") };
     }
-    if (fresh !== reservedPrice) {
-      if (isAbnormalIncrease(fresh, reservedPrice)) {
+    if (fresh.bill !== reservedPrice) {
+      if (isAbnormalIncrease(fresh.bill, reservedPrice)) {
         return { kind: "definitive", failure: fail("PRICE_CHANGED", "The price rose beyond the allowed tolerance. No charge was made; please retry.") };
       }
-      if (fresh > reservedPrice) {
-        // Within tolerance: charge the live price by adding the difference to the existing reservation.
-        const extra = Math.round((fresh - reservedPrice) * 100) / 100;
+      if (fresh.bill > reservedPrice) {
+        // Within tolerance: add the difference to the reservation so the amount equals the live bill.
+        const extra = Math.round((fresh.bill - reservedPrice) * 100) / 100;
         const top = await rpc("service_telnyx_top_up_reservation", { p_purchase: purchaseId, p_extra: extra });
         if (!top.ok) {
           const code = JSON.stringify(top.data ?? "").includes("insufficient") ? "insufficient_balance" : "price_adjust_failed";
           return { kind: "definitive", failure: fail(code, "The live price is slightly higher and the wallet balance does not cover it. No charge was made.") };
         }
-        reservedPrice = fresh;
+        reservedPrice = fresh.bill;
       }
-      // A lower live price keeps the price the customer was shown (no partial refund).
+      // A lower live price keeps the reserved amount (the customer is never charged more than the reservation).
+    }
+    // Record the agreed split on the purchase before ordering. The database re-checks it against the amount.
+    const split = await rpc("service_telnyx_set_purchase_split", {
+      p_purchase: purchaseId,
+      p_upfront: fresh.upfront,
+      p_monthly: fresh.monthly,
+      p_months: cand.months,
+      p_discount: DISCOUNT_BY_MONTHS[cand.months]
+    });
+    if (!split.ok) {
+      return { kind: "definitive", failure: fail("split_record_failed", "The purchase split could not be recorded. No number was ordered; the reservation is refunded.") };
     }
     let r;
     try {
@@ -621,6 +649,11 @@ async function handle(req) {
   const country = String(body?.p_country_code ?? "US").toUpperCase();
   const key = String(body?.p_idempotency_key ?? "");
   const wanted = body?.p_phone_number ? String(body.p_phone_number).trim() : null;
+  const months = Number(body?.p_months ?? 1);
+  if (!Object.prototype.hasOwnProperty.call(DISCOUNT_BY_MONTHS, String(months))) return json(400, {
+    error: "Invalid number of months. Allowed: 1, 3, 6, 12.",
+    code: "invalid_months"
+  });
   console.log("telnyx-order input", country, wanted, key.slice(0, 12));
   if (!DIRECT_COUNTRIES.includes(country)) {
     return json(400, {
@@ -821,7 +854,7 @@ async function handle(req) {
       });
     }
     candidates = l.candidates;
-    await priceCandidates(candidates);
+    await priceCandidates(candidates, months);
   } else {
     const p = await searchPool(country, markup, monthlyFallback);
     if (p.candidates.length === 0) {
@@ -839,7 +872,7 @@ async function handle(req) {
       });
     }
     candidates = p.candidates;
-    await priceCandidates(candidates);
+    await priceCandidates(candidates, months);
   }
   const price = candidates[0].customer_price;
   if (!(price > 0)) return json(500, {
