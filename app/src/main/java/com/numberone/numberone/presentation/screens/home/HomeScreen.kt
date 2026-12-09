@@ -428,7 +428,6 @@ private fun readSetupItems(ctx: Context): Map<SetupItemKind, Boolean> = mapOf(
     SetupItemKind.MICROPHONE to (
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         ),
-    SetupItemKind.OVERLAY to android.provider.Settings.canDrawOverlays(ctx),
     SetupItemKind.BATTERY to (
         ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
         ),
@@ -452,7 +451,6 @@ private fun rememberSetupItems(): MutableState<Map<SetupItemKind, Boolean>> {
 private fun setupItemTexts(kind: SetupItemKind): Pair<String, String> = when (kind) {
     SetupItemKind.NOTIFICATIONS -> tr("الإشعارات") to tr("تنبيهات المكالمات والرسائل الواردة")
     SetupItemKind.MICROPHONE -> tr("الميكروفون") to tr("لإجراء المكالمات الصوتية")
-    SetupItemKind.OVERLAY -> tr("الظهور فوق التطبيقات") to tr("لفتح شاشة المكالمة الواردة مباشرة")
     SetupItemKind.BATTERY -> tr("استثناء البطارية") to tr("لاستقبال المكالمات والتطبيق في الخلفية")
 }
 
