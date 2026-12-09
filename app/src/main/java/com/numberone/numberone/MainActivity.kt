@@ -122,9 +122,7 @@ class MainActivity : FragmentActivity() {
                     when (introSeen) {
                         null -> Unit
                         true -> AppNavGraph()
-                        false -> com.numberone.numberone.presentation.screens.intro.ServicesIntroScreen(
-                            onContinue = { introScope.launch { AppContainer.appPreferences.markIntroSeen() } }
-                        )
+                        false -> LaunchedEffect(Unit) { AppContainer.appPreferences.markIntroSeen() }
                     }
                     com.numberone.numberone.core.util.InAppUpdateDialog()
                 }
