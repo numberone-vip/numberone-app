@@ -42,7 +42,7 @@ fun TransferDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
     var loading by remember { mutableStateOf(false) }
     var transferFee by remember { mutableStateOf(AppFees().transferFeeUsdt) }
     LaunchedEffect(Unit) {
-        AppPricingRemote.fees().onSuccess { transferFee = it.transferFeeUsdt }
+        transferFee = AppPricingRemote.fees().transferFeeUsdt
     }
     val requestId = rememberSaveable { UUID.randomUUID().toString() }
     val scope = rememberCoroutineScope()
