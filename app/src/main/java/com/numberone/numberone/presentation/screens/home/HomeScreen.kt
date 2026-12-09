@@ -672,7 +672,7 @@ private fun ShareAppRow(showDivider: Boolean = true) {
 }
 
 private fun shareApp(ctx: Context) {
-    val text = tr("جرّب Number One: أرقام دولية وتفعيل تطبيقات في دقائق.") + "\n" + SHARE_URL
+    val text = tr("Number One | المنصة المتكاملة للاتصالات والحلول الرقمية\n\nنضع بين يديك منظومة اتصالات متكاملة للأفراد وروّاد الأعمال بمعايير موثوقية عالية وشفافية تامة:\n— أرقام دولية دائمة خاصة (مع خيارات تحويل المكالمات، البريد الصوتي، وإظهار هوية المتصل).\n— شرائح السفر الإلكترونية العالمية (Travel eSIM) وخدمة فحص بيانات الأرقام للشركات (HLR Lookup).\n— تفعيل فوري للتطبيقات ومكالمات دولية فائقة الوضوح إلى سوريا وكافة أنحاء العالم.\n— نظام محفظة رقمية متطور يدعم الشحن الفوري والآمن عبر شام كاش (ShamCash) و USDT.\n\nللوصول إلى المنصة وتحميل التطبيق الرسمي:") + "\n" + SHARE_URL
     val chooserTitle = tr("مشاركة Number One")
     val imageIntent: Intent? = runCatching {
         val file = writeAppIcon(ctx)
