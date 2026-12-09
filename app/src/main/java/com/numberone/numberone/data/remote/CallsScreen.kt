@@ -287,8 +287,15 @@ fun CallsTab(
                             }
                             items(serverRows) { c ->
                                 CallRow(
-                                    title = c.description.ifBlank { tr("مكالمة صوتية دولية") },
-                                    subtitle = "${tr("مكالمة صادرة")} • ${formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}",
+                                    title = c.description.trim().let { d ->
+                                when {
+                                    d.startsWith("Rejected inbound call from ", true) -> "${tr("مكالمة واردة مرفوضة من")} ${d.substringAfter("from ").substringBefore(" to ").trim()}"
+                                    d.startsWith("Missed inbound call from ", true) -> "${tr("مكالمة واردة فائتة من")} ${d.substringAfter("from ").substringBefore(" to ").trim()}"
+                                    d.startsWith("Inbound call from ", true) -> "${tr("مكالمة واردة من")} ${d.substringAfter("from ").substringBefore(" to ").trim()}"
+                                    else -> d
+                                }
+                            }.ifBlank { tr("مكالمة صوتية دولية") },
+                                    subtitle = "${if (c.description.contains("inbound", true)) tr("مكالمة واردة") else tr("مكالمة صادرة")} • ${formatDateTime(c.createdAt)} • ${formatAmount(c.amount)} ${c.currency}",
                                     answered = true,
                                     onCall = null,
                                     onMessage = null
