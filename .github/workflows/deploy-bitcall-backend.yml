@@ -7,7 +7,9 @@ on:
     inputs:
       dry_run:
         description: "Only preview the migration (supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
-          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql --dry-run). Nothing is deployed."
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run). Nothing is deployed."
         type: boolean
         default: false
 
@@ -60,13 +62,17 @@ jobs:
         if: ${{ inputs.dry_run }}
         run: |
           supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
-          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql --dry-run
+          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';" --dry-run
 
       - name: Push database migrations
         if: ${{ !inputs.dry_run }}
         run: |
           supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
           supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
       - name: Set Bitcall secrets in Supabase
         if: ${{ !inputs.dry_run }}

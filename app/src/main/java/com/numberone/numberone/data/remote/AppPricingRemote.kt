@@ -15,7 +15,7 @@ import kotlinx.serialization.json.put
 @Serializable
 data class AppFees(
     @SerialName("deposit_fee_usdt") val depositFeeUsdt: Double = 0.10,
-    @SerialName("transfer_fee_usdt") val transferFeeUsdt: Double = 0.10,
+    @SerialName("transfer_fee_usdt") val transferFeeUsdt: Double = 0.25,
     @SerialName("min_deposit_usd") val minDepositUsd: Double = 5.0,
 )
 
@@ -34,7 +34,7 @@ data class AppPricingFull(
     @SerialName("hlr_profit_percent") val hlrProfitPercent: Double = 20.0,
     @SerialName("hlr_min_profit_usdt") val hlrMinProfitUsdt: Double = 0.20,
     @SerialName("deposit_fee_usdt") val depositFeeUsdt: Double = 0.10,
-    @SerialName("transfer_fee_usdt") val transferFeeUsdt: Double = 0.10,
+    @SerialName("transfer_fee_usdt") val transferFeeUsdt: Double = 0.25,
     @SerialName("min_deposit_usd") val minDepositUsd: Double = 5.0,
     @SerialName("fx_eur_usd_last") val fxEurUsdLast: Double? = null,
     @SerialName("fx_fetched_at") val fxFetchedAt: String? = null,

@@ -1055,7 +1055,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "يستلم صديقك" to "Your friend receives",
         "تأكيد التحويل" to "Confirm transfer",
         "الحد الأدنى للتحويل 1.00 USDT" to "Minimum transfer is 1.00 USDT",
-        "رصيدك القابل للتحويل لا يكفي (المبلغ + رسم 0.10 USDT)" to "Your transferable balance is not enough (amount + 0.10 USDT fee)",
+        "رصيدك القابل للتحويل لا يكفي (المبلغ + رسم 0.25 USDT)" to "Your transferable balance is not enough (amount + 0.10 USDT fee)",
         "لم نجد مستخدماً بهذا البريد أو الكود" to "No user found with this email or code",
         "لا يمكنك التحويل لنفسك" to "You cannot transfer to yourself",
         "أكّد بريدك الإلكتروني أولاً" to "Confirm your email first",
