@@ -838,7 +838,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                 androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                 Text(tr("تمديد صلاحية الرقم مسبقاً"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf(1 to "1ش", 3 to "3ش -10%", 6 to "6ش -15%", 12 to "سنة -20%").forEach { (m, lbl) ->
+                    listOf(1 to tr("1ش"), 3 to tr("3ش -10%"), 6 to tr("6ش -15%"), 12 to tr("سنة -20%")).forEach { (m, lbl) ->
                         androidx.compose.material3.OutlinedButton(
                             onClick = {
                                 scope.launch {
