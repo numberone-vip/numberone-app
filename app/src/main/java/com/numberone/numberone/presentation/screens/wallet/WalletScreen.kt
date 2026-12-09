@@ -1112,11 +1112,14 @@ private fun shamMethodLabel(method: String): String = when (method) {
 
 
 
-/** Glass card for wallet sections: depth, rim light, and consistent padding. */
+/** Soft section surface for wallet content: no border, no per-section box stacking. */
 @Composable
 private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().layeredGlass(radius = 22.dp).padding(16.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         content = content
     )
@@ -1138,3 +1141,4 @@ internal object ActionGuard {
         return true
     }
 }
+

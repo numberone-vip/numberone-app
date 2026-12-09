@@ -1,5 +1,15 @@
 package com.numberone.numberone.core.components
 
+import com.numberone.numberone.core.ui.layeredGlass
+
+import androidx.compose.foundation.layout.ColumnScope
+
+import androidx.compose.material3.HorizontalDivider
+
+import androidx.compose.ui.semantics.Role
+
+import androidx.compose.foundation.clickable
+
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import androidx.compose.foundation.BorderStroke
@@ -81,7 +91,10 @@ fun ExpiryCountdown(expiresAt: String?, modifier: Modifier = Modifier) {
     }
 }
 
-/** Full-width navigation row: icon, title, subtitle and a chevron that mirrors in RTL. */
+/**
+ * Navigation row inside a [GroupedSurface]: icon, title, subtitle and a chevron that mirrors in RTL.
+ * No box of its own; a hairline under it separates it from the next row when [showDivider] is true.
+ */
 @Composable
 fun ActionRow(
     title: String,
@@ -89,19 +102,16 @@ fun ActionRow(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    highlighted: Boolean = false
+    highlighted: Boolean = false,
+    showDivider: Boolean = true
 ) {
     val accent = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        border = BorderStroke(1.dp, if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -112,5 +122,25 @@ fun ActionRow(
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = accent)
         }
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 56.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
+        }
     }
 }
+
+/** One continuous glass surface that holds a list of rows. Rows add their own hairlines. */
+@Composable
+fun GroupedSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .layeredGlass(radius = 20.dp, elevation = 8.dp)
+            .padding(horizontal = 14.dp, vertical = 4.dp),
+        content = content
+    )
+}
+

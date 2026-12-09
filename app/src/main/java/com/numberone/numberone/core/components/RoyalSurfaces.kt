@@ -50,8 +50,8 @@ private val RoyalEdge: Brush
     )
 
 /**
- * Card painted with [NumberOneColors.CardGradient]. Use it for every content card in the app.
- * Pass [onClick] to make the whole card tappable.
+ * Soft card in the same banking style as NOCard: a calm tonal surface with no gold border and no
+ * heavy shadow. Pass [onClick] to make the whole card tappable.
  */
 @Composable
 fun RoyalCard(
@@ -63,10 +63,8 @@ fun RoyalCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(6.dp, shape, ambientColor = Color.Black, spotColor = NumberOneColors.GoldDeep)
             .clip(shape)
-            .background(NumberOneColors.CardGradient)
-            .border(1.dp, RoyalEdge, shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .then(
                 if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick)
                 else Modifier
