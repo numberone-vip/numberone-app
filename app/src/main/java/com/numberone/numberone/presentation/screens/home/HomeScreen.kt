@@ -347,7 +347,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
                 }
-        managingNumber?.let { targetNum -> NumberFeaturesDialog(targetNum.phoneNumber, targetNum.id) { managingNumber = (n.id to n.phoneNumber)ull } }
+        managingNumber?.let { p -> NumberFeaturesDialog(p.second, p.first) { managingNumber = null } }
 
             }
         }
