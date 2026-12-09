@@ -122,7 +122,6 @@ class InboundCallService : Service() {
                     sawCall = true
                     if (call.callId != lastLaunchedCallId) {
                         lastLaunchedCallId = call.callId
-                        openCallScreen(this@InboundCallService, call.callId.toString())
                     }
                 } else if (sawCall) {
                     AppBlackBox.record("INBOUND_SVC", "call_gone_stopping", "incoming state cleared")
@@ -223,7 +222,6 @@ class InboundCallService : Service() {
                     InboundCallController.incoming.first { it != null }
                 }
                 if (call != null) {
-                    openCallScreen(context, call.callId.toString())
                     InboundCallController.incoming.first { it == null }
                 }
                 cancelNotification(context)
@@ -251,31 +249,6 @@ class InboundCallService : Service() {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         }
 
-        /**
-         * Opens the call screen directly. Background activity starts are blocked on Android 10+
-         * unless the app can draw over other apps, so this only runs when that permission is on.
-         * Otherwise the full-screen notification is the path that opens the screen.
-         */
-        private fun openCallScreen(context: Context, callId: String) {
-            if (!Settings.canDrawOverlays(context)) {
-                AppBlackBox.record("INBOUND_SVC", "overlay_missing", "direct launch skipped, relying on full-screen intent")
-                return
-            }
-            runCatching {
-                context.startActivity(
-                    Intent(context, InboundCallActivity::class.java)
-                        .addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK or
-                                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                                Intent.FLAG_ACTIVITY_CLEAR_TOP
-                        )
-                )
-                AppBlackBox.record("INBOUND_SVC", "direct_launch_ok", "callId=$callId")
-            }.onFailure {
-                AppBlackBox.record("INBOUND_SVC", "direct_launch_failed", it.message ?: "unknown")
-            }
-        }
-
         private fun ensureChannel(context: Context) {
             val manager = context.getSystemService(NotificationManager::class.java)
             // Channel importance cannot be raised on an existing channel, and Samsung devices may
@@ -300,6 +273,10 @@ class InboundCallService : Service() {
             }
         }
 
+        /**
+         * Heads-up call notification. It shows the caller and the number that was dialled, with Answer and
+         * Decline. Nothing forces a full-screen screen: Answer and a tap on the card open the call screen directly.
+         */
         private fun buildNotification(context: Context): Notification {
             val openScreen = PendingIntent.getActivity(
                 context,
@@ -308,20 +285,31 @@ class InboundCallService : Service() {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val answer = actionIntent(context, InboundCallActionReceiver.ACTION_ANSWER, REQ_ANSWER)
+            // An activity PendingIntent is allowed to open the screen straight from the notification button.
+            val answer = PendingIntent.getActivity(
+                context,
+                REQ_ANSWER,
+                Intent(context, InboundCallActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(InboundCallActivity.EXTRA_AUTO_ANSWER, true),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
             val decline = actionIntent(context, InboundCallActionReceiver.ACTION_DECLINE, REQ_DECLINE)
+            val call = InboundCallController.incoming.value
+            val caller = call?.fromNumber?.takeIf { it.isNotBlank() } ?: tr("مكالمة واردة")
+            val dialled = call?.phoneNumber?.takeIf { it.isNotBlank() }
 
             return NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(context.applicationInfo.icon)
-                .setContentTitle(tr("مكالمة واردة"))
-                .setContentText(tr("اضغط للرد"))
+                .setContentTitle(caller)
+                .setContentText(dialled?.let { tr("مكالمة واردة إلى ") + it } ?: tr("اضغط للرد"))
+                .setSubText(tr("NUMBER ONE"))
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(openScreen)
-                .setFullScreenIntent(openScreen, true)
                 .addAction(0, tr("رفض"), decline)
                 .addAction(0, tr("رد"), answer)
                 .build()
@@ -336,3 +324,4 @@ class InboundCallService : Service() {
             )
     }
 }
+
