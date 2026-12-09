@@ -418,7 +418,7 @@ private fun FullWidthActionCard(title: String, subtitle: String, icon: ImageVect
 
 // One-time setup prompt (dialog)
 
-private enum class SetupItemKind { NOTIFICATIONS, MICROPHONE, OVERLAY, BATTERY }
+private enum class SetupItemKind { NOTIFICATIONS, MICROPHONE, BATTERY }
 
 private fun readSetupItems(ctx: Context): Map<SetupItemKind, Boolean> = mapOf(
     SetupItemKind.NOTIFICATIONS to (
@@ -478,8 +478,7 @@ private fun SetupPromptDialog(items: MutableState<Map<SetupItemKind, Boolean>>, 
                 if (perms.isEmpty()) items.value = readSetupItems(ctx)
                 else runtimeLauncher.launch(perms.toTypedArray())
             }
-            SetupItemKind.OVERLAY -> runCatching { ctx.startActivity(SetupPermissions.overlaySettingsIntent(ctx)) }
-            SetupItemKind.BATTERY -> SystemOptimizationHelper.requestIgnoreBatteryOptimizations(ctx)
+                SetupItemKind.BATTERY -> SystemOptimizationHelper.requestIgnoreBatteryOptimizations(ctx)
         }
     }
 
@@ -503,7 +502,7 @@ private fun SetupPromptDialog(items: MutableState<Map<SetupItemKind, Boolean>>, 
                 color = NumberOneColors.GoldLight
             )
             Text(
-                tr("فعّل الصلاحيات الأربع لتصلك المكالمات والرسائل وأرقام التحقق دون انقطاع."),
+                tr("فعّل الصلاحيات الثلاث لتصلك المكالمات والرسائل وأرقام التحقق دون انقطاع."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = Color.White.copy(alpha = 0.78f)
             )
