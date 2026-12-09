@@ -48,10 +48,12 @@ const DISCOUNT_BY_MONTHS = { 1: 0, 3: 10, 6: 15, 12: 20 };
 const NETWORK_BUFFER_USD = Math.max(0, Number(Deno.env.get("TELNYX_NETWORK_BUFFER_USD") ?? "0") || 0);
 const ceilCent = (x)=>Math.ceil(x * 100 - 1e-9) / 100;
 function providerParts(n, fallback) {
-  const monthly = Number(n?.cost_information?.monthly_cost);
+  const cc = String(n?.country_code ?? "").toUpperCase();
+  const smsMrc = (cc === "US" || cc === "CA") ? 0.10 : 0.0;
+  const monthly = Number(n?.cost_information?.monthly_cost) + smsMrc;
   const upfront = Number(n?.cost_information?.upfront_cost);
   const m = Number.isFinite(monthly) && monthly > 0 ? monthly : fallback;
-  const extra = Number.isFinite(upfront) && upfront > 0 ? Math.max(0, upfront - m) : 0;
+  const extra = Number.isFinite(upfront) && upfront > 0 ? Math.max(1.0, upfront) : 1.0;
   return { monthlyCost: ceilCent(m), oneTimeCost: ceilCent(extra + NETWORK_BUFFER_USD) };
 }
 function billUsdt(upfront, monthly, months) {
