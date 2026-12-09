@@ -369,14 +369,15 @@ fun TelnyxPurchaseDialog(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 TelnyxPlanSelector(
-                    monthlyPrice = num.customerPrice,
+                    monthlyPrice = if (num.monthlyUsdt > 0.0) num.monthlyUsdt else num.customerPrice,
+                upfrontFee = if (num.monthlyUsdt > 0.0) num.upfrontUsdt else 0.0,
                     selectedMonths = selectedMonths.intValue,
                     onSelect = { selectedMonths.intValue = it },
                     serverTotals = num.planTotals
                 )
 
                 Text(
-                    tr("السعر النهائي شامل لأي رسم تأسيس لمرة واحدة وضرائب الشبكة.") + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
+                    (if (num.monthlyUsdt > 0.0 && num.upfrontUsdt > 0.0) "${tr("يشمل رسم تأسيس لمرة واحدة")}: ${String.format(java.util.Locale.US, "%.2f", num.upfrontUsdt)} USDT" else tr("السعر النهائي شامل لضرائب الشبكة دون رسوم تأسيس إضافية.")) + "\n" + tr("مكالمات ورسائل من أي مكان، مسجّل باسمك وحدك."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -440,6 +441,7 @@ private val TelnyxPlans = listOf(
 @Composable
 fun TelnyxPlanSelector(
     monthlyPrice: Double,
+    upfrontFee: Double = 0.0,
     selectedMonths: Int,
     onSelect: (Int) -> Unit,
     serverTotals: Map<String, Double> = emptyMap()
@@ -456,14 +458,9 @@ fun TelnyxPlanSelector(
         TelnyxPlans.forEach { plan ->
             val active = plan.months == selectedMonths
             val serverAfter = serverTotals[plan.months.toString()]
-            val after = serverAfter ?: (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0))
-            // Undiscounted total, derived from the server total so the crossed-out price matches the plan.
-            val before = if (serverAfter != null && plan.discountPercent > 0) {
-                serverAfter / (1 - plan.discountPercent / 100.0)
-            } else {
-                monthlyPrice * plan.months
-            }
-            val savings = before - after
+            val after = serverAfter ?: (upfrontFee + (monthlyPrice * plan.months * (1 - plan.discountPercent / 100.0)))
+        val before = upfrontFee + (monthlyPrice * plan.months)
+        val savings = before - after
             val border = when {
                 plan.isBest -> Brush.horizontalGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid))
                 active -> Brush.horizontalGradient(listOf(NumberOneColors.GoldMid, NumberOneColors.GoldMid))
