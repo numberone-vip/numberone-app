@@ -760,8 +760,8 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                     }
                 }.decodeList<kotlinx.serialization.json.JsonObject>()
             rows.forEach { r ->
-                val k = r["key"]?.toString()?.trim(34.toChar()) ?: 
-                val v = r[value_num]?.toString()?.trim(34.toChar())?.toDoubleOrNull()
+                val k = r["key"]?.toString()?.replace("\"", "") ?: ""
+                val v = r["value_num"]?.toString()?.replace("\"", "")?.toDoubleOrNull()
                 if (v != null && v > 0.0) {
                     when (k) {
                         "telnyx_addon_forwarding_monthly_usdt" -> fwdPrice = v
