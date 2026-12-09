@@ -115,3 +115,4 @@ jobs:
           supabase functions deploy --yes fivesim-api
           supabase functions deploy --yes notify-admin-telegram
           supabase functions deploy --yes telnyx-order
+          supabase functions deploy --yes telnyx-number-features
