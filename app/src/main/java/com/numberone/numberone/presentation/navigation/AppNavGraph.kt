@@ -177,7 +177,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         .align(Alignment.TopCenter)
                         .padding(16.dp)
                 ) {
-                    FullScreenIntentNotice()
+                    // FullScreenIntentNotice() handled in unified setup
                 }
             }
         }
