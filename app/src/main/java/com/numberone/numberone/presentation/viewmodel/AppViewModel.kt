@@ -14,6 +14,9 @@ import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.di.AppContainer
 import com.numberone.numberone.domain.model.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
@@ -55,10 +58,20 @@ class AppViewModel : ViewModel() {
     private val walletRequestIds = mutableMapOf<String, String>()
     private val txHashRegex = Regex("^(0[xX])?[0-9a-fA-F]{64}$")
 
+    /**
+     * Background reads that are currently running, keyed by name. A new read with the same key is
+     * skipped while the previous one is still in flight, so a slow network cannot pile up requests
+     * from the wallet poll, resume refreshes and manual refreshes.
+     */
+    private val inFlight = mutableMapOf<String, Job>()
+
     fun fail(msg: String) { error = msg; message = null }
 
     /** Wipes every piece of per-user state (called on sign-out so the next account never sees it). */
     private fun clearSessionState() {
+        // Cancel background reads first: a response that arrives after sign-out must not refill the next account's screens.
+        inFlight.values.forEach { it.cancel() }
+        inFlight.clear()
         _shamMethod = "SHAM_CASH_SYP"; _shamAmount = ""; shamTopUps = emptyList(); shamSelected = ""
         wallet = Wallet(); transactions = emptyList(); deposits = emptyList(); services = emptyList()
         subscriptions = emptyList(); sms = emptyList(); smsSeenCount = 0; history = emptyList()
@@ -75,22 +88,29 @@ class AppViewModel : ViewModel() {
     fun setTxHash(v: String) { _txHash = v }
     fun selectDeposit(v: String) { selectedDeposit = v }
 
-    private fun runQuiet(task: suspend () -> Unit) {
-        viewModelScope.launch {
+    /**
+     * Silent background read with single-flight protection. If a read with [key] is already running,
+     * this call is ignored: the running one will deliver fresh data, and the next poll tick will
+     * start a new one once it finishes. The 20 s cap frees the slot even on a stalled connection.
+     */
+    private fun runSingleFlight(key: String, task: suspend () -> Unit) {
+        if (inFlight[key]?.isActive == true) return
+        inFlight[key] = viewModelScope.launch {
             try {
                 withTimeout(20_000) { task() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                com.numberone.numberone.core.log.AppLog.warn("AppViewModel", "runQuiet task failed", e)
+                com.numberone.numberone.core.log.AppLog.warn("AppViewModel", "background read '$key' failed", e)
             }
         }
     }
 
     private fun run(timeoutMs: Long = 25_000L, task: suspend () -> Unit) {
         if (loading) { message = tr("جاري تنفيذ عملية حالياً، انتظر لحظة…"); return }
+        // Set synchronously, before the coroutine starts: two taps in the same frame cannot both pass the check.
+        loading = true; error = null; message = null
         viewModelScope.launch {
-            loading = true; error = null; message = null
             try {
                 withTimeout(timeoutMs) { task() }
             } catch (e: CancellationException) {
@@ -118,36 +138,44 @@ class AppViewModel : ViewModel() {
         }
     }
 
-    fun refresh() {
-        runQuiet {
-            val repo = AppContainer.walletRepository
-            wallet = repo.getWallet().getOrThrow()
-            transactions = repo.getTransactions().getOrThrow()
-            deposits = repo.getMyTopUpRequests().getOrThrow()
-            services = repo.getServices().getOrThrow()
-            history = repo.getMyOrders().getOrThrow()
+    fun refresh() = runSingleFlight("refresh") {
+        val repo = AppContainer.walletRepository
+        coroutineScope {
+            val w = async { repo.getWallet().getOrThrow() }
+            val t = async { repo.getTransactions().getOrThrow() }
+            val d = async { repo.getMyTopUpRequests().getOrThrow() }
+            val s = async { repo.getServices().getOrThrow() }
+            val h = async { repo.getMyOrders().getOrThrow() }
+            // Results are assigned together after every request succeeded, so the screen never shows a half-updated state.
+            wallet = w.await(); transactions = t.await(); deposits = d.await(); services = s.await(); history = h.await()
         }
     }
 
-    fun loadWallet() {
-        runQuiet {
-            val repo = AppContainer.walletRepository
-            wallet = repo.getWallet().getOrThrow()
-            transactions = repo.getTransactions().getOrThrow()
-            deposits = repo.getMyTopUpRequests().getOrThrow()
-            shamTopUps = repo.getMyShamCashTopUps().getOrThrow()
+    /**
+     * Wallet data for the polling loop and resume refreshes. The four requests run in parallel
+     * (a slow network costs one round-trip, not four), and a new call is skipped while one is in flight.
+     */
+    fun loadWallet() = runSingleFlight("wallet") {
+        val repo = AppContainer.walletRepository
+        coroutineScope {
+            val w = async { repo.getWallet().getOrThrow() }
+            val t = async { repo.getTransactions().getOrThrow() }
+            val d = async { repo.getMyTopUpRequests().getOrThrow() }
+            val s = async { repo.getMyShamCashTopUps().getOrThrow() }
+            wallet = w.await(); transactions = t.await(); deposits = d.await(); shamTopUps = s.await()
         }
     }
 
     /** Everything the main dashboard needs in one request (wallet, history and purchased numbers). */
-    fun loadDashboard() {
-        runRead {
-            val repo = AppContainer.walletRepository
-            wallet = repo.getWallet().getOrThrow()
-            transactions = repo.getTransactions().getOrThrow()
-            deposits = repo.getMyTopUpRequests().getOrThrow()
-            shamTopUps = repo.getMyShamCashTopUps().getOrThrow()
-            history = repo.getMyOrders().getOrThrow()
+    fun loadDashboard() = runSingleFlight("dashboard") {
+        val repo = AppContainer.walletRepository
+        coroutineScope {
+            val w = async { repo.getWallet().getOrThrow() }
+            val t = async { repo.getTransactions().getOrThrow() }
+            val d = async { repo.getMyTopUpRequests().getOrThrow() }
+            val s = async { repo.getMyShamCashTopUps().getOrThrow() }
+            val h = async { repo.getMyOrders().getOrThrow() }
+            wallet = w.await(); transactions = t.await(); deposits = d.await(); shamTopUps = s.await(); history = h.await()
         }
     }
 

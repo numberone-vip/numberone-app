@@ -1,5 +1,19 @@
 package com.numberone.numberone.presentation.screens.virtualnumbers
 
+import com.numberone.numberone.core.ui.pressScale
+
+import com.numberone.numberone.core.ui.layeredGlass
+
+import androidx.compose.foundation.layout.ColumnScope
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
+import androidx.compose.foundation.LocalIndication
+
+import androidx.compose.foundation.layout.imePadding
+
+import kotlinx.coroutines.withTimeoutOrNull
+
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import androidx.compose.foundation.clickable
@@ -243,7 +257,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         if (!isResumed || !isLive(activeStatus)) return@LaunchedEffect
         while (true) {
             delay(POLL_INTERVAL_MS)
-            val fresh = repository.poll(id).getOrNull() ?: continue
+            val fresh = withTimeoutOrNull(12_000L) { repository.poll(id).getOrNull() } ?: continue
             val previousCode = order?.smsCode
             order = fresh
             if (!fresh.smsCode.isNullOrBlank() && fresh.smsCode != previousCode) {
@@ -264,9 +278,10 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
         successMessage: String,
         afterSuccess: () -> Unit = {}
     ) {
+        // Set synchronously so a second tap in the same frame is rejected before the coroutine starts.
         if (actionLoading) return
+        actionLoading = true
         scope.launch {
-            actionLoading = true
             try {
                 action()
                     .onSuccess { result ->
@@ -498,7 +513,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             }
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(tr("اختر الدولة"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -561,7 +576,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
 
     if (serviceSheetOpen) {
         ModalBottomSheet(onDismissRequest = { serviceSheetOpen = false; serviceSearch = ""}) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("اختر الخدمة"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text("${filteredServices.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -618,7 +633,7 @@ private fun BalanceHeader(balance: Double, currency: String, onTopUp: () -> Unit
 
 @Composable
 private fun ServicePicker(service: VirtualNumberService?, totalCount: Int, onClick: () -> Unit) {
-    NOCard(onClick = onClick) {
+    GlassClickCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(28.dp))
             Spacer(Modifier.width(12.dp))
@@ -634,7 +649,7 @@ private fun ServicePicker(service: VirtualNumberService?, totalCount: Int, onCli
 
 @Composable
 private fun CountryPicker(country: VirtualNumberCountry?, onClick: () -> Unit) {
-    NOCard(onClick = onClick) {
+    GlassClickCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 flagEmoji(country?.iso.orEmpty()),
@@ -923,4 +938,22 @@ private fun flagEmoji(iso: String): String {
     return letters
         .map { letter -> String(Character.toChars(0x1F1E6 + (letter - 'A'))) }
         .joinToString("")
+}
+
+
+
+/** Tappable picker card on layered glass: depth, press scale, and ripple. */
+@Composable
+private fun GlassClickCard(onClick: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressScale(interaction)
+            .layeredGlass(radius = 22.dp)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
 }

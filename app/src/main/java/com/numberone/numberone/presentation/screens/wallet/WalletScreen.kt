@@ -1,5 +1,9 @@
 package com.numberone.numberone.presentation.screens.wallet
 
+import com.numberone.numberone.core.ui.layeredGlass
+
+import androidx.lifecycle.repeatOnLifecycle
+
 import com.numberone.numberone.core.theme.NumberOneColors
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.HorizontalDivider
@@ -189,10 +193,13 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            vm.loadWallet()
-            kotlinx.coroutines.delay(8_000L)
+    // Polls only while the screen is STARTED, so a backgrounded app stops hitting the network.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+            while (true) {
+                vm.loadWallet()
+                kotlinx.coroutines.delay(8_000L)
+            }
         }
     }
 
@@ -286,7 +293,7 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
 
         var txExpanded by rememberSaveable { mutableStateOf(false) }
-        NOCard {
+        GlassCard {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(tr("سجل الحركات"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
@@ -369,7 +376,7 @@ private fun BinanceSection(vm: AppViewModel) {
     LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.SupabaseWalletDataSource().getLiveDepositConfig() }
     val address = liveCfg.usdtAddress ?: vm.pendingOrder?.walletAddress?.takeIf { it.isNotBlank() }
 
-    NOCard {
+    GlassCard {
         DepositProgress(current = if (selected == null) 1 else 2)
         SectionTitle(tr("كم تريد إضافته؟"), tr("اختر مبلغاً أو أدخل مبلغاً آخر"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -409,7 +416,7 @@ private fun BinanceSection(vm: AppViewModel) {
         )
         NOButton(
             text = tr("إنشاء طلب"),
-            onClick = vm::topUp,
+            onClick = { if (ActionGuard.allow("topUp")) vm.topUp() },
             enabled = !vm.loading && vm.amount.isNotBlank()
         )
     }
@@ -421,7 +428,7 @@ private fun BinanceSection(vm: AppViewModel) {
             status = selected.status,
             address = address,
             loading = vm.loading,
-            onCheck = vm::checkDeposit,
+            onCheck = { if (ActionGuard.allow("checkDeposit")) vm.checkDeposit() },
             expiresAt = depositExpiry(selected.createdAt)
         )
         OutlinedButton(
@@ -436,7 +443,7 @@ private fun BinanceSection(vm: AppViewModel) {
     val cleanDeposits = vm.deposits.filter { it.requestedAmount > 0.0 }
     var showAllDeposits by remember { mutableStateOf(false) }
     val visibleDeposits = if (showAllDeposits) cleanDeposits else cleanDeposits.take(1)
-    NOCard {
+    GlassCard {
         SectionTitle(tr("طلبات الإيداع"), tr("اضغط على طلب مفتوح لاختياره"))
         if (cleanDeposits.isEmpty()) EmptyState(tr("لا توجد طلبات إيداع بعد"))
         visibleDeposits.forEach { d ->
@@ -506,7 +513,7 @@ private fun PaymentTicket(
     onCheck: () -> Unit,
     expiresAt: String? = null
 ) {
-    NOCard {
+    GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(tr("تفاصيل التحويل"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -669,7 +676,7 @@ private fun ShamSection(
     val awaitingReceipt = vm.shamTopUps.filter { isOpenStatus(it.status) && it.receiptPath == null }
     val active = awaitingReceipt.firstOrNull { it.id == vm.shamSelected }
 
-    NOCard {
+    GlassCard {
         DepositProgress(current = if (active == null) 1 else 2)
         SectionTitle(tr("أنشئ طلب شحن"), tr("اختر العملة التي ستدفع بها وأدخل المبلغ"))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -721,13 +728,13 @@ private fun ShamSection(
         )
         NOButton(
             text = tr("إنشاء الطلب"),
-            onClick = vm::createShamTopUp,
+            onClick = { if (ActionGuard.allow("shamTopUp")) vm.createShamTopUp() },
             enabled = !vm.loading && vm.shamAmount.isNotBlank()
         )
     }
 
     if (active == null) {
-        NOCard {
+        GlassCard {
             SectionTitle(tr("حوّل ثم ارفع الإيصال"), tr("ستظهر هنا تفاصيل التحويل ومنطقة رفع الإيصال بعد إنشاء الطلب."))
         }
     } else {
@@ -737,7 +744,7 @@ private fun ShamSection(
             error = vm.error,
             pendingReceipt = if (receiptTargetId == active.id) pendingReceipt else null,
             onPick = { onPickReceipt(active.id) },
-            onConfirm = onConfirmReceipt,
+            onConfirm = { if (ActionGuard.allow("confirmReceipt")) onConfirmReceipt() },
             onRemove = onRemoveReceipt
         )
         OutlinedButton(
@@ -751,7 +758,7 @@ private fun ShamSection(
 
     var showAllSham by remember { mutableStateOf(false) }
     val visibleSham = if (showAllSham) vm.shamTopUps else vm.shamTopUps.take(1)
-    NOCard {
+    GlassCard {
         SectionTitle(tr("طلبات شام كاش"), tr("تابع حالة كل طلب من هنا"))
         if (vm.shamTopUps.isEmpty()) EmptyState(tr("لا توجد طلبات شام كاش بعد"))
         visibleSham.forEach { t ->
@@ -791,7 +798,7 @@ private fun ActiveShamRequest(
     onRemove: () -> Unit
 ) {
     val currency = topUp.paidCurrency.orEmpty()
-    NOCard {
+    GlassCard {
         SectionTitle(tr("حوّل المبلغ عبر شام كاش"), tr("انسخ التفاصيل ثم نفّذ التحويل من تطبيق شام كاش"))
         GoldPanel {
             Text(tr("المبلغ الذي ستحوّله"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -838,7 +845,7 @@ private fun ActiveShamRequest(
         }
     }
 
-    NOCard {
+    GlassCard {
         SectionTitle(tr("ارفع إيصال التحويل"), tr("تُضاف قيمة USDT إلى محفظتك بعد مراجعة الإدارة"))
         ApprovalTimeline(hasReceipt = pendingReceipt != null, status = "pending")
         if (pendingReceipt == null) {
@@ -1101,4 +1108,33 @@ private fun shamMethodLabel(method: String): String = when (method) {
     "SHAM_CASH_SYP" -> tr("شام كاش • ليرة سورية")
     "SHAM_CASH_USD" -> tr("شام كاش • دولار أمريكي")
     else -> tr("شام كاش")
+}
+
+
+
+/** Glass card for wallet sections: depth, rim light, and consistent padding. */
+@Composable
+private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().layeredGlass(radius = 22.dp).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        content = content
+    )
+}
+
+/**
+ * Ignores repeated taps on the same action within [windowMs], so a double tap or a slow
+ * network cannot submit the same deposit or receipt twice.
+ */
+internal object ActionGuard {
+    private val last = HashMap<String, Long>()
+
+    @Synchronized
+    fun allow(key: String, windowMs: Long = 1_500L): Boolean {
+        val now = System.currentTimeMillis()
+        val previous = last[key] ?: 0L
+        if (now - previous < windowMs) return false
+        last[key] = now
+        return true
+    }
 }
