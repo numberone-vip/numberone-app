@@ -71,7 +71,7 @@ jobs:
             printf 'BITCALL_KEY_ID=%s\n' "$BITCALL_KEY_ID"
             printf 'BITCALL_API_SECRET=%s\n' "$BITCALL_API_SECRET"
           } > "$envfile"
-          supabase secrets set --project-ref "$SUPABASE_PROJECT_REF" --env-file "$envfile"
+          supabase secrets set --yes --project-ref "$SUPABASE_PROJECT_REF" --env-file "$envfile"
           rm -f "$envfile"
 
       - name: Deploy bitcall-esim
