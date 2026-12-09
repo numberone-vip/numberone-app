@@ -2,7 +2,7 @@ package com.numberone.numberone.data.remote
 
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.core.util.usdt
+import com.numberone.numberone.core.util.MoneyFormat
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.*
 

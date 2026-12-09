@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.formatAmount
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.AppFeesStore
+import com.numberone.numberone.data.remote.AppFees
+import com.numberone.numberone.data.remote.AppPricingRemote
+import com.numberone.numberone.core.util.MoneyFormat
 import com.numberone.numberone.data.remote.WalletTransferRemote
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
@@ -38,10 +40,9 @@ fun TransferDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
     var amountText by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    var transferFee by remember { mutableStateOf(AppFeesStore.current.transferFeeUsdt) }
+    var transferFee by remember { mutableStateOf(AppFees().transferFeeUsdt) }
     LaunchedEffect(Unit) {
-        AppFeesStore.refresh()
-        transferFee = AppFeesStore.current.transferFeeUsdt
+        AppPricingRemote.fees().onSuccess { transferFee = it.transferFeeUsdt }
     }
     val requestId = rememberSaveable { UUID.randomUUID().toString() }
     val scope = rememberCoroutineScope()
@@ -78,7 +79,7 @@ fun TransferDialog(onDismiss: () -> Unit, onDone: () -> Unit) {
                 )
                 if (amount != null && amount >= 1.0) {
                     Text(
-                        "${tr("سيُخصم من رصيدك")}: ${formatAmount(amount + transferFee)} USDT  •  ${tr("رسم التحويل")}: ${formatAmount(transferFee)}",
+                        "${tr("سيُخصم من رصيدك")}: ${MoneyFormat.usdt(amount + transferFee)} USDT  •  ${tr("رسم التحويل")}: ${MoneyFormat.usdt(transferFee)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
