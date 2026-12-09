@@ -1,3 +1,5 @@
+@file:OptIn(io.github.jan.supabase.annotations.SupabaseInternal::class)
+
 package com.numberone.numberone.data.remote
 
 import io.github.jan.supabase.SupabaseClient
