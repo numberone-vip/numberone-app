@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Only preview the migration (supabase db push --linked --include-all --dry-run). Nothing is deployed."
+        description: "Only preview the migration (supabase db query --linked -f supabase/migrations/20261209100000_bitcall_business_services.sql --dry-run). Nothing is deployed."
         type: boolean
         default: false
 
@@ -55,11 +55,11 @@ jobs:
 
       - name: Preview migrations (dry run)
         if: ${{ inputs.dry_run }}
-        run: supabase db push --linked --include-all --dry-run
+        run: supabase db query --linked -f supabase/migrations/20261209100000_bitcall_business_services.sql --dry-run
 
       - name: Push database migrations
         if: ${{ !inputs.dry_run }}
-        run: supabase db push --linked --include-all
+        run: supabase db query --linked -f supabase/migrations/20261209100000_bitcall_business_services.sql
 
       - name: Set Bitcall secrets in Supabase
         if: ${{ !inputs.dry_run }}
