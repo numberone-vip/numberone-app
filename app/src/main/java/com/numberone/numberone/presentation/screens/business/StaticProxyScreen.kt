@@ -1,6 +1,7 @@
 package com.numberone.numberone.presentation.screens.business
 
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -492,6 +493,7 @@ private fun ActiveProxyCard(order: ProxyOrder, flag: String, onCopy: (String, St
         HorizontalDivider(color = NoGoldBorder, thickness = 0.5.dp)
 
         // Individual field copies.
+        val cardScope = rememberCoroutineScope()
         var checking by remember { mutableStateOf(false) }
         var checkResult by remember { mutableStateOf<String?>(null) }
         Row(
@@ -504,7 +506,7 @@ private fun ActiveProxyCard(order: ProxyOrder, flag: String, onCopy: (String, St
                     if (checking) return@OutlinedButton
                     checking = true
                     checkResult = null
-                    scope.launch {
+                    cardScope.launch {
                         val res = ProxyServicesRemote.checkProxy(order.ip, order.portHttp)
                         checkResult = res.fold(
                             onSuccess = { (alive, ms) ->
