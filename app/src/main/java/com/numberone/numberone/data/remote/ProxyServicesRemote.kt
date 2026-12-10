@@ -123,4 +123,20 @@ object ProxyServicesRemote {
     private fun JsonObject.str(key: String): String = this[key]?.jsonPrimitive?.contentOrNull ?: ""
     private fun JsonObject.int(key: String): Int = this[key]?.jsonPrimitive?.intOrNull ?: 0
     private fun JsonObject.dbl(key: String): Double = this[key]?.jsonPrimitive?.doubleOrNull ?: 0.0
+
+    suspend fun checkProxy(ip: String, port: Int): Result<Pair<Boolean, Long>> = runCatching {
+        val resp = SupabaseClientProvider.client.functions.invoke("proxy-seller-service") {
+            contentType(ContentType.Application.Json)
+            setBody(buildJsonObject {
+                put("action", "check")
+                put("ip", ip)
+                put("port", port)
+            })
+        }
+        val root = json.parseToJsonElement(resp.bodyAsText()).jsonObject
+        val alive = root["alive"]?.jsonPrimitive?.booleanOrNull == true
+        val ms = root["latency_ms"]?.jsonPrimitive?.longOrNull ?: 0L
+        Pair(alive, ms)
+    }
+
 }

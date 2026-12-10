@@ -492,6 +492,47 @@ private fun ActiveProxyCard(order: ProxyOrder, flag: String, onCopy: (String, St
         HorizontalDivider(color = NoGoldBorder, thickness = 0.5.dp)
 
         // Individual field copies.
+        var checking by remember { mutableStateOf(false) }
+        var checkResult by remember { mutableStateOf<String?>(null) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            OutlinedButton(
+                onClick = {
+                    if (checking) return@OutlinedButton
+                    checking = true
+                    checkResult = null
+                    scope.launch {
+                        val res = ProxyServicesRemote.checkProxy(order.ip, order.portHttp)
+                        checkResult = res.fold(
+                            onSuccess = { (alive, ms) ->
+                                if (alive) "متصل وشغّال (${ms} ms)" else "غير مستجيب حالياً"
+                            },
+                            onFailure = { "تعذّر الفحص" }
+                        )
+                        checking = false
+                    }
+                },
+                border = BorderStroke(1.dp, NoGoldBorder),
+                shape = PillShape
+            ) {
+                Text(
+                    if (checking) "جاري الفحص..." else "فحص حالة البروكسي",
+                    color = NoGold,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+            if (checkResult != null) {
+                Text(
+                    checkResult!!,
+                    color = if (checkResult!!.contains("شغّال")) Color(0xFF4ADE80) else Color(0xFFF87171),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         FieldCopyRow(tr("عنوان IP"), order.ip) { onCopy(tr("عنوان IP"), order.ip) }
         FieldCopyRow(tr("Port HTTP"), order.portHttp.toString()) { onCopy("Port HTTP", order.portHttp.toString()) }
         FieldCopyRow(tr("Port SOCKS5"), order.portSocks5.toString()) { onCopy("Port SOCKS5", order.portSocks5.toString()) }

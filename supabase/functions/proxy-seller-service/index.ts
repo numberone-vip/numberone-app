@@ -277,5 +277,24 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  if (action === "check") {
+    const ip = String(body.ip || "").trim();
+    const port = Number(body.port || 8080);
+    if (!ip || !port) {
+      return json({ ok: false, alive: false, error: "INVALID_INPUT" }, 400);
+    }
+    const t0 = Date.now();
+    try {
+      const conn = await Promise.race([
+        Deno.connect({ hostname: ip, port }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 4500)),
+      ]);
+      try { (conn as Deno.Conn).close(); } catch {}
+      return json({ ok: true, alive: true, latency_ms: Date.now() - t0 });
+    } catch {
+      return json({ ok: true, alive: false, latency_ms: Date.now() - t0 });
+    }
+  }
+
   return fail("INVALID_INPUT", "Unknown action");
 });
