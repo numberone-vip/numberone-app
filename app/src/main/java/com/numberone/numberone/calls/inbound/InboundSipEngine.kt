@@ -419,7 +419,6 @@ class InboundSipEngine(
         }
 
         reply(reg, msg, 100, "Trying", null)
-        reply(reg, msg, 180, "Ringing", toTag)
 
         // The microphone is not started here: nothing is captured before the user answers.
         if (!isWaiting) scope.launch(Dispatchers.IO) { prepareAudio(s) }
@@ -430,7 +429,11 @@ class InboundSipEngine(
                 terminate(s, "no_answer")
             }
         }
-        listener.onIncoming(InboundCall(callId, reg.line.phoneNumber, userPart(msg.header("from").orEmpty())))
+        try {
+            listener.onIncoming(InboundCall(callId, reg.line.phoneNumber, userPart(msg.header("from").orEmpty())))
+        } finally {
+            reply(reg, msg, 180, "Ringing", toTag)
+        }
     }
 
     private fun onAck(msg: SipMessage) {

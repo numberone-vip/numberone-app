@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
@@ -146,7 +148,7 @@ class InboundCallService : Service() {
 
     companion object {
         /** New channel ID: the old "inbound_calls" channel may have been created at a lower importance. */
-        const val CHANNEL_ID = "inbound_calls_v2"
+        const val CHANNEL_ID = "inbound_calls_v3"
         private const val LEGACY_CHANNEL_ID = "inbound_calls"
         const val NOTIFICATION_ID = 7101
         /** Intent action that ends the service (sent when the server reports the call ended). */
@@ -264,7 +266,7 @@ class InboundCallService : Service() {
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = tr("إشعارات المكالمات الواردة على أرقامك")
-                    setSound(null, null) // the ringtone is played by the controller
+                    setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     enableVibration(false)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                     setBypassDnd(true)

@@ -110,7 +110,6 @@ object InboundCallController {
                 return
             }
             CallAudioSession.requestFocus(app)
-            startRingtone(app)
             // Without this, a backgrounded app never shows the call: the service posts the
             // full-screen incoming-call notification. Android may refuse the start from the
             // background; both outcomes are recorded.
