@@ -60,7 +60,7 @@ fun AppError.message(arabic: Boolean): String {
         AppError.EmailAlreadyRegistered -> t("هذا البريد الإلكتروني مسجل مسبقاً", "This email address is already registered.")
         AppError.WeakPassword -> t("كلمة المرور ضعيفة. استخدم 8 أحرف على الأقل", "Password is too weak. Use at least 8 characters.")
         AppError.SessionExpired -> t("انتهت الجلسة. يرجى تسجيل الدخول مجدداً", "Your session has expired. Please sign in again.")
-        AppError.RateLimited -> t("محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً", "Too many attempts. Wait a moment and try again.")
+        AppError.RateLimited -> tr("يوجد ضغط حالياً على الرقم العام المشترك، يرجى المحاولة مجدداً بعد لحظات — أو احصل على رقم خاص بك وحدك لخدمة أسرع دون انتظار!")
         AppError.InsufficientBalance -> t("رصيد محفظتك غير كافٍ لإتمام هذا الشراء. اشحن المحفظة ثم حاول مجدداً.", "Your wallet balance is not enough for this purchase. Top up your wallet and try again.")
         AppError.NoStock -> t(
             "لا يوجد مخزون لهذا الاختيار حالياً. جرّب مشغلاً أو دولة أخرى.",
