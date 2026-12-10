@@ -1,11 +1,22 @@
 package com.numberone.numberone.calls.inbound
+import com.numberone.numberone.core.diagnostics.AppBlackBox
 
 import com.numberone.numberone.calls.audio.RtpJitterBuffer
 import android.annotation.SuppressLint
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AudioEffect
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.media.MediaRecorder
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -26,8 +37,10 @@ import javax.net.ssl.SSLSocketFactory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
 
 /**
@@ -47,6 +60,8 @@ class InboundSipEngine(
     private val scope: CoroutineScope,
     private val listener: Listener,
     private val isBusy: () -> Boolean,
+    /** Needed to watch network changes (Wi-Fi, mobile data, VPN). Without it, no watcher runs. */
+    private val appContext: Context? = null,
 ) {
     interface Listener {
         fun onRegistration(phoneNumber: String, registered: Boolean, detail: String?)
@@ -81,6 +96,9 @@ class InboundSipEngine(
         val callId = "${UUID.randomUUID()}@numberone-inbound"
         var refreshJob: Job? = null
         var keepAliveJob: Job? = null
+        /** Wakes the reconnect loop early, for example when the network changes. */
+        val wake = Channel<Unit>(Channel.CONFLATED)
+        @Volatile var backoffMs = RECONNECT_MIN_MS
     }
 
     private class Session(
@@ -98,13 +116,25 @@ class InboundSipEngine(
         @Volatile var rtp: DatagramSocket? = null
         @Volatile var timeoutJob: Job? = null
         @Volatile var ackWaitJob: Job? = null
+        /** Where RTP is sent. Starts at the SDP address and follows the source of received packets (symmetric RTP). */
+        @Volatile var mediaAddr: InetAddress? = null
+        @Volatile var mediaPort = 0
+        @Volatile var lastRtpSentMs = 0L
         val mediaJobs = mutableListOf<Job>()
+        /** Audio objects built while ringing; a media loop takes ownership when it starts. */
+        var preparedRecord: AudioRecord? = null
+        var preparedTrack: AudioTrack? = null
+        val live: Boolean get() = phase == Phase.ANSWERING || phase == Phase.ACTIVE
     }
 
     private val registrations = mutableListOf<Registration>()
     private val sessions = ConcurrentHashMap<String, Session>()
     private val writeLock = Any()
+    private val inviteLock = Any()
     @Volatile var muted: Boolean = false
+    @Volatile private var netCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var netKey = ""
+    @Volatile private var netJob: Job? = null
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -115,9 +145,11 @@ class InboundSipEngine(
             synchronized(registrations) { registrations += reg }
             scope.launch(Dispatchers.IO) { runRegistration(reg) }
         }
+        startNetworkWatch()
     }
 
     fun stop() {
+        stopNetworkWatch()
         val regs = synchronized(registrations) {
             val copy = registrations.toList()
             registrations.clear()
@@ -125,6 +157,7 @@ class InboundSipEngine(
         }
         regs.forEach { reg ->
             reg.wanted = false
+            reg.wake.trySend(Unit)
             reg.refreshJob?.cancel()
             reg.keepAliveJob?.cancel()
             closeQuietly(reg.socket)
@@ -147,6 +180,8 @@ class InboundSipEngine(
                 delay(ACK_WAIT_MS)
                 if (!s.ackReceived) terminate(s, "no_ack")
             }
+            // Open the audio now instead of waiting for the ACK round trip.
+            startMedia(s)
             true
         } catch (e: Exception) {
             terminate(s, "accept_failed")
@@ -185,11 +220,10 @@ class InboundSipEngine(
     // ---------------------------------------------------------------- registration
 
     private suspend fun runRegistration(reg: Registration) {
-        var backoffMs = RECONNECT_MIN_MS
         while (reg.wanted) {
             try {
                 connect(reg)
-                backoffMs = RECONNECT_MIN_MS
+                reg.backoffMs = RECONNECT_MIN_MS
                 sendRegister(reg, null, 401)
                 startRefresh(reg)
                 startKeepAlive(reg)
@@ -205,23 +239,34 @@ class InboundSipEngine(
             reg.socket = null
             sessions.values.filter { it.reg === reg }.forEach { terminate(it, "registration_lost") }
             if (!reg.wanted) break
-            delay(backoffMs)
-            backoffMs = (backoffMs * 2).coerceAtMost(RECONNECT_MAX_MS)
+            // Wait for the backoff, or reconnect at once if the network changed in the meantime.
+            withTimeoutOrNull(reg.backoffMs) { reg.wake.receive() }
+            reg.backoffMs = (reg.backoffMs * 2).coerceAtMost(RECONNECT_MAX_MS)
         }
     }
 
     private fun connect(reg: Registration) {
         val raw = Socket()
-        raw.connect(InetSocketAddress(reg.line.domain, TLS_PORT), CONNECT_TIMEOUT_MS)
-        val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-        val ssl = factory.createSocket(raw, reg.line.domain, TLS_PORT, true) as SSLSocket
-        ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-        ssl.startHandshake()
+        val ssl: SSLSocket = try {
+            raw.connect(InetSocketAddress(reg.line.domain, TLS_PORT), CONNECT_TIMEOUT_MS)
+            val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+            (factory.createSocket(raw, reg.line.domain, TLS_PORT, true) as SSLSocket).also { tls ->
+                tls.sslParameters = tls.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                tls.startHandshake()
+            }
+        } catch (e: Exception) {
+            // The TLS socket wraps this one, so closing the raw socket releases the descriptor.
+            // Without this, every failed reconnect attempt leaks a file descriptor.
+            runCatching { raw.close() }
+            throw e
+        }
         ssl.soTimeout = 0
         reg.localIp = ssl.localAddress.hostAddress ?: ""
         reg.localPort = ssl.localPort
         reg.publicIp = ""
         reg.publicPort = 0
+        // A fresh connection starts a fresh authentication, so the retry budget starts over too.
+        reg.authAttempts = 0
         reg.socket = ssl
     }
 
@@ -335,6 +380,7 @@ class InboundSipEngine(
     }
 
     private fun onInvite(reg: Registration, msg: SipMessage) {
+        AppBlackBox.record("INBOUND_INVITE", "invite_received", maskPhoneNumbers(msg.header("from")))
         val callId = msg.header("call-id").orEmpty()
         if (callId.isEmpty()) {
             reply(reg, msg, 400, "Bad Request", null)
@@ -342,7 +388,7 @@ class InboundSipEngine(
         }
         // A retransmitted INVITE for a call we already track is ignored.
         if (sessions.containsKey(callId)) return
-        if (sessions.isNotEmpty() || isBusy()) {
+        if (isBusy()) {
             reply(reg, msg, 486, "Busy Here", null)
             return
         }
@@ -356,11 +402,27 @@ class InboundSipEngine(
         s.remoteIp = remote.first
         s.remotePort = remote.second
         s.payloadType = remote.third
-        sessions[callId] = s
+        // One answered call may have one waiting call. Anything beyond that is busy.
+        var isWaiting = false
+        val admitted = synchronized(inviteLock) {
+            val others = sessions.values.toList()
+            val free = others.isEmpty() || (others.size == 1 && others[0].live)
+            if (free) {
+                isWaiting = others.isNotEmpty()
+                sessions[callId] = s
+            }
+            free
+        }
+        if (!admitted) {
+            reply(reg, msg, 486, "Busy Here", null)
+            return
+        }
 
         reply(reg, msg, 100, "Trying", null)
         reply(reg, msg, 180, "Ringing", toTag)
 
+        // The microphone is not started here: nothing is captured before the user answers.
+        if (!isWaiting) scope.launch(Dispatchers.IO) { prepareAudio(s) }
         s.timeoutJob = scope.launch(Dispatchers.IO) {
             delay(RING_TIMEOUT_MS)
             if (s.phase == Phase.RINGING) {
@@ -377,7 +439,6 @@ class InboundSipEngine(
         s.ackReceived = true
         s.ackWaitJob?.cancel()
         s.phase = Phase.ACTIVE
-        startMedia(s)
         listener.onConnected(s.callId)
     }
 
@@ -455,16 +516,59 @@ class InboundSipEngine(
             terminate(s, "bad_media_address")
             return
         }
-        s.mediaJobs += scope.launch(Dispatchers.IO) { sendRtpLoop(s, rtp, addr, s.remotePort, s.payloadType) }
+        s.mediaAddr = addr
+        s.mediaPort = s.remotePort
+        s.mediaJobs += scope.launch(Dispatchers.IO) { sendRtpLoop(s, rtp, s.payloadType) }
         s.mediaJobs += scope.launch(Dispatchers.IO) { receiveRtpLoop(s, rtp, s.payloadType) }
+        s.mediaJobs += scope.launch(Dispatchers.IO) { rtpKeepAliveLoop(s, rtp, s.payloadType) }
     }
 
+    private fun prepareAudio(s: Session) {
+        val record = createRecord()
+        val track = createTrack()
+        synchronized(s) {
+            if (s.phase == Phase.ENDED) {
+                record?.release()
+                track?.release()
+                return
+            }
+            if (s.preparedRecord == null && s.mediaJobs.isEmpty()) s.preparedRecord = record else record?.release()
+            if (s.preparedTrack == null && s.mediaJobs.isEmpty()) s.preparedTrack = track else track?.release()
+            Unit
+        }
+    }
+
+    /** Returns null when the microphone permission is missing or the device refuses. */
     @SuppressLint("MissingPermission")
-    private fun sendRtpLoop(s: Session, rtp: DatagramSocket, dst: InetAddress, dstPort: Int, pt: Int) {
-        val minRec = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
-        val rec = runCatching {
-            AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minRec)
-        }.getOrNull() ?: return
+    private fun createRecord(): AudioRecord? = runCatching {
+        val min = AudioRecord.getMinBufferSize(8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
+        val record = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 8000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, min)
+        if (record.state == AudioRecord.STATE_INITIALIZED) record else { record.release(); null }
+    }.getOrNull()
+
+    private fun createTrack(): AudioTrack? = runCatching {
+        val min = AudioTrack.getMinBufferSize(8000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
+        AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setBufferSizeInBytes(min).setTransferMode(AudioTrack.MODE_STREAM).build()
+    }.getOrNull()
+
+    /** Turns on the device's echo canceller, noise suppressor and gain control where available. */
+    private fun enableVoiceEffects(sessionId: Int): List<AudioEffect> {
+        val effects = listOfNotNull(
+            runCatching { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(sessionId) else null }.getOrNull(),
+            runCatching { if (NoiseSuppressor.isAvailable()) NoiseSuppressor.create(sessionId) else null }.getOrNull(),
+            runCatching { if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(sessionId) else null }.getOrNull(),
+        )
+        effects.forEach { runCatching { it.setEnabled(true) } }
+        AppBlackBox.record("INBOUND_AUDIO", "voice_effects", effects.joinToString { it.javaClass.simpleName })
+        return effects
+    }
+
+    private fun sendRtpLoop(s: Session, rtp: DatagramSocket, pt: Int) {
+        val rec = synchronized(s) { s.preparedRecord.also { s.preparedRecord = null } } ?: createRecord() ?: return
+        val effects = enableVoiceEffects(rec.audioSessionId)
         runCatching { rec.startRecording() }
         val pcm = ShortArray(160)
         val pkt = ByteArray(172)
@@ -475,7 +579,7 @@ class InboundSipEngine(
         var seq = Random.nextInt(1, 30000)
         var ts = 0
         try {
-            while (s.phase == Phase.ACTIVE) {
+            while (s.live) {
                 var got = 0
                 while (got < 160) {
                     val r = rec.read(pcm, got, 160 - got)
@@ -488,23 +592,23 @@ class InboundSipEngine(
                 for (i in 0 until 160) {
                     pkt[12 + i] = if (muted) silenceFor(pt) else encode(pt, pcm[i])
                 }
-                runCatching { rtp.send(DatagramPacket(pkt, pkt.size, dst, dstPort)) }
+                val dst = s.mediaAddr
+                if (dst != null) {
+                    runCatching { rtp.send(DatagramPacket(pkt, pkt.size, dst, s.mediaPort)) }
+                    s.lastRtpSentMs = System.currentTimeMillis()
+                }
                 seq = (seq + 1) and 0xFFFF
                 ts += 160
             }
         } finally {
-            runCatching { rec.stop(); rec.release() }
+            effects.forEach { runCatching { it.release() } }
+            runCatching { rec.stop() }
+            runCatching { rec.release() }
         }
     }
 
     private fun receiveRtpLoop(s: Session, rtp: DatagramSocket, pt: Int) {
-        val minPlay = AudioTrack.getMinBufferSize(8000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(640)
-        val track = runCatching {
-            AudioTrack.Builder()
-                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(8000).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(minPlay).setTransferMode(AudioTrack.MODE_STREAM).build()
-        }.getOrNull() ?: return
+        val track = synchronized(s) { s.preparedTrack.also { s.preparedTrack = null } } ?: createTrack() ?: return
         runCatching { track.play() }
         runCatching { rtp.soTimeout = 200 }
         val rcvBuf = ByteArray(512)
@@ -512,7 +616,7 @@ class InboundSipEngine(
         val jitter = RtpJitterBuffer()
         val lastPcm = ShortArray(160)
         try {
-            while (s.phase == Phase.ACTIVE) {
+            while (s.live) {
                 try {
                     val p = DatagramPacket(rcvBuf, rcvBuf.size)
                     rtp.receive(p)
@@ -523,6 +627,12 @@ class InboundSipEngine(
                     val payloadOffset = 12 + 4 * csrcCount
                     if (p.length <= payloadOffset) continue
                     if ((rcvBuf[1].toInt() and 0x7F) != pt) continue
+                    // Symmetric RTP: follow the address the audio really comes from (NAT or VPN rebinding).
+                    val src: InetAddress? = p.address
+                    if (src != null && p.port > 0 && (s.mediaAddr != src || s.mediaPort != p.port)) {
+                        s.mediaAddr = src
+                        s.mediaPort = p.port
+                    }
                     val seqNo = ((rcvBuf[2].toInt() and 0xFF) shl 8) or (rcvBuf[3].toInt() and 0xFF)
                     for (frame in jitter.push(seqNo, rcvBuf.copyOfRange(payloadOffset, p.length))) {
                         if (frame == null) {
@@ -540,7 +650,24 @@ class InboundSipEngine(
                 }
             }
         } finally {
-            runCatching { track.stop(); track.release() }
+            runCatching { track.stop() }
+            runCatching { track.release() }
+        }
+    }
+
+    /** RTP keep-alive: a silence packet whenever nothing has been sent for a while, so NAT and VPN mappings stay open. */
+    private suspend fun rtpKeepAliveLoop(s: Session, rtp: DatagramSocket, pt: Int) {
+        val pkt = ByteArray(172)
+        pkt[0] = 0x80.toByte()
+        pkt[1] = pt.toByte()
+        java.util.Arrays.fill(pkt, 12, pkt.size, silenceFor(pt))
+        while (s.live) {
+            delay(RTP_KEEPALIVE_MS)
+            if (!s.live) break
+            if (System.currentTimeMillis() - s.lastRtpSentMs < RTP_KEEPALIVE_MS) continue
+            val dst = s.mediaAddr ?: continue
+            runCatching { rtp.send(DatagramPacket(pkt, pkt.size, dst, s.mediaPort)) }
+            s.lastRtpSentMs = System.currentTimeMillis()
         }
     }
 
@@ -560,14 +687,87 @@ class InboundSipEngine(
     // ---------------------------------------------------------------- end of call
 
     private fun terminate(s: Session, reason: String) {
-        if (s.phase == Phase.ENDED) return
-        s.phase = Phase.ENDED
+        synchronized(s) {
+            if (s.phase == Phase.ENDED) return
+            s.phase = Phase.ENDED
+            runCatching { s.preparedRecord?.release() }
+            runCatching { s.preparedTrack?.release() }
+            s.preparedRecord = null
+            s.preparedTrack = null
+        }
         s.timeoutJob?.cancel()
         s.ackWaitJob?.cancel()
         s.mediaJobs.forEach { it.cancel() }
         runCatching { s.rtp?.close() }
         sessions.remove(s.callId)
         listener.onEnded(s.callId, reason)
+    }
+
+    // ---------------------------------------------------------------- network changes
+
+    /**
+     * Watches every network, including VPN tunnels. When the default network or its addresses
+     * change (Wi-Fi to mobile data, VPN on or off), every line re-registers at once.
+     */
+    private fun startNetworkWatch() {
+        val cm = appContext?.getSystemService(ConnectivityManager::class.java) ?: return
+        netKey = currentNetworkKey(cm)
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build() // No NOT_VPN capability on purpose: VPN networks must be included.
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = onNetworkEvent(cm)
+            override fun onLost(network: Network) = onNetworkEvent(cm)
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = onNetworkEvent(cm)
+            override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = onNetworkEvent(cm)
+        }
+        netCallback = callback
+        runCatching { cm.registerNetworkCallback(request, callback) }
+    }
+
+    private fun stopNetworkWatch() {
+        val callback = netCallback ?: return
+        netCallback = null
+        netJob?.cancel()
+        val cm = appContext?.getSystemService(ConnectivityManager::class.java)
+        runCatching { cm?.unregisterNetworkCallback(callback) }
+    }
+
+    private fun onNetworkEvent(cm: ConnectivityManager) {
+        netJob?.cancel()
+        netJob = scope.launch(Dispatchers.IO) {
+            // Events come in bursts while a network comes up, so act once the burst settles.
+            delay(NETWORK_DEBOUNCE_MS)
+            val key = currentNetworkKey(cm)
+            if (key == netKey) return@launch
+            netKey = key
+            AppBlackBox.record("INBOUND_NET", "network_changed", key)
+            reconnectAll()
+        }
+    }
+
+    /** Identifies the default network, whether a VPN carries it, and its addresses. */
+    private fun currentNetworkKey(cm: ConnectivityManager): String {
+        val active = cm.activeNetwork
+        val vpn = active?.let { cm.getNetworkCapabilities(it) }
+            ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        val addresses = active?.let { cm.getLinkProperties(it) }
+            ?.linkAddresses?.joinToString(",") { it.address.hostAddress.orEmpty() }.orEmpty()
+        return "net=${active?.networkHandle}|vpn=$vpn|ip=$addresses"
+    }
+
+    /** Drops every live registration socket so each line re-registers over the new route at once. */
+    private fun reconnectAll() {
+        val regs = synchronized(registrations) { registrations.toList() }
+        regs.forEach { reg ->
+            if (!reg.wanted) return@forEach
+            reg.registered = false
+            reg.backoffMs = RECONNECT_MIN_MS
+            reg.refreshJob?.cancel()
+            reg.keepAliveJob?.cancel()
+            closeQuietly(reg.socket) // The read loop fails and the reconnect loop takes over.
+            reg.wake.trySend(Unit)
+        }
     }
 
     // ---------------------------------------------------------------- helpers
@@ -788,5 +988,14 @@ class InboundSipEngine(
         private const val RECONNECT_MIN_MS = 5_000L
         private const val RECONNECT_MAX_MS = 60_000L
         private const val MAX_LINES = 5
+        private const val RTP_KEEPALIVE_MS = 15_000L
+        private const val NETWORK_DEBOUNCE_MS = 300L
     }
 }
+
+/** Hides phone numbers in diagnostic text, keeping only the last four digits. */
+private val PHONE_NUMBER_PATTERN = Regex("""\+?\d{6,}""")
+
+internal fun maskPhoneNumbers(text: String?): String? =
+    text?.let { PHONE_NUMBER_PATTERN.replace(it) { m -> "***" + m.value.takeLast(4) } }
+
