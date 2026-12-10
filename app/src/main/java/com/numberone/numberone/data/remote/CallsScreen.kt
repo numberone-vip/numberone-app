@@ -108,6 +108,19 @@ fun CallsTab(
     var hasContacts by remember {
         mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED)
     }
+    val contactsPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        hasContacts = granted
+        if (!granted) {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(
+                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", ctx.packageName, null)
+                    ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
 
     val calls = activity?.recentCalls.orEmpty()
     val numbers = offer?.numbers.orEmpty().map { it.phoneNumber }
@@ -310,6 +323,13 @@ fun CallsTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Button(
+                                    onClick = { contactsPerm.launch(Manifest.permission.READ_CONTACTS) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.Gold, contentColor = NumberOneColors.DarkSurface),
+                                    shape = RoundedCornerShape(14.dp)
+                                ) {
+                                    Text(tr("تفعيل جهات الاتصال الآن"), fontWeight = FontWeight.Bold)
+                                }
                             } else {
                                 OutlinedTextField(
                                     value = contactQuery,
