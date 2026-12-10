@@ -11,7 +11,11 @@ object ErrorSanitizer {
 
     fun toArabicMessage(raw: String?, fallback: String = "تعذّر إتمام العملية، يرجى المحاولة مرة أخرى."): String {
         if (raw.isNullOrBlank()) return fallback
-        val clean = raw.substringBefore("\nURL:").substringBefore("URL:").trim()
+        var clean = raw
+        for (marker in listOf("\nCode:", "Code:", "\nHint:", "Hint:", "\nDetails:", "Details:", "\nURL:", "URL:")) {
+            clean = clean.substringBefore(marker)
+        }
+        clean = clean.trim()
 
         val extracted = runCatching {
             val start = clean.indexOf('{')
@@ -26,7 +30,7 @@ object ErrorSanitizer {
 
         val lower = extracted.lowercase()
         return when {
-            extracted.any { it in '\u0600'..'\u06FF' } && !lower.contains("http") -> extracted
+            extracted.any { it in '\u0600'..'\u06FF' } && !lower.contains("http") && !lower.contains("code:") -> extracted
             "insufficient_balance" in lower || "insufficient wallet" in lower || "insufficient balance" in lower ->
                 "رصيد محفظتك غير كافٍ لإتمام هذه العملية، يرجى شحن الرصيد أولاً."
             "number_not_found" in lower || "not found" in lower ->
