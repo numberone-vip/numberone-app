@@ -4,7 +4,7 @@
 
 # fivesim-api: called by the signed-in app; Supabase verifies the user JWT, and the function re-checks it.
 [functions.fivesim-api]
-verify_jwt = true
+verify_jwt = false
 
 # verify-binance-deposit: called by the signed-in app; the function also verifies the user session.
 [functions.verify-binance-deposit]
