@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -208,7 +206,6 @@ fun StaticProxyScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Doub
     }
 
     if (confirming && price != null) {
-        val scopeLocal = scope
         AlertDialog(
             onDismissRequest = { if (!buying) confirming = false },
             shape = RoundedCornerShape(24.dp),
@@ -234,7 +231,7 @@ fun StaticProxyScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Doub
                     colors = ButtonDefaults.buttonColors(containerColor = NoGold, contentColor = NoOnGold),
                     onClick = {
                         buying = true
-                        scopeLocal.launch {
+                        scope.launch {
                             val result = runCatching {
                                 ProxyServicesRemote.buy(type, countryCode, periodDays, requestKey)
                             }

@@ -6,7 +6,6 @@ import io.ktor.http.contentType
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 
-
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.statement.bodyAsText
 import java.util.UUID
@@ -16,14 +15,11 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.double
-import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import com.numberone.numberone.core.util.SupabaseClientProvider
+import com.numberone.numberone.data.remote.SupabaseClientProvider
 
 private const val PROXY_FUNCTION = "proxy-seller-service"
 
