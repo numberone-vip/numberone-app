@@ -1,19 +1,14 @@
-
 // deno-lint-ignore-file no-explicit-any
-// HLR number lookup via Bitcall (https://docs.bitcall.io/openapi/hlr/lookups/createLookup).
-// Action: lookup. A single lookup returns its result inline. The docs say single lookups are NOT
-// deduplicated, so this function never re-posts one: on an unknown outcome it reconciles instead.
+// HLR number lookup via Bitcall. Action: lookup | config. Single lookups are never re-posted.
 import {
   adminClient, bitcallRequest, BitcallDefiniteError, BitcallUnknownOutcomeError,
-  CORS, json, listAll, money, requireUser,
+  CORS, json, listAll, money, refundOrLog, requireUser,
 } from "../_shared/bitcall.ts";
 import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 
 const TIMEOUT_MS = 20_000;
-// Price tolerance: a live increase up to this share of the price shown is absorbed by the server (no refusal).
-// Larger increases are refused and refunded. Set PRICE_TOLERANCE_PCT to change it (default 10).
 const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
-function isAbnormalIncrease(newPrice, oldPrice) {
+function isAbnormalIncrease(newPrice: number, oldPrice: number) {
   return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
 }
 const ORDERS = "bitcall_service_orders";
@@ -25,7 +20,6 @@ class ApiFail extends Error {
   }
 }
 
-/** Chosen HLR product and its provider cost, cached for an hour. HLR_PRODUCT_CODE pins one; otherwise the cheapest. */
 let productCache: { at: number; productCode: string; amount: number; currency: string } | null = null;
 async function resolveHlrProduct(fresh = false) {
   if (!fresh && productCache && Date.now() - productCache.at < 60 * 60_000) return productCache;
@@ -42,17 +36,14 @@ async function resolveHlrProduct(fresh = false) {
   return productCache;
 }
 
-/** Live HLR sell price from current cost, FX rate and the configured profit. */
 async function currentHlrPrice(admin: any, fresh = false) {
   const product = await resolveHlrProduct(fresh);
   const fx = await getEurUsdRate(admin);
   const costUsd = costInUsd(product.amount, product.currency, fx.rate);
-  // Sell price from the central formula (app_price_bulk). Margins are edited in app_pricing_config.
   const [priceUsdt] = await appPriceBulk(admin, "hlr", [costUsd]);
   return { priceUsdt, productCode: product.productCode };
 }
 
-/** Accepts 6 to 15 digits after an optional +, per the createLookup schema. Returns digits only. */
 function normalizeNumber(raw: string): string | null {
   let s = raw.replace(/[\s\-().]/g, "");
   if (s.startsWith("00")) s = s.slice(2);
@@ -60,7 +51,6 @@ function normalizeNumber(raw: string): string | null {
   return /^[1-9]\d{5,14}$/.test(s) ? s : null;
 }
 
-/** Turns a Bitcall lookup result into the app's shape. Fields absent from the docs are null, not guessed. */
 function normalizeResult(number: string, r: any) {
   const cs = String(r.connectivityStatus ?? "").toUpperCase();
   let status: "active" | "inactive" | "unknown" = "unknown";
@@ -70,18 +60,13 @@ function normalizeResult(number: string, r: any) {
     number,
     status,
     network: r.originalNetwork ?? r.currentNetwork ?? null,
-    country: null, // not returned by the docs' result schema; derive from mccmnc in the UI if needed
+    country: null,
     ported: typeof r.ported === "boolean" ? r.ported : null,
     roaming: typeof r.roaming === "boolean" ? r.roaming : null,
     mccmnc: r.mccmnc ?? null,
   };
 }
 
-async function refund(admin: any, rowId: string, reason: string) {
-  await admin.rpc("bitcall_refund_order", { p_order_id: rowId, p_reason: reason });
-}
-
-/** Best-effort: finds a lookup for this number created after sinceMs in the account's recent history. */
 async function reconcile(number: string, sinceMs: number): Promise<any | null> {
   const items = await bitcallRequest<any[]>("GET", "/v1/hlr/lookups", { query: { pageSize: 50 }, timeoutMs: TIMEOUT_MS });
   const recent = (Array.isArray(items) ? items : []).filter((l: any) => Date.parse(String(l.createdAt ?? "")) >= sinceMs);
@@ -102,7 +87,8 @@ async function handleLookup(admin: any, userId: string, body: any) {
   if (!number) return json({ ok: false, code: "INVALID_NUMBER" });
   if (!UUID_RE.test(requestKey)) return json({ ok: false, code: "VALIDATION_ERROR", detail: "requestKey" });
 
-  // Live price (cache bypassed). A stale or changed price is refused before any debit.
+  const refund = (rowId: string, reason: string) => refundOrLog(admin, rowId, reason, "hlr", userId);
+
   const pricing = await currentHlrPrice(admin, true);
   const productCode = pricing.productCode;
   const priceUsdt = pricing.priceUsdt;
@@ -128,7 +114,6 @@ async function handleLookup(admin: any, userId: string, body: any) {
   const sinceMs = Date.parse(String(row.o_created_at)) - 60_000;
 
   if (row.o_status === "unknown") {
-    // Earlier attempt timed out. Reconcile only; never re-post a single lookup.
     const found = await reconcile(number, sinceMs).catch(() => null);
     if (!found) return json({ ok: true, status: "pending_verification" });
     const result = normalizeResult(number, found);
@@ -136,11 +121,10 @@ async function handleLookup(admin: any, userId: string, body: any) {
     return json({ ok: true, status: "completed", result, charged: priceUsdt });
   }
 
-  // Live re-check right before the provider call. The debit is already recorded, so a change refunds it.
   const recheck = await currentHlrPrice(admin, true).catch(() => null);
   if (!recheck || isAbnormalIncrease(recheck.priceUsdt, priceUsdt)) {
-    await refund(admin, rowId, "PRICE_CHANGED");
-    return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: recheck?.priceUsdt ?? null, status: "refunded" });
+    const refunded = await refund(rowId, "PRICE_CHANGED");
+    return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: recheck?.priceUsdt ?? null, status: refunded ? "refunded" : "refund_pending" });
   }
   try {
     const job = await bitcallRequest<any>("POST", "/v1/hlr/lookups", {
@@ -148,17 +132,17 @@ async function handleLookup(admin: any, userId: string, body: any) {
       timeoutMs: TIMEOUT_MS,
     });
     if (job.status !== "completed" || !job.result) {
-      await refund(admin, rowId, `hlr ${job.status ?? "no_result"}`);
-      return json({ ok: false, code: "LOOKUP_FAILED", detail: `status=${job.status}` });
+      const refunded = await refund(rowId, `hlr ${job.status ?? "no_result"}`);
+      return json({ ok: false, code: "LOOKUP_FAILED", detail: `status=${job.status}`, status: refunded ? "refunded" : "refund_pending" });
     }
     const result = normalizeResult(number, job.result);
     await admin.from(ORDERS).update({ status: "completed", result, updated_at: new Date().toISOString() }).eq("id", rowId);
     return json({ ok: true, status: "completed", result, charged: priceUsdt });
   } catch (e) {
     if (e instanceof BitcallDefiniteError) {
-      await refund(admin, rowId, e.code);
+      const refunded = await refund(rowId, e.code);
       const code = e.code === "INSUFFICIENT_BALANCE" ? "PROVIDER_FUNDS" : e.code;
-      return json({ ok: false, code, detail: e.describe() });
+      return json({ ok: false, code, detail: e.describe(), status: refunded ? "refunded" : "refund_pending" });
     }
     if (e instanceof BitcallUnknownOutcomeError) {
       await admin.from(ORDERS).update({ status: "unknown", updated_at: new Date().toISOString() }).eq("id", rowId);
@@ -188,7 +172,6 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // Live price for the app: the screen shows this value instead of a hard-coded one.
     if (body.action === "config") {
       const p = await currentHlrPrice(admin);
       return json({ ok: true, priceUsdt: p.priceUsdt });

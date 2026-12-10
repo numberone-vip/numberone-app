@@ -4,7 +4,6 @@
 // Secrets live only in Supabase secrets and never reach the Android app.
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
-// Gateway base URL from the Bitcall docs (curl and SDK examples use https://api.bitcall.io).
 const BITCALL_BASE = Deno.env.get("BITCALL_API_BASE") ?? "https://api.bitcall.io";
 
 export const CORS = {
@@ -31,17 +30,13 @@ export class BitcallDefiniteError extends Error {
     super(message ?? code);
   }
 
-  /** Short, non-sensitive text that the app can display for debugging. */
   describe(): string {
     const f = this.fields.length ? ` fields=${this.fields.join(",")}` : "";
     return `HTTP ${this.httpStatus} ${this.code}${f}: ${this.message}`;
   }
 }
 
-/**
- * Timeout, network drop or 5xx: the purchase may or may not have happened.
- * Callers must NOT resend a purchase and must NOT refund blindly. Reconcile instead.
- */
+/** Timeout, network drop or 5xx: outcome unknown. Never resend, never refund blindly. */
 export class BitcallUnknownOutcomeError extends Error {}
 
 export async function bitcallRequest<T = any>(
@@ -95,7 +90,6 @@ export async function bitcallRequest<T = any>(
 
   if (res.ok) return (parsed?.data ?? parsed) as T;
 
-  // Docs: every error is { error: { code, message, requestId, fields? } }.
   const err = parsed?.error ?? {};
   const code = String(err.code ?? `HTTP_${res.status}`);
   const fields: string[] = Array.isArray(err.fields)
@@ -113,7 +107,6 @@ export function adminClient(): SupabaseClient {
   });
 }
 
-/** Returns the caller's user id from the bearer token, or null when unauthenticated. */
 export async function requireUser(req: Request, admin: SupabaseClient): Promise<string | null> {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return null;
@@ -127,7 +120,6 @@ export const num = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** Reads a Bitcall Money object { amount, currency }. Returns null when the shape is not a money object. */
 export function money(v: any): { amount: number; currency: string } | null {
   if (v && typeof v === "object" && "amount" in v) {
     return { amount: Number(v.amount), currency: String(v.currency ?? "").toUpperCase() };
@@ -136,7 +128,6 @@ export function money(v: any): { amount: number; currency: string } | null {
   return null;
 }
 
-/** Walks every page of a Bitcall list endpoint. Stops on a short page. */
 export async function listAll(path: string, query: Record<string, string | number>, maxPages = 10): Promise<any[]> {
   const out: any[] = [];
   for (let page = 1; page <= maxPages; page++) {
@@ -146,4 +137,34 @@ export async function listAll(path: string, query: Record<string, string | numbe
     if (arr.length < 200) break;
   }
   return out;
+}
+
+/**
+ * Refunds a Bitcall order through bitcall_refund_order and checks the result.
+ * Any failure (RPC error, false result, exception) is written to app_error_logs for admin review.
+ * Never throws. Returns true only when the refund RPC confirmed it.
+ */
+export async function refundOrLog(
+  admin: SupabaseClient, orderId: string, reason: string, service: "esim" | "hlr", userId?: string,
+): Promise<boolean> {
+  let detail = "";
+  try {
+    const { data, error } = await admin.rpc("bitcall_refund_order", { p_order_id: orderId, p_reason: reason });
+    if (!error && data === true) return true;
+    detail = error ? `rpc error: ${error.message}` : `rpc returned ${JSON.stringify(data)}`;
+  } catch (e) {
+    detail = `exception: ${String((e as any)?.message ?? e)}`;
+  }
+  console.error("bitcall refund failed", service, orderId, detail);
+  try {
+    await admin.from("app_error_logs").insert({
+      user_id: userId ?? null,
+      category: "BITCALL_REFUND",
+      error_title: `تعذّر استرداد طلب ${service === "esim" ? "eSIM" : "HLR"} (مراجعة يدوية)`,
+      error_detail: `order ${orderId} reason ${reason}: ${detail}`.slice(0, 900),
+    });
+  } catch (e) {
+    console.error("app_error_logs insert failed", String((e as any)?.message ?? e));
+  }
+  return false;
 }

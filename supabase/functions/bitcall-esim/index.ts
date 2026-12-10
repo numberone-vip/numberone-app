@@ -1,27 +1,20 @@
-
 // deno-lint-ignore-file no-explicit-any
-// Travel eSIM via Bitcall (https://docs.bitcall.io/docs/products/esim).
-// Actions: plans | buy | status. Every response is HTTP 200 with { ok, code?, detail?, ... }
-// so the app decodes one shape. Upstream failures keep their real Bitcall code and fields.
+// Travel eSIM via Bitcall. Actions: plans | buy | status. Every response is HTTP 200 with { ok, code?, ... }.
 import {
   adminClient, bitcallRequest, BitcallDefiniteError, BitcallUnknownOutcomeError,
-  CORS, json, listAll, money, num, requireUser,
+  CORS, json, listAll, money, num, refundOrLog, requireUser,
 } from "../_shared/bitcall.ts";
 import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 
 const TIMEOUT_MS = 20_000;
-// Price tolerance: a live increase up to this share of the price shown is absorbed by the server (no refusal).
-// Larger increases are refused and refunded. Set PRICE_TOLERANCE_PCT to change it (default 10).
 const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
-function isAbnormalIncrease(newPrice, oldPrice) {
+function isAbnormalIncrease(newPrice: number, oldPrice: number) {
   return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
 }
-const PLAN_ID_RE = /^pln_[A-Za-z0-9_-]{20,128}$/; // from the createEsimOrder schema
+const PLAN_ID_RE = /^pln_[A-Za-z0-9_-]{20,128}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ORDERS = "bitcall_service_orders";
 
-// UI region key -> how the catalog identifies it.
-// Countries are matched against GET /v1/esim/countries (code + name); regions against GET /v1/esim/regions (name).
 const COUNTRY_KEYS: Record<string, { codes: string[]; names: string[] }> = {
   "Turkey": { codes: ["TR"], names: ["turkey", "türkiye", "turkiye"] },
   "UAE": { codes: ["AE"], names: ["united arab emirates", "uae"] },
@@ -38,12 +31,8 @@ class ApiFail extends Error {
   }
 }
 
-// ------------------------------------------------------------ catalog ----
-
-// Small in-memory cache per function instance: catalog resolution is slow and changes rarely.
 let resolvedCache: { at: number; map: Record<string, { query: string; countryCodes?: string[] }> } | null = null;
 
-/** Returns, for each UI key, the exact `region` query value the plans endpoint accepts. */
 async function resolveRegionQueries(): Promise<Record<string, { query: string; countryCodes?: string[] }>> {
   if (resolvedCache && Date.now() - resolvedCache.at < 10 * 60_000) return resolvedCache.map;
 
@@ -99,7 +88,6 @@ async function listPlans(admin: any, regionKey: string) {
 
   const fx = await getEurUsdRate(admin);
   const raw = await listAll("/v1/esim/plans", { region: target.query, sort: "price_asc" });
-  // Provider cost -> USD at the live rate -> central sell formula (SQL), in one batch.
   const costs = raw.map((p: any) => {
     const m = money(p.price);
     if (!m || !Number.isFinite(m.amount)) throw new ApiFail("PLAN_PRICE_INVALID", "price is not a Money object");
@@ -113,10 +101,7 @@ async function listPlans(admin: any, regionKey: string) {
   return filtered.filter((p) => p.planId);
 }
 
-// ---------------------------------------------------- provider orders ----
-
 function parseSmdpAddress(activationCode: string): string | null {
-  // Format from the docs: LPA:1$<SM-DP+ address>$<matching id>
   const parts = activationCode.split("$");
   return activationCode.startsWith("LPA:1$") && parts[1] ? parts[1] : null;
 }
@@ -124,7 +109,7 @@ function parseSmdpAddress(activationCode: string): string | null {
 type Settlement =
   | { state: "delivered"; orderId: string; iccid: string; activationCode: string; smdpAddress: string | null; appleInstallUrl: string | null }
   | { state: "provisioning"; orderId: string; status: string }
-  | { state: "failed"; orderId: string; status: string }
+  | { state: "failed"; orderId: string; status: string; refunded?: boolean }
   | { state: "review"; orderId: string; status: string };
 
 async function resolveProviderOrder(providerOrderId: string): Promise<Settlement> {
@@ -134,7 +119,6 @@ async function resolveProviderOrder(providerOrderId: string): Promise<Settlement
   if (status === "delivered" || status === "partially_delivered") {
     const esim = Array.isArray(o.esims) ? o.esims[0] : undefined;
     if (esim?.iccid) {
-      // The order response may already carry the credential; the profile endpoint is the documented source.
       let activationCode = String(esim.activationCode ?? "");
       let appleInstallUrl: string | null = null;
       if (!activationCode) {
@@ -170,7 +154,6 @@ async function pollUntilSettled(providerOrderId: string, budgetMs = 25_000): Pro
   }
 }
 
-/** Finds an order created by an earlier attempt that never recorded its id. Matches on planId and time. */
 async function findRecentProviderOrder(planId: string, sinceMs: number): Promise<string | null> {
   const items = await bitcallRequest<any[]>("GET", "/v1/esim/orders", { query: { pageSize: 50 }, timeoutMs: TIMEOUT_MS });
   const list = Array.isArray(items) ? items : [];
@@ -178,14 +161,12 @@ async function findRecentProviderOrder(planId: string, sinceMs: number): Promise
   return hit ? String(hit.orderId ?? hit.id) : null;
 }
 
-// --------------------------------------------------------- our state ----
-
-async function applySettlement(admin: any, orderRowId: string, s: Settlement) {
+async function applySettlement(admin: any, orderRowId: string, s: Settlement, userId: string) {
   const now = new Date().toISOString();
   if (s.state === "delivered") {
     await admin.from(ORDERS).update({ status: "delivered", updated_at: now }).eq("id", orderRowId);
   } else if (s.state === "failed") {
-    await admin.rpc("bitcall_refund_order", { p_order_id: orderRowId, p_reason: `esim ${s.status}` });
+    s.refunded = await refundOrLog(admin, orderRowId, `esim ${s.status}`, "esim", userId);
   } else if (s.state === "review") {
     await admin.from(ORDERS).update({ status: "unknown", updated_at: now }).eq("id", orderRowId);
   } else {
@@ -205,13 +186,10 @@ function toResponse(orderRowId: string, s: Settlement) {
     case "review":
       return { ok: true, status: "review", orderId: orderRowId };
     case "failed":
-      return { ok: false, code: "ORDER_FAILED", orderId: orderRowId, status: "refunded" };
+      return { ok: false, code: "ORDER_FAILED", orderId: orderRowId, status: s.refunded === false ? "refund_pending" : "refunded" };
   }
 }
 
-// ------------------------------------------------------------ handlers ----
-
-/** Maps a Bitcall refusal to the code the app shows. Provider balance is our problem, not the user's. */
 function mapProviderRefusal(e: BitcallDefiniteError): string {
   if (e.code === "INSUFFICIENT_BALANCE") return "PROVIDER_FUNDS";
   if (e.code === "PRODUCT_UNAVAILABLE") return "PRODUCT_UNAVAILABLE";
@@ -227,7 +205,6 @@ async function handleBuy(admin: any, userId: string, body: any) {
     throw new ApiFail("VALIDATION_ERROR", "planId / region / requestKey / expectedPriceUsdt");
   }
 
-  // Price is read from the provider now, never trusted from the client.
   const plan = (await listPlans(admin, region)).find((p) => p.planId === planId);
   if (!plan) return json({ ok: false, code: "PLAN_NOT_FOUND" });
   if (isAbnormalIncrease(plan.priceUsdt, expected)) {
@@ -252,26 +229,23 @@ async function handleBuy(admin: any, userId: string, body: any) {
 
   if (!providerId) {
     if (row.o_status === "unknown") {
-      // A previous attempt timed out: reconcile only, never resend the purchase.
       providerId = await findRecentProviderOrder(planId, sinceMs);
       if (!providerId) return json({ ok: true, status: "pending_verification", orderId: rowId });
     } else {
-      // Debited but never placed (or placed by a crashed attempt): reconcile, then place once.
       providerId = await findRecentProviderOrder(planId, sinceMs);
       if (!providerId) {
-        // Live re-check at execution: the price must still equal the debited price before anything is bought.
         const live = (await listPlans(admin, region)).find((p) => p.planId === planId);
         if (!live || isAbnormalIncrease(live.priceUsdt, plan.priceUsdt)) {
-          await admin.rpc("bitcall_refund_order", { p_order_id: rowId, p_reason: "PRICE_CHANGED" });
-          return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: live?.priceUsdt ?? null, orderId: rowId, status: "refunded" });
+          const refunded = await refundOrLog(admin, rowId, "PRICE_CHANGED", "esim", userId);
+          return json({ ok: false, code: "PRICE_CHANGED", newPriceUsdt: live?.priceUsdt ?? null, orderId: rowId, status: refunded ? "refunded" : "refund_pending" });
         }
         try {
           const created = await bitcallRequest<any>("POST", "/v1/esim/orders", { body: { planId }, timeoutMs: TIMEOUT_MS });
           providerId = String(created.orderId);
         } catch (e) {
           if (e instanceof BitcallDefiniteError) {
-            await admin.rpc("bitcall_refund_order", { p_order_id: rowId, p_reason: e.code });
-            return json({ ok: false, code: mapProviderRefusal(e), detail: e.describe(), orderId: rowId, status: "refunded" });
+            const refunded = await refundOrLog(admin, rowId, e.code, "esim", userId);
+            return json({ ok: false, code: mapProviderRefusal(e), detail: e.describe(), orderId: rowId, status: refunded ? "refunded" : "refund_pending" });
           }
           if (e instanceof BitcallUnknownOutcomeError) {
             await admin.from(ORDERS).update({ status: "unknown", updated_at: new Date().toISOString() }).eq("id", rowId);
@@ -287,7 +261,7 @@ async function handleBuy(admin: any, userId: string, body: any) {
   }
 
   const settlement = await pollUntilSettled(providerId!);
-  await applySettlement(admin, rowId, settlement);
+  await applySettlement(admin, rowId, settlement, userId);
   return json(toResponse(rowId, settlement));
 }
 
@@ -301,11 +275,9 @@ async function handleStatus(admin: any, userId: string, body: any) {
   if (!row.provider_order_id) return json({ ok: true, status: "pending_verification", orderId });
 
   const s = await pollUntilSettled(row.provider_order_id, 10_000);
-  await applySettlement(admin, orderId, s);
+  await applySettlement(admin, orderId, s, userId);
   return json(toResponse(orderId, s));
 }
-
-// ----------------------------------------------------------------- serve ----
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -343,7 +315,6 @@ Deno.serve(async (req) => {
     if (e instanceof PricingError) return json({ ok: false, code: e.code, detail: e.detail });
     if (e instanceof BitcallDefiniteError) return json({ ok: false, code: mapProviderRefusal(e), detail: e.describe() });
     if (e instanceof BitcallUnknownOutcomeError) return json({ ok: false, code: "PROVIDER_TIMEOUT", detail: e.message });
-    // Never log activation codes or secrets.
     console.error("bitcall-esim failed:", (e as Error)?.name, (e as Error)?.message);
     return json({ ok: false, code: "INTERNAL_ERROR", detail: String((e as any)?.message ?? e) });
   }
