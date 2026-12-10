@@ -539,29 +539,6 @@ private fun ActiveProxyCard(order: ProxyOrder, flag: String, onCopy: (String, St
         FieldCopyRow(tr("Port SOCKS5"), order.portSocks5.toString()) { onCopy("Port SOCKS5", order.portSocks5.toString()) }
         FieldCopyRow(tr("اسم المستخدم"), order.username) { onCopy(tr("اسم المستخدم"), order.username) }
         FieldCopyRow(tr("كلمة المرور"), order.password) { onCopy(tr("كلمة المرور"), order.password) }
-            FieldCopyRow(tr("رابط SOCKS5 جاهز"), order.socks5Line()) { onCopy(tr("رابط SOCKS5 جاهز"), order.socks5Line()) }
-            FieldCopyRow(tr("رابط HTTP جاهز"), order.httpLine()) { onCopy(tr("رابط HTTP جاهز"), order.httpLine()) }
-            OutlinedButton(
-                onClick = {
-                    val allText = buildString {
-                        appendLine("IP: " + order.ip)
-                        appendLine("HTTP Port: " + order.portHttp)
-                        appendLine("SOCKS5 Port: " + order.portSocks5)
-                        appendLine("Username: " + order.username)
-                        appendLine("Password: " + order.password)
-                        appendLine("SOCKS5 URL: " + order.socks5Line())
-                        append("HTTP URL: " + order.httpLine())
-                    }
-                    onCopy(tr("كل بيانات البروكسي"), allText)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, NoGoldBorder),
-                shape = PillShape,
-            ) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = NoGold, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(tr("نسخ كل البيانات بضغطة واحدة"), color = NoGold, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-            }
     }
 }
 
