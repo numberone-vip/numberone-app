@@ -1,15 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-const ALLOWED_CATEGORIES = new Set([
-  "FATAL_CRASH",
-  "SELF_HEAL",
-  "PUSH_REG_ERR",
-  "INBOUND_SVC",
-  "INBOUND_RING",
-  "INBOUND_ANSWER",
-  "BITCALL_ORDER",
-  "BITCALL_URGENT",
-]);
+// Number One: Arabic admin alerts for Telegram.
+// Callers: Postgres triggers (via private.dispatch_telegram_alert) and pg_cron jobs.
+// Rate limiting lives in the database (per-event cooldown + global cap); this function only formats and delivers.
+
+const TELEGRAM_API = "https://api.telegram.org";
+const TELEGRAM_MAX = 3900;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,13 +13,33 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST,OPTIONS",
 };
 
+// Diagnostics, not errors. Must match the list in private.notify_admin_telegram_on_app_error_log().
+const IGNORED_CATEGORIES = new Set(["PUSH_REG_OK", "SELF_HEAL", "INBOUND_BOOT", "INBOUND_SIP", "INBOUND_NET"]);
+
+const CATEGORY_LABELS: Record<string, string> = {
+  FATAL_CRASH: "انهيار التطبيق",
+  PUSH_REG_ERR: "فشل تسجيل الإشعارات",
+  INBOUND_SVC: "خدمة المكالمات الواردة",
+  INBOUND_INVITE: "دعوة مكالمة واردة",
+  INBOUND_RING: "رنين المكالمة الواردة",
+  INBOUND_ANSWER: "الرد على المكالمة الواردة",
+  OUTBOUND_SIP_FAIL: "فشل مكالمة صادرة",
+  CALL_REDIRECT: "تحويل المكالمة",
+  BITCALL_ORDER: "طلب Bitcall",
+  BITCALL_URGENT: "طلب Bitcall عاجل",
+};
+
+const PROVIDER_NAMES: Record<string, string> = {
+  telnyx: "Telnyx",
+  fivesim: "5sim",
+  "5sim": "5sim",
+  bitcall: "Bitcall",
+};
+
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: {
-      ...corsHeaders,
-      "Content-Type": "application/json",
-    },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
@@ -36,16 +52,179 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function clean(value: unknown, max = 1200): string {
+// ---------- privacy: customer phone numbers never reach Telegram ----------
+const PHONE_WITH_PLUS = /\+\d[\d\s().-]{7,}\d/g;
+const PHONE_DIGITS = /\b\d{9,15}\b/g;
+const MASK = "[رقم مخفي]";
+
+function maskPhones(text: string): string {
+  return text.replace(PHONE_WITH_PLUS, MASK).replace(PHONE_DIGITS, MASK);
+}
+
+// Keeps only the dialing prefix and the last two digits: +963991234567 -> +9639•••••67
+function maskNumber(value: unknown): string {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length < 7) return digits ? "••••" : "غير متوفر";
+  return "+" + digits.slice(0, 4) + "•".repeat(digits.length - 6) + digits.slice(-2);
+}
+
+function clean(value: unknown, max = 600): string {
   if (value === null || value === undefined) return "غير متوفر";
-  const result = String(value).trim();
-  return result.length > max ? result.slice(0, max) + "…" : result || "غير متوفر";
+  const text = maskPhones(String(value).trim());
+  if (!text) return "غير متوفر";
+  return text.length > max ? text.slice(0, max) + "…" : text;
+}
+
+function damascusTime(value?: unknown): string {
+  const d = value ? new Date(String(value)) : new Date();
+  const date = Number.isNaN(d.getTime()) ? new Date() : d;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Damascus",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const p = (t: string) => parts.find((x) => x.type === t)?.value ?? "";
+  return `${p("year")}-${p("month")}-${p("day")} ${p("hour")}:${p("minute")} (دمشق)`;
+}
+
+function usdt(value: unknown, unit = "USDT"): string {
+  const n = Number(value);
+  return Number.isFinite(n) ? `${n.toFixed(2)} ${unit}` : "غير متوفر";
+}
+
+function providerName(raw: unknown): string {
+  const key = String(raw ?? "").trim().toLowerCase();
+  return PROVIDER_NAMES[key] ?? (String(raw ?? "").trim() || "غير معروف");
+}
+
+const LINE = "━━━━━━━━━━━━━━━";
+
+// ---------- message builders (plain text: no parse_mode, so no injection or escaping problems) ----------
+function appErrorMessage(record: any): string | null {
+  const category = String(record?.category ?? "UNKNOWN").trim();
+  if (IGNORED_CATEGORIES.has(category)) return null;
+  const label = CATEGORY_LABELS[category];
+  const critical = category === "FATAL_CRASH";
+  return [
+    critical ? "🚨 انهيار في التطبيق" : "⚠️ خطأ جديد في الصندوق الأسود",
+    LINE,
+    `🏷️ الفئة: ${category}${label ? ` (${label})` : ""}`,
+    `❗ الخطأ: ${clean(record?.error_title, 250)}`,
+    `📝 التفاصيل: ${clean(record?.error_detail, 1200)}`,
+    `👤 المستخدم: ${clean(record?.user_email, 120)}`,
+    `📱 الإصدار: ${clean(record?.app_version, 40)}`,
+    `🕒 الوقت: ${damascusTime(record?.created_at)}`,
+  ].join("\n");
+}
+
+function providerHealthMessage(p: any): string {
+  const status = String(p?.status ?? "").toLowerCase();
+  const previous = p?.previous_status ? String(p.previous_status).toLowerCase() : "";
+  const name = providerName(p?.provider);
+  const statusAr: Record<string, string> = { up: "تعمل بشكل طبيعي ✅", down: "متوقفة 🔴", degraded: "بطيئة أو غير مستقرة 🟠" };
+  const recovered = status === "up" && previous !== "" && previous !== "up";
+  const title = recovered
+    ? `🟢 عاد المزوّد ${name} للعمل`
+    : status === "down"
+    ? `🔴 تعطّل المزوّد ${name}`
+    : `🟠 مشكلة في المزوّد ${name}`;
+  const lines = [
+    title,
+    LINE,
+    `🏢 المزوّد: ${name}`,
+    `📡 الحالة: ${statusAr[status] ?? clean(p?.status, 40)}`,
+  ];
+  if (previous) lines.push(`↩️ الحالة السابقة: ${statusAr[previous] ?? clean(previous, 40)}`);
+  if (p?.latency_ms !== null && p?.latency_ms !== undefined) lines.push(`⏱️ زمن الاستجابة: ${Number(p.latency_ms)} مللي ثانية`);
+  if (!recovered && p?.error) lines.push(`🧾 السبب: ${clean(p.error, 400)}`);
+  lines.push(`🕒 الوقت: ${damascusTime(p?.changed_at ?? p?.checked_at)}`);
+  return lines.join("\n");
+}
+
+function providerBalanceMessage(p: any): string {
+  const name = providerName(p?.provider);
+  const currency = String(p?.currency ?? "USD");
+  const threshold = Number(p?.threshold ?? 10);
+  const balance = Number(p?.balance);
+  const critical = Number.isFinite(balance) && balance < threshold / 2;
+  return [
+    `${critical ? "🚨" : "💸"} رصيد المزوّد ${name} منخفض`,
+    LINE,
+    `🏢 المزوّد: ${name}`,
+    `💰 الرصيد الحالي: ${usdt(balance, currency)}`,
+    `🎯 حدّ التنبيه: ${usdt(threshold, currency)}`,
+    `➕ الإجراء: اشحن حساب المزوّد قبل نفاد الرصيد حتى لا تتوقف الخدمة.`,
+    `🔁 لن يتكرر هذا التنبيه قبل ${Number(p?.cooldown_hours ?? 12)} ساعة.`,
+    `🕒 الوقت: ${damascusTime(p?.alert_at)}`,
+  ].join("\n");
+}
+
+// The database already builds the Arabic text for Bitcall orders; only the free-text reason line is masked.
+function bitcallOrderMessage(p: any): string {
+  const raw = typeof p?.text === "string" ? p.text : "";
+  if (!raw) {
+    const r = p?.record ?? {};
+    return [
+      p?.urgent ? "🚨 طلب Bitcall يحتاج انتباهاً" : "📦 تحديث طلب Bitcall",
+      LINE,
+      `📦 رقم الطلب: ${clean(r.id, 80)}`,
+      `🧩 الحالة: ${clean(r.status, 40)}`,
+      `💰 المبلغ: ${usdt(r.amount)}`,
+    ].join("\n");
+  }
+  return raw
+    .split("\n")
+    .map((line) => (line.startsWith("السبب:") ? "السبب: " + clean(line.slice(6), 300) : line))
+    .join("\n");
+}
+
+function bitcallZeroPriceMessage(p: any): string {
+  return [
+    "🚨 مكالمة Bitcall بسعر صفر",
+    LINE,
+    "🏢 المزوّد: Bitcall",
+    `🆔 مرجع المكالمة: ${clean(p?.call_ref, 80)}`,
+    `🌍 الوجهة: ${maskNumber(p?.destination)}`,
+    `💱 سعر الدقيقة: ${usdt(p?.rate_per_min)}`,
+    `🏭 تكلفة المزوّد: ${usdt(p?.provider_cost)}`,
+    `⏳ المدة المحاسَبة: ${Number(p?.billable_seconds ?? 0)} ثانية`,
+    `💰 المبلغ المحاسَب: ${usdt(p?.billed_usdt)}`,
+    "🔧 الإجراء: راجع تسعير هذه الوجهة، فالمكالمة اكتملت دون خصم من العميل.",
+    `🕒 الوقت: ${damascusTime(p?.created_at)}`,
+  ].join("\n");
+}
+
+function buildMessage(payload: any): { text: string | null; reason?: string } {
+  switch (payload?.type) {
+    case "APP_ERROR":
+      return { text: appErrorMessage(payload?.record ?? {}), reason: "category_ignored" };
+    case "INSERT": // legacy shape sent by the old database webhook
+      if (payload?.schema === "public" && payload?.table === "app_error_logs") {
+        return { text: appErrorMessage(payload?.record ?? {}), reason: "category_ignored" };
+      }
+      return { text: null, reason: "wrong_event" };
+    case "PROVIDER_HEALTH":
+      return { text: providerHealthMessage(payload) };
+    case "PROVIDER_BALANCE":
+      return { text: providerBalanceMessage(payload) };
+    case "BITCALL_ORDER":
+    case "BITCALL_URGENT":
+      return { text: bitcallOrderMessage(payload) };
+    case "BITCALL_ZERO_PRICE":
+      return { text: bitcallZeroPriceMessage(payload) };
+    case "TEST":
+      return { text: `✅ اختبار الاتصال\n${LINE}\nبوت تنبيهات Number One يعمل بشكل سليم.\n🕒 ${damascusTime()}` };
+    default:
+      return { text: null, reason: "unknown_type" };
+  }
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
-  }
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
   const expectedSecret = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
@@ -68,47 +247,22 @@ Deno.serve(async (req: Request) => {
     return json(400, { error: "invalid_json" });
   }
 
-  if (payload?.type !== "INSERT" || payload?.schema !== "public" || payload?.table !== "app_error_logs") {
-    return json(200, { ignored: true, reason: "wrong_event" });
-  }
-
-  const record = payload?.record ?? {};
-  const category = clean(record.category, 100);
-  if (!ALLOWED_CATEGORIES.has(category)) {
-    return json(200, { ignored: true, reason: "category_not_allowed" });
-  }
-
-  const message = [
-    "🚨 Number One — تنبيه خطأ مهم",
-    "",
-    `Category: ${category}`,
-    `Error: ${clean(record.error_title)}`,
-    `Details: ${clean(record.error_detail, 1400)}`,
-    `User: ${clean(record.user_email, 250)}`,
-  ].join("\n");
-
-  const text = message.slice(0, 3900);
+  const built = buildMessage(payload);
+  if (!built.text) return json(200, { ignored: true, reason: built.reason ?? "nothing_to_send" });
+  const text = built.text.slice(0, TELEGRAM_MAX);
 
   try {
-    const telegramResponse = await fetch(
-      `https://telegram.org{botToken}/sendMessage`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text,
-          disable_web_page_preview: true,
-        }),
-        signal: AbortSignal.timeout(10000),
-      },
-    );
-
-    if (!telegramResponse.ok) {
-      console.error("Telegram delivery failed", { status: telegramResponse.status });
-      return json(502, { error: "telegram_delivery_failed" });
+    const response = await fetch(`${TELEGRAM_API}/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) {
+      console.error("Telegram delivery failed", { status: response.status });
+      return json(502, { error: "telegram_delivery_failed", status: response.status });
     }
-    return json(200, { success: true, category });
+    return json(200, { success: true, type: payload?.type });
   } catch (error) {
     console.error("Telegram request failed", String(error));
     return json(502, { error: "telegram_request_failed" });
