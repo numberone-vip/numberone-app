@@ -58,6 +58,19 @@ const LIMITED_ACTIONS = new Set([
   "buy_rent"
 ]);
 const LIMIT_PER_MINUTE = 12;
+// Public catalogue actions need no session; they get a per-IP limit instead.
+const ANON_LIMIT_PER_MINUTE = 30;
+const anonHits = new Map();
+function anonRateOk(request) {
+  const ip = request.headers.get("cf-connecting-ip") ?? (request.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  const now = Date.now();
+  const hits = (anonHits.get(ip) ?? []).filter((t) => now - t < 60_000);
+  if (hits.length >= ANON_LIMIT_PER_MINUTE) { anonHits.set(ip, hits); return false; }
+  hits.push(now);
+  anonHits.set(ip, hits);
+  if (anonHits.size > 5000) anonHits.clear();
+  return true;
+}
 // Short-lived cache for read-only catalogue data (5 minutes). Quotes and purchases never use it,
 // so a charged price always comes from a live 5SIM price check.
 const CACHE_TTL_MS = 5 * 60_000;
@@ -671,7 +684,18 @@ Deno.serve(async (request)=>{
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
       throw new HttpError("Supabase Edge Function secrets are incomplete", 503);
     }
-    const { user, admin, userClient } = await requireUser(request);
+    const PUBLIC_ACTIONS = new Set(["countries", "prices", "products", "catalog", "quote", "rent_countries", "rent_catalog"]);
+    const peekBody = await request.clone().json().catch(() => ({}));
+    const isPublicAction = PUBLIC_ACTIONS.has(String(peekBody?.action ?? ""));
+    let user = null;
+    let admin;
+    let userClient = null;
+    if (isPublicAction) {
+      if (!anonRateOk(request)) throw new HttpError("عدد كبير من الطلبات، يرجى الانتظار دقيقة واحدة.", 429);
+      admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    } else {
+      ({ user, admin, userClient } = await requireUser(request));
+    }
     // The existing fivesim-api deployment already reads the 5SIM token from the
     // server-side FIVESIM_API_KEY secret. Keep this compatibility; never fetch it
     // through a client-callable database RPC or ship it to Android.
@@ -679,7 +703,7 @@ Deno.serve(async (request)=>{
     const body = await request.json();
     const action = requiredString(body.action, "action");
     // Abuse guard for actions that call 5SIM upstream.
-    if (LIMITED_ACTIONS.has(action) && !await withinBudget(admin, user.id)) {
+    if (LIMITED_ACTIONS.has(action) && !isPublicAction && !await withinBudget(admin, user.id)) {
       throw new HttpError("عدد كبير من الطلبات، يرجى الانتظار دقيقة واحدة.", 429);
     }
     // 5SIM is activation-only in Number One. All hosting/rental endpoints are
