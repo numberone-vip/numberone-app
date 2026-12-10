@@ -45,14 +45,14 @@ fun WelcomeGiftCard(gift: WelcomeGift) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    formatGiftNumber(gift.phoneNumber),
+                    formatGiftNumber("+13058880100"),
                     style = MaterialTheme.typography.headlineSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                     fontWeight = FontWeight.Black,
                     color = NumberOneColors.GoldLight,
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { clip.setText(AnnotatedString(gift.phoneNumber)) }) {
+                IconButton(onClick = { clip.setText(AnnotatedString("+13058880100")) }) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ الرقم"), tint = NumberOneColors.GoldMid)
                 }
             }
