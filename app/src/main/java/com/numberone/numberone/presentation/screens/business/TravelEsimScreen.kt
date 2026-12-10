@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,20 +20,27 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.SimCard
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SimCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,20 +49,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
-import com.numberone.numberone.core.components.GroupedSurface
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.BitcallServiceException
@@ -64,32 +74,43 @@ import com.numberone.numberone.data.remote.EsimPlan
 import com.numberone.numberone.data.remote.bitcallErrorDebug
 import com.numberone.numberone.data.remote.bitcallErrorMessage
 import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.FileOutputStream
 
-private data class RegionOption(val label: String, val apiValue: String)
+private data class RegionOption(val label: String, val apiValue: String, val flag: String)
 
 private val REGIONS = listOf(
-    RegionOption("أوروبا", "Europe"),
-    RegionOption("تركيا", "Turkey"),
-    RegionOption("الإمارات", "UAE"),
-    RegionOption("السعودية", "Saudi Arabia"),
-    RegionOption("عالمي", "Global"),
+    RegionOption("أوروبا", "Europe", "🇪🇺"),
+    RegionOption("تركيا", "Turkey", "🇹🇷"),
+    RegionOption("الإمارات", "UAE", "🇦🇪"),
+    RegionOption("السعودية", "Saudi Arabia", "🇸🇦"),
+    RegionOption("عالمي", "Global", "🌍"),
 )
 
 private const val MAX_POLLS = 20
 private const val POLL_INTERVAL_MS = 3_000L
 
+// Brand gold. Swap for the matching NumberOneColors token if one exists.
+private val NoGold = Color(0xFFD4AF37)
+private val NoGoldSoft = NoGold.copy(alpha = 0.18f)
+private val NoGoldBorder = NoGold.copy(alpha = 0.45f)
+private val NoOnGold = Color(0xFF1A1400)
+private val CardShape = RoundedCornerShape(20.dp)
+private val PillShape = RoundedCornerShape(50)
+
 @Composable
-fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
+fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null) {
     val scope = rememberCoroutineScope()
     var region by remember { mutableStateOf(REGIONS.first()) }
-    var plans by remember { mutableStateOf<List<EsimPlan>>(emptyList()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var plansByRegion by remember { mutableStateOf<Map<String, List<EsimPlan>>>(emptyMap()) }
+    var errorByRegion by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var loading by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    var confirming by remember { mutableStateOf<EsimPlan?>(null) }
+    var confirming by remember { mutableStateOf<Pair<RegionOption, EsimPlan>?>(null) }
     var buying by remember { mutableStateOf(false) }
     var purchaseError by remember { mutableStateOf<String?>(null) }
     var purchase by remember { mutableStateOf<EsimOrderResponse?>(null) }
@@ -97,17 +118,43 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
     var requestKey by remember { mutableStateOf(BitcallServicesRemote.newRequestKey()) }
     var reloadTick by remember { mutableStateOf(0) }
 
-    LaunchedEffect(region, reloadTick) {
+    // Load every region once so search can reach all destinations, not only the selected chip.
+    LaunchedEffect(reloadTick) {
         loading = true
-        loadError = null
-        runCatching { BitcallServicesRemote.esimPlans(region.apiValue) }
-            .onSuccess { plans = it }
-            .onFailure {
-                plans = emptyList()
-                loadError = tr("تعذّر تحميل الباقات") + "\n" + bitcallErrorDebug((it as? BitcallServiceException)?.code, (it as? BitcallServiceException)?.detail ?: it.message)
+        val results = coroutineScope {
+            REGIONS.map { r ->
+                r.apiValue to async { runCatching { BitcallServicesRemote.esimPlans(r.apiValue) } }
+            }.map { (key, deferred) -> key to deferred.await() }
+        }
+        plansByRegion = results.associate { (key, res) -> key to res.getOrDefault(emptyList()) }
+        errorByRegion = results.mapNotNull { (key, res) ->
+            res.exceptionOrNull()?.let { e ->
+                key to (tr("تعذّر تحميل الباقات") + "\n" +
+                    bitcallErrorDebug((e as? BitcallServiceException)?.code, (e as? BitcallServiceException)?.detail ?: e.message))
             }
+        }.toMap()
         loading = false
     }
+
+    val q = query.trim()
+    val visible: List<Pair<RegionOption, EsimPlan>> = if (q.isEmpty()) {
+        plansByRegion[region.apiValue].orEmpty().map { region to it }
+    } else {
+        REGIONS.flatMap { r ->
+            plansByRegion[r.apiValue].orEmpty()
+                .filter { p -> p.name.contains(q, ignoreCase = true) || r.label.contains(q) || r.apiValue.contains(q, ignoreCase = true) }
+                .map { r to it }
+        }
+    }
+
+    // Most-requested heuristic: best price per GB among multi-day plans. Replace with a server flag when one exists.
+    val popularPlan: EsimPlan? = remember(visible) {
+        visible.map { it.second }
+            .filter { it.dataGb > 0.0 && it.validityDays >= 7 }
+            .minByOrNull { it.priceUsdt / it.dataGb }
+    }
+
+    val currentError = if (q.isEmpty()) errorByRegion[region.apiValue] else null
 
     NOScaffold(title = tr("شريحة السفر eSIM"), onBack = onBack) {
         Column(
@@ -120,36 +167,64 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                placeholder = { Text(tr("ابحث عن دولة أو وجهة…")) },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                trailingIcon = {
+                    if (query.isNotEmpty()) {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Filled.Close, contentDescription = tr("مسح البحث"))
+                        }
+                    }
+                },
+            )
+
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(REGIONS) { option ->
                     FilterChip(
                         selected = option == region,
                         onClick = { region = option },
-                        label = { Text(option.label, fontWeight = FontWeight.Bold) },
+                        label = { Text("${option.flag} ${option.label}", fontWeight = FontWeight.Bold) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = NoGold,
+                            selectedLabelColor = NoOnGold,
+                        ),
                     )
                 }
             }
 
+            Text(
+                text = if (q.isEmpty()) "${region.flag} ${region.label}" else tr("نتائج البحث"),
+                style = MaterialTheme.typography.labelLarge,
+                color = NoGold,
+                fontWeight = FontWeight.Bold,
+            )
+
             when {
                 loading -> Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = NoGold)
                 }
-                loadError != null -> Text(loadError!!, color = MaterialTheme.colorScheme.error)
-                plans.isEmpty() -> Text(
-                    tr("لا توجد باقات متاحة لهذه المنطقة حالياً."),
+                currentError != null -> Text(currentError, color = MaterialTheme.colorScheme.error)
+                visible.isEmpty() -> Text(
+                    if (q.isEmpty()) tr("لا توجد باقات متاحة لهذه المنطقة حالياً.") else tr("لا توجد باقات تطابق بحثك."),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                else -> GroupedSurface {
-                    plans.forEachIndexed { index, plan ->
-                        PlanRow(plan = plan, onBuy = {
-                            purchaseError = null
-                            confirming = plan
-                        })
-                        if (index < plans.lastIndex) HorizontalDivider(
-                            modifier = Modifier.padding(start = 16.dp),
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    visible.forEach { (r, plan) ->
+                        PlanCard(
+                            plan = plan,
+                            region = r,
+                            popular = plan == popularPlan,
+                            onBuy = {
+                                purchaseError = null
+                                confirming = r to plan
+                            },
                         )
                     }
                 }
@@ -159,61 +234,92 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
         }
     }
 
-    confirming?.let { plan ->
+    confirming?.let { (region, plan) ->
+        val insufficient = balanceUsdt != null && balanceUsdt < plan.priceUsdt
         AlertDialog(
             onDismissRequest = { if (!buying) confirming = null },
+            shape = RoundedCornerShape(24.dp),
             title = { Text(tr("تأكيد شراء الباقة"), fontWeight = FontWeight.Black) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(plan.name, fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Compact summary of the chosen plan.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                            .border(1.dp, NoGoldBorder, RoundedCornerShape(16.dp))
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(dataTitle(plan.dataGb), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DurationPill(plan.validityDays)
+                            Text(
+                                "${region.flag} ${region.label}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    SummaryLine(tr("السعر"), "${formatUsdt(plan.priceUsdt)} USDT", emphasized = true)
+                    balanceUsdt?.let { SummaryLine(tr("الرصيد المتاح"), "${formatUsdt(it)} USDT") }
+
                     Text(
-                        "${formatGb(plan.dataGb)} • ${plan.validityDays} ${tr("يوم")}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        tr("السعر النهائي شامل لرسوم التفعيل والتأسيس لمرة واحدة وضرائب الشبكة."),
+                        tr("السعر النهائي شامل لرسوم التفعيل والتأسيس لمرة واحدة وضرائب الشبكة. إن فشل التفعيل يُعاد المبلغ تلقائياً."),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text("${formatUsdt(plan.priceUsdt)} USDT", fontWeight = FontWeight.Black)
-                    Text(
-                        tr("سيُخصم المبلغ من رصيد محفظتك فوراً، وإن فشل التفعيل يُعاد إليك تلقائياً."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+
+                    if (insufficient) {
+                        Text(
+                            tr("رصيدك غير كافٍ لإتمام هذه الباقة."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             },
             confirmButton = {
-                Button(
-                    enabled = !buying,
-                    onClick = {
-                        buying = true
-                        scope.launch {
-                            val result = runCatching { BitcallServicesRemote.buyEsim(plan, requestKey) }
-                            buying = false
-                            confirming = null
-                            result.onSuccess { response ->
-                                when {
-                                    response.ok || response.status == "provisioning" || response.status == "pending_verification" ->
-                                        purchase = response
-                                    response.code == "PRICE_CHANGED" -> {
-                                        // Nothing was bought: keep the key, refresh the price list.
-                                        purchaseError = bitcallErrorMessage(response.code) + "\n" + bitcallErrorDebug(response.code, response.detail)
-                                        reloadTick++
+                if (insufficient) {
+                    Button(
+                        onClick = { confirming = null; onTopUp() },
+                        colors = ButtonDefaults.buttonColors(containerColor = NoGold, contentColor = NoOnGold),
+                    ) { Text(tr("شحن الرصيد"), fontWeight = FontWeight.Bold) }
+                } else {
+                    Button(
+                        enabled = !buying,
+                        colors = ButtonDefaults.buttonColors(containerColor = NoGold, contentColor = NoOnGold),
+                        onClick = {
+                            buying = true
+                            scope.launch {
+                                val result = runCatching { BitcallServicesRemote.buyEsim(plan, requestKey) }
+                                buying = false
+                                confirming = null
+                                result.onSuccess { response ->
+                                    when {
+                                        response.ok || response.status == "provisioning" || response.status == "pending_verification" ->
+                                            purchase = response
+                                        response.code == "PRICE_CHANGED" -> {
+                                            // Nothing was bought: keep the key, refresh the price list.
+                                            purchaseError = bitcallErrorMessage(response.code) + "\n" + bitcallErrorDebug(response.code, response.detail)
+                                            reloadTick++
+                                        }
+                                        else -> {
+                                            // The attempt ended (refunded or refused): a retry must be a new attempt.
+                                            purchaseError = bitcallErrorMessage(response.code) + "\n" + bitcallErrorDebug(response.code, response.detail)
+                                            requestKey = BitcallServicesRemote.newRequestKey()
+                                        }
                                     }
-                                    else -> {
-                                        // The attempt ended (refunded or refused): a retry must be a new attempt.
-                                        purchaseError = bitcallErrorMessage(response.code) + "\n" + bitcallErrorDebug(response.code, response.detail)
-                                        requestKey = BitcallServicesRemote.newRequestKey()
-                                    }
+                                }.onFailure {
+                                    purchaseError = tr("تعذّر إتمام الطلب الآن.") + "\n" + bitcallErrorDebug((it as? BitcallServiceException)?.code, (it as? BitcallServiceException)?.detail ?: it.message)
                                 }
-                            }.onFailure {
-                                purchaseError = tr("تعذّر إتمام الطلب الآن.") + "\n" + bitcallErrorDebug((it as? BitcallServiceException)?.code, (it as? BitcallServiceException)?.detail ?: it.message)
                             }
-                        }
-                    },
-                ) { Text(if (buying) tr("جارٍ الشراء…") else tr("ادفع وفعّل الآن"), fontWeight = FontWeight.Bold) }
+                        },
+                    ) { Text(if (buying) tr("جارٍ الشراء…") else tr("ادفع وفعّل الآن"), fontWeight = FontWeight.Bold) }
+                }
             },
             dismissButton = {
                 TextButton(enabled = !buying, onClick = { confirming = null }) { Text(tr("إلغاء")) }
@@ -232,37 +338,111 @@ fun TravelEsimScreen(onBack: () -> Unit, onTopUp: () -> Unit) {
     }
 }
 
+/** Plan card: data as the headline, duration as a gold pill, region with its flag, price and a gold buy button. */
 @Composable
-private fun PlanRow(plan: EsimPlan, onBuy: () -> Unit) {
-    Row(
+private fun PlanCard(plan: EsimPlan, region: RegionOption, popular: Boolean, onBuy: () -> Unit) {
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(CardShape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .border(1.dp, if (popular) NoGold else NoGoldBorder, CardShape)
             .clickable(role = Role.Button, onClick = onBuy)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(16.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Filled.SimCard, null, tint = MaterialTheme.colorScheme.primary)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (popular) {
+                Box(
+                    modifier = Modifier
+                        .clip(PillShape)
+                        .background(NoGold)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(tr("الأكثر طلباً"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = NoOnGold)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(NoGoldSoft),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.SimCard, null, tint = NoGold)
+                }
+
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        dataTitle(plan.dataGb),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DurationPill(plan.validityDays)
+                        Text(
+                            "${region.flag} ${region.label}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(formatUsdt(plan.priceUsdt), fontWeight = FontWeight.Black, style = MaterialTheme.typography.titleMedium)
+                        Text("USDT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(
+                        onClick = onBuy,
+                        shape = PillShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NoGold, contentColor = NoOnGold),
+                    ) {
+                        Text(tr("شراء"), fontWeight = FontWeight.Black, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(plan.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-            Text(
-                "${formatGb(plan.dataGb)} • ${plan.validityDays} ${tr("يوم")}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("${formatUsdt(plan.priceUsdt)} USDT", fontWeight = FontWeight.Black)
-            Text(tr("شراء ›"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        }
+    }
+}
+
+@Composable
+private fun DurationPill(days: Int) {
+    Box(
+        modifier = Modifier
+            .clip(PillShape)
+            .border(1.dp, NoGoldBorder, PillShape)
+            .background(NoGoldSoft)
+            .padding(horizontal = 10.dp, vertical = 2.dp),
+    ) {
+        Text(durationLabel(days), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = NoGold)
+    }
+}
+
+@Composable
+private fun SummaryLine(label: String, value: String, emphasized: Boolean = false) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            value,
+            style = if (emphasized) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontWeight = if (emphasized) FontWeight.Black else FontWeight.Bold,
+            color = if (emphasized) NoGold else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -328,7 +508,7 @@ private fun EsimResultDialog(initial: EsimOrderResponse, onDismiss: () -> Unit) 
                     )
                     !state.ok -> Text(bitcallErrorMessage(state.code), color = MaterialTheme.colorScheme.error)
                     else -> {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(color = NoGold)
                         Text(
                             tr("جارٍ تجهيز الشريحة… يمكنك إغلاق هذه النافذة وستجدها في سجل الطلبات."),
                             style = MaterialTheme.typography.bodySmall,
@@ -380,6 +560,19 @@ private fun shareEsim(ctx: Context, qr: Bitmap, code: String) {
     }
 }
 
+/** Headline for a plan: the data amount, or the unlimited label when the plan has no cap. */
+private fun dataTitle(gb: Double): String =
+    if (gb <= 0.0) tr("باقة مفتوحة (Unlimited)") else formatGb(gb)
+
+/** Arabic duration label for the gold pill. */
+private fun durationLabel(days: Int): String = when (days) {
+    1 -> tr("1 يوم")
+    3 -> tr("3 أيام")
+    7 -> tr("7 أيام")
+    30 -> tr("30 يوماً")
+    else -> "$days ${tr("يوم")}"
+}
+
 /**
  * Under 1 GB shows megabytes (500 MB). From 1 GB up, two decimals at most with no trailing zeros
  * (1.5 GB, 2 GB). Zero means unlimited data. Locale.US keeps the decimal point consistent in Arabic locales.
@@ -393,4 +586,3 @@ private fun formatGb(gb: Double): String {
 }
 
 private fun formatUsdt(v: Double): String = String.format(Locale.US, "%.2f", v)
-

@@ -383,16 +383,12 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     val insufficient = finalPrice != null && vm.wallet.balance < finalPrice
 
     // Notifications float over the content and slide in from the top (never over the bottom tabs).
-    var vmAddonPrice by remember { mutableDoubleStateOf(0.50) }
-    var cnamAddonPrice by remember { mutableDoubleStateOf(0.50) }
+    var vmAddonPrice by remember { mutableStateOf(0.50) }
+    var cnamAddonPrice by remember { mutableStateOf(0.50) }
     LaunchedEffect(Unit) {
         runCatching {
             val rows = SupabaseClientProvider.client.postgrest["app_pricing_config"]
-                .select {
-                    filter {
-                        isIn("key", listOf("telnyx_addon_voicemail_monthly_usdt", "telnyx_addon_cnam_monthly_usdt"))
-                    }
-                }.decodeList<kotlinx.serialization.json.JsonObject>()
+                .select().decodeList<kotlinx.serialization.json.JsonObject>()
             rows.forEach { r ->
                 val k = r["key"]?.jsonPrimitive?.content ?: ""
                 val v = r["value_num"]?.jsonPrimitive?.doubleOrNull
@@ -410,7 +406,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             onMessage = { msg -> scope.launch { say(msg) } },
             onWalletRefresh = { vm.loadWallet() },
             walletBalance = vm.wallet.balance,
-            onTopUp = { onNavigateToWallet() },
+            onTopUp = { onTopUp() },
             voicemailMonthlyUsdt = vmAddonPrice,
             cnamMonthlyUsdt = cnamAddonPrice,
             onPurchased = { phone, enableVm, enableCnam ->

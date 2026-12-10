@@ -231,7 +231,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(BusinessRoutes.TRAVEL_ESIM) {
             TravelEsimScreen(
                 onBack = { navController.popBackStack() },
-                onTopUp = { navController.navigate(AppRoutes.WALLET) }
+                onTopUp = { navController.navigate(AppRoutes.WALLET) },
+                balanceUsdt = appViewModel.wallet.balance
             )
         }
         composable(BusinessRoutes.HLR_LOOKUP) {
