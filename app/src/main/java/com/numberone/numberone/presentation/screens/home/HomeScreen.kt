@@ -735,7 +735,14 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
                 tr("حالة الرقم والشبكة والتجوال لأي رقم دولي"),
                 Icons.Filled.ManageSearch,
                 { onNavigate(BusinessRoutes.HLR_LOOKUP) },
-                showDivider = false,
+                        showDivider = true,
+                    )
+                    ActionRow(
+                        "بروكسيات ثابتة (Static Proxy)",
+                        "عناوين IP سكنية ثابتة ومخصصة (HTTP & SOCKS5)",
+                        Icons.Filled.Public,
+                        { onNavigate(BusinessRoutes.STATIC_PROXY) },
+                        showDivider = false,
             )
         }
     }

@@ -47,6 +47,7 @@ import com.numberone.numberone.presentation.screens.support.SupportChatScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
 import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
+import com.numberone.numberone.presentation.screens.business.StaticProxyScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
@@ -239,6 +240,13 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             HlrLookupScreen(
                 onBack = { navController.popBackStack() },
                 onTopUp = { navController.navigate(AppRoutes.WALLET) }
+            )
+        }
+        composable(BusinessRoutes.STATIC_PROXY) {
+            StaticProxyScreen(
+                onBack = { navController.popBackStack() },
+                onTopUp = { navController.navigate(AppRoutes.WALLET) },
+                balanceUsdt = appViewModel.wallet.balance
             )
         }
         composable(AppRoutes.ADMIN) {
