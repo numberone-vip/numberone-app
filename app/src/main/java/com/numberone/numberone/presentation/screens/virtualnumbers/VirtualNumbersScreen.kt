@@ -63,6 +63,17 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import com.numberone.numberone.data.remote.SupabaseClientProvider
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -372,8 +383,67 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     val insufficient = finalPrice != null && vm.wallet.balance < finalPrice
 
     // Notifications float over the content and slide in from the top (never over the bottom tabs).
+    var vmAddonPrice by remember { mutableDoubleStateOf(0.50) }
+    var cnamAddonPrice by remember { mutableDoubleStateOf(0.50) }
+    LaunchedEffect(Unit) {
+        runCatching {
+            val rows = SupabaseClientProvider.client.postgrest["app_pricing_config"]
+                .select {
+                    filter {
+                        isIn("key", listOf("telnyx_addon_voicemail_monthly_usdt", "telnyx_addon_cnam_monthly_usdt"))
+                    }
+                }.decodeList<kotlinx.serialization.json.JsonObject>()
+            rows.forEach { r ->
+                val k = r["key"]?.jsonPrimitive?.content ?: ""
+                val v = r["value_num"]?.jsonPrimitive?.doubleOrNull
+                if (v != null && v >= 0.0) {
+                    if (k == "telnyx_addon_voicemail_monthly_usdt") vmAddonPrice = v
+                    if (k == "telnyx_addon_cnam_monthly_usdt") cnamAddonPrice = v
+                }
+            }
+        }
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
-    TelnyxPurchaseDialog(state = telnyxState, onMessage = { msg -> scope.launch { say(msg) } }, onWalletRefresh = { vm.loadWallet() })
+        TelnyxPurchaseDialog(
+            state = telnyxState,
+            onMessage = { msg -> scope.launch { say(msg) } },
+            onWalletRefresh = { vm.loadWallet() },
+            walletBalance = vm.wallet.balance,
+            onTopUp = { onNavigateToWallet() },
+            voicemailMonthlyUsdt = vmAddonPrice,
+            cnamMonthlyUsdt = cnamAddonPrice,
+            onPurchased = { phone, enableVm, enableCnam ->
+                scope.launch {
+                    if (enableVm) {
+                        runCatching {
+                            SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
+                                contentType(ContentType.Application.Json)
+                                setBody(buildJsonObject {
+                                    put("action", "toggle_feature")
+                                    put("phone_number", phone)
+                                    put("feature", "voicemail")
+                                    put("enabled", true)
+                                })
+                            }
+                        }
+                    }
+                    if (enableCnam) {
+                        runCatching {
+                            SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
+                                contentType(ContentType.Application.Json)
+                                setBody(buildJsonObject {
+                                    put("action", "toggle_feature")
+                                    put("phone_number", phone)
+                                    put("feature", "cnam")
+                                    put("enabled", true)
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+        )
     Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = { },
