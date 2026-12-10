@@ -11,7 +11,7 @@ object ErrorSanitizer {
 
     fun toArabicMessage(raw: String?, fallback: String = "تعذّر إتمام العملية، يرجى المحاولة مرة أخرى."): String {
         if (raw.isNullOrBlank()) return fallback
-        var clean = raw
+        var clean: String = raw
         for (marker in listOf("\nCode:", "Code:", "\nHint:", "Hint:", "\nDetails:", "Details:", "\nURL:", "URL:")) {
             clean = clean.substringBefore(marker)
         }
