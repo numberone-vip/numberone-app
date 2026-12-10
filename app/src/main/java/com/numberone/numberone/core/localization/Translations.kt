@@ -1182,9 +1182,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
     "تعذر تحميل بيانات الدفع، حاول مرة أخرى لاحقاً" to "Could not load payment details, please try again later",
     "مشاركة التطبيق" to "Share the app",
     "شارك Number One مع أصدقائك" to "Share Number One with your friends",
-    "Number One | المنصة المتكاملة للاتصالات والحلول الرقمية\n\nنضع بين يديك منظومة اتصالات متكاملة للأفراد وروّاد الأعمال بمعايير موثوقية عالية وشفافية تامة:\n— أرقام دولية دائمة خاصة (مع خيارات تحويل المكالمات، البريد الصوتي، وإظهار هوية المتصل).\n— بروكسيات سكنية ثابتة (Static IPv4 & ISP) بباقات مرنة وفحص فوري للاتصال.
-— مولّد عناوين دولية متطابقة جغرافياً (مجاناً بالكامل).
-— شرائح السفر الإلكترونية العالمية (Travel eSIM) وخدمة فحص بيانات الأرقام للشركات (HLR Lookup).\n— تفعيل فوري للتطبيقات ومكالمات دولية فائقة الوضوح إلى سوريا وكافة أنحاء العالم.\n— نظام محفظة رقمية متطور يدعم الشحن الفوري والآمن عبر شام كاش (ShamCash) و USDT.\n\nللوصول إلى المنصة وتحميل التطبيق الرسمي:" to "Try Number One: international numbers and app verification in minutes.",
+    "Number One | المنصة المتكاملة للاتصالات والحلول الرقمية\n\nنضع بين يديك منظومة اتصالات متكاملة للأفراد وروّاد الأعمال بمعايير موثوقية عالية وشفافية تامة:\n— أرقام دولية دائمة خاصة (مع خيارات تحويل المكالمات، البريد الصوتي، وإظهار هوية المتصل).\n— شرائح السفر الإلكترونية العالمية (Travel eSIM) وخدمة فحص بيانات الأرقام للشركات (HLR Lookup).\n— تفعيل فوري للتطبيقات ومكالمات دولية فائقة الوضوح إلى سوريا وكافة أنحاء العالم.\n— نظام محفظة رقمية متطور يدعم الشحن الفوري والآمن عبر شام كاش (ShamCash) و USDT.\n\nللوصول إلى المنصة وتحميل التطبيق الرسمي:" to "Try Number One: international numbers and app verification in minutes.",
     "مشاركة Number One" to "Share Number One",
     "أجرِ واستقبل مكالماتك الدولية ورسائلك النصية (SMS) بجودة صوت فائقة ووضوح تام في أي وقت ومن أي مكان." to "Make and receive international calls and text messages (SMS) with superb, crystal-clear audio, anytime and anywhere.",
     "أدخل بريدك الإلكتروني المسجّل وسنرسل إليك رابط إعادة التعيين." to "Enter your registered email and we will send you a reset link.",
