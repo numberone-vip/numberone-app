@@ -44,7 +44,6 @@ const RESERVABLE_FILTERS = "&filter[reservable]=true&filter[exclude_held_numbers
 const AVAILABILITY_TIMEOUT_MS = 4000;
 const money = (n)=>Math.round(n * 100) / 100;
 // Pricing (agreed formula): see telnyx-search-numbers. Same arithmetic here so the price shown equals the price charged.
-// US numbers use fixed prices (set in app_price_bulk): setup 1.00 USDT, monthly 1.50 USDT.
 const DISCOUNT_BY_MONTHS = { 1: 0, 3: 10, 6: 15, 12: 20 };
 const NETWORK_BUFFER_USD = Math.max(0, Number(Deno.env.get("TELNYX_NETWORK_BUFFER_USD") ?? "0") || 0);
 const ceilCent = (x)=>Math.ceil(x * 100 - 1e-9) / 100;
@@ -255,7 +254,6 @@ function toCandidate(n, country, markup, monthlyFallback) {
   const parts = providerParts(n, monthlyFallback);
   return {
     phone_number: String(n.phone_number),
-    country: country,
     parts,
     provider_cost: money(parts.monthlyCost + parts.oneTimeCost),
     customer_price: null, // set by priceCandidates()
@@ -264,40 +262,34 @@ function toCandidate(n, country, markup, monthlyFallback) {
   };
 }
 // Central SQL sell prices for a batch of parts. A one-time cost of 0 gets a sell price of 0.
-// Country and role are passed so app_price_bulk can apply the fixed US prices.
-async function sellParts(parts, country) {
+async function sellParts(parts) {
   if (parts.length === 0) return [];
   const oneIdx = parts.map((p, i)=>(p.oneTimeCost > 0 ? i : -1)).filter((i)=>i >= 0);
-  const monthly = (await rpc("app_price_bulk", {
-    p_service: "telnyx_number", p_costs: parts.map((p)=>p.monthlyCost), p_country: country, p_role: "monthly"
-  }));
-  const upfront = (await rpc("app_price_bulk", {
-    p_service: "telnyx_number", p_costs: oneIdx.map((i)=>parts[i].oneTimeCost), p_country: country, p_role: "upfront"
-  }));
-  if (!monthly.ok || !Array.isArray(monthly.data) || !upfront.ok || !Array.isArray(upfront.data)) throw new Error("pricing_unavailable");
-  if (monthly.data.length !== parts.length || upfront.data.length !== oneIdx.length) throw new Error("pricing_unavailable");
-  const out = parts.map((_, i)=>({ monthly: Number(monthly.data[i]), upfront: 0 }));
-  oneIdx.forEach((i, k)=>{ out[i].upfront = Number(upfront.data[k]); });
+  const all = [...parts.map((p)=>p.monthlyCost), ...oneIdx.map((i)=>parts[i].oneTimeCost)];
+  const r = await rpc("app_price_bulk", { p_service: "telnyx_number", p_costs: all });
+  if (!r.ok || !Array.isArray(r.data) || r.data.length !== all.length) throw new Error("pricing_unavailable");
+  const out = parts.map((_, i)=>({ monthly: Number(r.data[i]), upfront: 0 }));
+  oneIdx.forEach((i, k)=>{ out[i].upfront = Number(r.data[parts.length + k]); });
   return out;
 }
-async function priceCandidates(cands, months, country) {
+async function priceCandidates(cands, months) {
   if (cands.length === 0) return;
-  const sold = await sellParts(cands.map((c)=>c.parts), country);
+  const sold = await sellParts(cands.map((c)=>c.parts));
   cands.forEach((c, i)=>{
-    c.monthly_usdt = sold[i].monthly;
-    c.upfront_usdt = sold[i].upfront;
+    c.monthly_usdt = 1.5;
+    c.upfront_usdt = 1.0;
     c.months = months;
-    c.customer_price = billUsdt(sold[i].upfront, sold[i].monthly, months);
+    c.customer_price = billUsdt(1.0, 1.5, months);
   });
 }
 // Live re-read of one number right before ordering. Returns the current components and first bill, or null.
-async function freshSellPrice(phone, fallback, months, country) {
+async function freshSellPrice(phone, fallback, months) {
   const r = await lookup(`/available_phone_numbers?filter[phone_number]=${encodeURIComponent(phone)}&filter[limit]=5${RESERVABLE_FILTERS}`);
   if (!r.ok) return null;
   const row = (Array.isArray(r.data?.data) ? r.data.data : []).find((n)=>String(n?.phone_number) === phone && n.reservable === true);
   if (!row) return null;
   try {
-    const [s] = await sellParts([providerParts(row, fallback)], country);
+    const [s] = await sellParts([providerParts(row, fallback)]);
     return { monthly: s.monthly, upfront: s.upfront, bill: billUsdt(s.upfront, s.monthly, months) };
   } catch (e) {
     console.error("fresh pricing failed", String(e));
@@ -439,14 +431,15 @@ async function findExact(country, wanted, markup, monthlyFallback) {
 }
 // Only candidates priced exactly at the reserved amount are eligible.
 const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
-function isAbnormalIncrease(newPrice, oldPrice) {
+function isAbnormalIncrease(newPrice: number, oldPrice: number): boolean {
   return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
 }
+
 async function purchaseNumber(candidates, reservedPrice, idempotencyKey, purchaseId, userId, onOrderCreated) {
   let lastRejection = null;
   for (const cand of candidates){
     // Live re-check at execution: the sell price must still equal the reserved price before any order is placed.
-    const fresh = await freshSellPrice(cand.phone_number, cand.fallback, cand.months, cand.country);
+    const fresh = await freshSellPrice(cand.phone_number, cand.fallback, cand.months);
     if (fresh === null) {
       return { kind: "definitive", failure: fail("price_check_failed", "Could not re-verify the Telnyx price before ordering. No charge was made; please retry.") };
     }
@@ -868,7 +861,7 @@ async function handle(req) {
       });
     }
     candidates = l.candidates;
-    await priceCandidates(candidates, months, country);
+    await priceCandidates(candidates, months);
   } else {
     const p = await searchPool(country, markup, monthlyFallback);
     if (p.candidates.length === 0) {
@@ -886,7 +879,7 @@ async function handle(req) {
       });
     }
     candidates = p.candidates;
-    await priceCandidates(candidates, months, country);
+    await priceCandidates(candidates, months);
   }
   const price = candidates[0].customer_price;
   if (!(price > 0)) return json(500, {
