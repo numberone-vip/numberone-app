@@ -430,6 +430,11 @@ async function findExact(country, wanted, markup, monthlyFallback) {
   };
 }
 // Only candidates priced exactly at the reserved amount are eligible.
+const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
+function isAbnormalIncrease(newPrice: number, oldPrice: number): boolean {
+  return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
+}
+
 async function purchaseNumber(candidates, reservedPrice, idempotencyKey, purchaseId, userId, onOrderCreated) {
   let lastRejection = null;
   for (const cand of candidates){
