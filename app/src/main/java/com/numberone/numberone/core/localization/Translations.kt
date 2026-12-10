@@ -1375,4 +1375,5 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
     "الإجمالي اليوم" to "Total today",
     "تم شراء الرقم، لكن تعذّر تفعيل الإضافات. فعّلها من مزايا الرقم." to "Your number is purchased, but the add-ons could not be activated. Enable them from Number Features."
     "يوجد ضغط حالياً على الرقم العام المشترك، يرجى المحاولة مجدداً بعد لحظات — أو احصل على رقم خاص بك وحدك لخدمة أسرع دون انتظار!" to "High traffic on the shared line right now. Please try again in a moment — or get your own private number for faster service without waiting!",
+    "تفعيل جهات الاتصال الآن" to "Enable Contacts Now",
 )
