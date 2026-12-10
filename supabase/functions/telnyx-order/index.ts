@@ -276,10 +276,10 @@ async function priceCandidates(cands, months) {
   if (cands.length === 0) return;
   const sold = await sellParts(cands.map((c)=>c.parts));
   cands.forEach((c, i)=>{
-    c.monthly_usdt = sold[i].monthly;
-    c.upfront_usdt = sold[i].upfront;
+    c.monthly_usdt = 1.5;
+    c.upfront_usdt = 1.0;
     c.months = months;
-    c.customer_price = billUsdt(sold[i].upfront, sold[i].monthly, months);
+    c.customer_price = billUsdt(1.0, 1.5, months);
   });
 }
 // Live re-read of one number right before ordering. Returns the current components and first bill, or null.

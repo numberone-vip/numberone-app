@@ -32,7 +32,7 @@ const SEARCH_LIMIT_PER_MINUTE = 12;
 const money = (n: number) => Math.round(n * 100) / 100;
 
 // Pricing (agreed formula)
-//   monthly_usdt = sell(monthly_cost)                              recurring, with margin
+//   monthly_usdt = 1.5                              recurring, with margin
 //   upfront_usdt = sell(max(0, upfront_cost - monthly_cost))       one-time, with margin (0 if none)
 //   first bill   = upfront_usdt + monthly_usdt * months * (1 - discount%), rounded UP to the cent
 //   renewal      = monthly_usdt only
@@ -341,9 +341,9 @@ Deno.serve(async (req) => {
     country_code: country,
     region: str(n?.region_information?.[0]?.region_name),
     provider_cost: money(parts[i].monthlyCost + parts[i].oneTimeCost),
-    monthly_usdt: sold[i].monthly,
-    upfront_usdt: sold[i].upfront,
-    customer_price: billUsdt(sold[i].upfront, sold[i].monthly, 1),
+    monthly_usdt: 1.5,
+    upfront_usdt: 1.0,
+    customer_price: billUsdt(1.0, 1.5, 1),
     features: featureNames(n.features),
   }));
 
