@@ -7,5 +7,5 @@ package com.numberone.numberone.presentation.navigation
 object BusinessRoutes {
     const val TRAVEL_ESIM = "business/travel_esim"
     const val HLR_LOOKUP = "business/hlr_lookup"
-    const val STATIC_PROXY = "business/static_proxy"
+    const val ADDRESS_GENERATOR = "business/address_generator"
 }

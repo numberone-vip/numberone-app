@@ -742,6 +742,13 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
                         "عناوين IP سكنية ثابتة ومخصصة (HTTP & SOCKS5)",
                         Icons.Filled.Public,
                         { onNavigate(BusinessRoutes.STATIC_PROXY) },
+                        showDivider = true,
+                    )
+                    ActionRow(
+                        "مولّد العناوين الدولية (مجاناً)",
+                        "عناوين ورموز بريدية مطابقة لدولة الرقم والبروكسي",
+                        Icons.Filled.LocationOn,
+                        { onNavigate(BusinessRoutes.ADDRESS_GENERATOR) },
                         showDivider = false,
             )
         }
