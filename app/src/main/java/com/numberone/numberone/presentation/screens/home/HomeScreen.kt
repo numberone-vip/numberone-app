@@ -282,10 +282,15 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             LaunchedEffect(Unit) {
                 runCatching {
                     val client = com.numberone.numberone.data.remote.SupabaseClientProvider.client
-                    val res = client.postgrest.rpc("get_my_welcome_promo").decodeAs<kotlinx.serialization.json.JsonObject>()
-                    val eligible = res["eligible"]?.toString()?.toBooleanStrictOrNull() ?: false
-                    val sec = res["remaining_seconds"]?.toString()?.toLongOrNull() ?: 0L
-                    val txt = res["promo_text"]?.toString()?.trim('"') ?: ""
+                    val rawEl = client.postgrest.rpc("get_my_welcome_promo").decodeAs<kotlinx.serialization.json.JsonElement>()
+                    val res = when (rawEl) {
+                        is kotlinx.serialization.json.JsonObject -> rawEl
+                        is kotlinx.serialization.json.JsonArray -> rawEl.firstOrNull() as? kotlinx.serialization.json.JsonObject
+                        else -> null
+                    }
+                    val eligible = res?.get("eligible")?.toString()?.trim('"')?.toBooleanStrictOrNull() ?: false
+                    val sec = res?.get("remaining_seconds")?.toString()?.trim('"')?.toLongOrNull() ?: 0L
+                    val txt = res?.get("promo_text")?.toString()?.trim('"') ?: ""
                     if (eligible && sec > 0L && txt.isNotBlank() && txt != "null") {
                         promoText = txt
                         remainingSec = sec
