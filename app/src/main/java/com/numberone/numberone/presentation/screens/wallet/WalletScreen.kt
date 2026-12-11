@@ -584,7 +584,15 @@ private fun PaymentTicket(
             OutlinedButton(
                 onClick = {
                     val cleanAmt = amount.filter { it.isDigit() || it == '.' }.ifBlank { "15" }
-                    val payUrl = "https://guardarian.com{address.trim()}"
+                    val payUrl = android.net.Uri.parse("https://guardarian.com")
+                        .buildUpon()
+                        .appendQueryParameter("default_from_currency", "USD")
+                        .appendQueryParameter("default_to_currency", "USDT")
+                        .appendQueryParameter("default_to_network", "BSC")
+                        .appendQueryParameter("default_from_amount", cleanAmt)
+                        .appendQueryParameter("crypto_address", address.trim())
+                        .build()
+                        .toString()
                     runCatching { uriHandler.openUri(payUrl) }
                 },
                 modifier = Modifier.fillMaxWidth(),
