@@ -596,6 +596,21 @@ private fun PaymentTicket(
                     fontWeight = FontWeight.Bold
                 )
             }
+            Text(
+                text = tr("ملاحظة: عند الدفع بالبطاقة، تأكد من إرسال نفس المبلغ الدقيق أعلاه على شبكة BEP20 ليُضاف رصيدك تلقائياً."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, NumberOneColors.GoldLight.copy(alpha = 0.75f))
+            ) {
+                Text(
+                    text = tr("💳 الدفع بالبطاقة البنكية (Visa / Mastercard)"),
+                    color = NumberOneColors.GoldLight,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
