@@ -155,6 +155,29 @@ class AppViewModel : ViewModel() {
      * Wallet data for the polling loop and resume refreshes. The four requests run in parallel
      * (a slow network costs one round-trip, not four), and a new call is skipped while one is in flight.
      */
+    private fun syncTopUpBannerMessage(
+        list: List<com.numberone.numberone.domain.model.ShamCashTopUp>,
+        depList: List<com.numberone.numberone.domain.model.DepositRequest> = deposits
+    ) {
+        val currentMsg = message ?: return
+        val low = currentMsg.lowercase()
+        val isShamHint = "ارفع صورة الإيصال" in currentMsg || "upload the receipt image" in low || "تم رفع الإيصال" in currentMsg || "receipt uploaded" in low
+        val isUsdtHint = "usdt" in low || "bep20" in low || "txhash" in low || "معاملة" in currentMsg || "قيد المراجعة" in currentMsg || "pending" in low
+        if (!isShamHint && !isUsdtHint) return
+
+        val latestSham = list.firstOrNull()
+        val shamSt = latestSham?.status?.lowercase()?.trim().orEmpty()
+        val latestDep = depList.firstOrNull()
+        val depSt = latestDep?.status?.lowercase()?.trim().orEmpty()
+
+        val activeSt = if (isShamHint) shamSt else depSt
+        if (activeSt in setOf("rejected", "declined")) {
+            message = tr("تم رفض طلب الشحن. يمكنك إنشاء طلب جديد.")
+        } else if (activeSt in setOf("cancelled", "approved", "completed", "confirmed", "credited")) {
+            message = null
+        }
+    }
+
     fun loadWallet() = runSingleFlight("wallet") {
         val repo = AppContainer.walletRepository
         coroutineScope {
@@ -162,7 +185,7 @@ class AppViewModel : ViewModel() {
             val t = async { repo.getTransactions().getOrThrow() }
             val d = async { repo.getMyTopUpRequests().getOrThrow() }
             val s = async { repo.getMyShamCashTopUps().getOrThrow() }
-            wallet = w.await(); transactions = t.await(); deposits = d.await(); shamTopUps = s.await()
+            val newTopUps = s.await(); val newDeps = d.await(); wallet = w.await(); transactions = t.await(); deposits = newDeps; shamTopUps = newTopUps; syncTopUpBannerMessage(newTopUps, newDeps)
         }
     }
 
@@ -192,7 +215,7 @@ class AppViewModel : ViewModel() {
             val d = async { repo.getMyTopUpRequests().getOrThrow() }
             val s = async { repo.getMyShamCashTopUps().getOrThrow() }
             val h = async { repo.getMyOrders().getOrThrow() }
-            wallet = w.await(); transactions = t.await(); deposits = d.await(); shamTopUps = s.await(); history = h.await()
+            val newTopUps = s.await(); val newDeps = d.await(); wallet = w.await(); transactions = t.await(); deposits = newDeps; shamTopUps = newTopUps; history = h.await(); syncTopUpBannerMessage(newTopUps, newDeps)
         }
     }
 
