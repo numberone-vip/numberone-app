@@ -1,9 +1,9 @@
 {
-  "latestVersionCode": 159,
-  "latestVersionName": "1.9.98-release",
+  "latestVersionCode": 158,
+  "latestVersionName": "1.9.97-release",
   "forceUpdate": false,
-  "downloadUrl": "https://cdn.jsdelivr.net/gh/numberone-vip/numberone-app@main/docs/NumberOne.apk",
-  "notesAr": "تحديث مهم (1.9.98): تفعيل مؤقت عرض البونص (24 ساعة)، إصلاح لصق البريد الإلكتروني واستعادة كلمة المرور، وتحسين سرعة التحميل.",
+  "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
+  "notesAr": "يتوفر الآن الإصدار 1.9.97-release من تطبيق Number One.",
   "releaseNotesAr": "تحديث مهم (1.9.98): تفعيل مؤقت عرض البونص (24 ساعة)، إصلاح لصق البريد الإلكتروني واستعادة كلمة المرور، وتحسين سرعة التحميل.",
   "minSupportedVersionCode": 159
 }
