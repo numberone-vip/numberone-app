@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -578,6 +579,24 @@ private fun PaymentTicket(
             onClick = onCheck,
             enabled = !loading
         )
+        if (!address.isNullOrBlank()) {
+            val uriHandler = LocalUriHandler.current
+            OutlinedButton(
+                onClick = {
+                    val cleanAmt = amount.filter { it.isDigit() || it == '.' }.ifBlank { "15" }
+                    val payUrl = "https://guardarian.com{address.trim()}"
+                    runCatching { uriHandler.openUri(payUrl) }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                border = BorderStroke(1.dp, NumberOneColors.GoldLight.copy(alpha = 0.75f))
+            ) {
+                Text(
+                    text = tr("💳 الدفع بالبطاقة البنكية (Visa / Mastercard)"),
+                    color = NumberOneColors.GoldLight,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 
