@@ -276,17 +276,34 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 )
             }
 
-            // Dynamic promo banner from app_settings.promo_banner_text
+            // Dynamic promo banner + live 24h countdown timer from user createdAt
             var promoText by remember { mutableStateOf("🎁 عرض ترحيبي: احصل على بونص 10% رصيد إضافي على أول إيداع (5 USDT فأكثر) خلال أول 24 ساعة من التسجيل!") }
+            var remainingSec by remember { mutableStateOf<Long?>(null) }
             LaunchedEffect(Unit) {
                 runCatching {
-                    val res = com.numberone.numberone.data.remote.SupabaseClientProvider.client
-                        .postgrest["app_settings"].select { filter { eq("id", 1) } }.decodeSingleOrNull<kotlinx.serialization.json.JsonObject>()
+                    val client = com.numberone.numberone.data.remote.SupabaseClientProvider.client
+                    val res = client.postgrest["app_settings"].select { filter { eq("id", 1) } }.decodeSingleOrNull<kotlinx.serialization.json.JsonObject>()
                     val t = res?.get("promo_banner_text")?.toString()?.trim('"')
                     if (!t.isNullOrBlank() && t != "null") promoText = t
+                    val createdStr = client.auth.currentUserOrNull()?.createdAt?.toString()
+                    if (!createdStr.isNullOrBlank()) {
+                        val createdMs = java.time.Instant.parse(createdStr).toEpochMilli()
+                        val deadlineMs = createdMs + 24L * 3600L * 1000L
+                        while (true) {
+                            val diff = (deadlineMs - System.currentTimeMillis()) / 1000L
+                            if (diff > 0L) {
+                                remainingSec = diff
+                            } else {
+                                remainingSec = 0L
+                                break
+                            }
+                            kotlinx.coroutines.delay(1000L)
+                        }
+                    }
                 }
             }
-            if (promoText.isNotBlank()) {
+            val showPromo = promoText.isNotBlank() && (remainingSec == null || remainingSec!! > 0L || !promoText.contains("24"))
+            if (showPromo) {
                 Surface(
                     onClick = { onNavigate(AppRoutes.WALLET) },
                     modifier = Modifier.fillMaxWidth(),
@@ -294,24 +311,58 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                     color = Color(0xFFD4AF37).copy(alpha = 0.14f),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.55f))
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Filled.CardGiftcard,
-                            contentDescription = null,
-                            tint = Color(0xFFD4AF37),
-                            modifier = Modifier.size(22.dp)
-                        )
-                        Text(
-                            text = tr(promoText),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.CardGiftcard,
+                                contentDescription = null,
+                                tint = Color(0xFFD4AF37),
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Text(
+                                text = tr(promoText),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        val sec = remainingSec
+                        if (sec != null && sec > 0L) {
+                            val h = sec / 3600L
+                            val m = (sec % 3600L) / 60L
+                            val sRem = sec % 60L
+                            val timerStr = String.format(java.util.Locale.US, "%02d:%02d:%02d", h, m, sRem)
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = Color(0xFFD4AF37).copy(alpha = 0.22f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = tr("⏳ ينتهي العرض خلال:"),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFD4AF37),
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = timerStr,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
