@@ -2,7 +2,8 @@
   "latestVersionCode": 158,
   "latestVersionName": "1.9.97-release",
   "forceUpdate": false,
-  "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "يتوفر الآن الإصدار 1.9.97-release من تطبيق Number One.",
-  "releaseNotesAr": "تحديث التوافق (1.9.97): دعم هواتف أندرويد 7 فأحدث وأجهزة سامسونج القديمة (Galaxy J6 وغيرها) لتحسين التثبيت والاستقرار."
+  "downloadUrl": "https://cdn.jsdelivr.net/gh/numberone-vip/numberone-app@main/docs/NumberOne.apk",
+  "notesAr": "تحديث مهم (1.9.97): تفعيل شاشة ادعُ صديقاً واربح، عدّاد البونص الترحيبي (24 ساعة)، وتحسين التوافق وسرعة التحميل.",
+  "releaseNotesAr": "تحديث مهم (1.9.97): تفعيل شاشة ادعُ صديقاً واربح، عدّاد البونص الترحيبي (24 ساعة)، وتحسين التوافق وسرعة التحميل.",
+  "minSupportedVersionCode": 158
 }
