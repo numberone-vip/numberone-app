@@ -435,7 +435,7 @@ internal fun AuthTextField(
                 }
                 BasicTextField(
                     value = value,
-                    onValueChange = onValueChange,
+                    onValueChange = { raw -> onValueChange(raw.replace("\n", "").replace("\r", "").replace("\u200E", "").replace("\u200F", "").replace("\u202A", "").replace("\u202C", "")) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .onFocusChanged { focused = it.isFocused }
@@ -445,7 +445,7 @@ internal fun AuthTextField(
                         },
                     enabled = enabled,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.onCard),
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.onCard, textDirection = androidx.compose.ui.text.style.TextDirection.ContentOrLtr),
                     cursorBrush = SolidColor(palette.accent),
                     visualTransformation = visualTransformation,
                     keyboardOptions = keyboardOptions,
