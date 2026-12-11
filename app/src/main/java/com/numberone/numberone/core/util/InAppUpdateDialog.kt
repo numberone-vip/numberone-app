@@ -191,6 +191,9 @@ fun InAppUpdateDialog() {
                                 } finally { conn.disconnect() }
                             }
                             if (!downloadedOk) throw (lastErr ?: Exception("تعذر تنزيل ملف التحديث من جميع السيرفرات"))
+                            if (out.exists()) out.delete()
+                            if (!tmp.renameTo(out)) throw Exception("تعذر تجهيز ملف التحديث")
+                            out
                                     }
                                     apkFile = downloaded; progress = 100; installApk(downloaded)
                                 } catch (e: Exception) {
