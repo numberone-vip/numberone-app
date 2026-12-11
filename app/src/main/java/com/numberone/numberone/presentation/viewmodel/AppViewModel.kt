@@ -156,8 +156,7 @@ class AppViewModel : ViewModel() {
      * (a slow network costs one round-trip, not four), and a new call is skipped while one is in flight.
      */
     private fun syncTopUpBannerMessage(
-        list: List<com.numberone.numberone.domain.model.ShamCashTopUp>,
-        depList: List<com.numberone.numberone.domain.model.DepositRequest> = deposits
+        list: List<com.numberone.numberone.domain.model.ShamCashTopUp>
     ) {
         val currentMsg = message ?: return
         val low = currentMsg.lowercase()
@@ -167,7 +166,7 @@ class AppViewModel : ViewModel() {
 
         val latestSham = list.firstOrNull()
         val shamSt = latestSham?.status?.lowercase()?.trim().orEmpty()
-        val latestDep = depList.firstOrNull()
+        val latestDep = deposits.firstOrNull()
         val depSt = latestDep?.status?.lowercase()?.trim().orEmpty()
 
         val activeSt = if (isShamHint) shamSt else depSt
@@ -185,7 +184,7 @@ class AppViewModel : ViewModel() {
             val t = async { repo.getTransactions().getOrThrow() }
             val d = async { repo.getMyTopUpRequests().getOrThrow() }
             val s = async { repo.getMyShamCashTopUps().getOrThrow() }
-            val newTopUps = s.await(); val newDeps = d.await(); wallet = w.await(); transactions = t.await(); deposits = newDeps; shamTopUps = newTopUps; syncTopUpBannerMessage(newTopUps, newDeps)
+            val newTopUps = s.await(); val newDeps = d.await(); wallet = w.await(); transactions = t.await(); deposits = newDeps; shamTopUps = newTopUps; syncTopUpBannerMessage(newTopUps)
         }
     }
 
@@ -215,7 +214,7 @@ class AppViewModel : ViewModel() {
             val d = async { repo.getMyTopUpRequests().getOrThrow() }
             val s = async { repo.getMyShamCashTopUps().getOrThrow() }
             val h = async { repo.getMyOrders().getOrThrow() }
-            val newTopUps = s.await(); val newDeps = d.await(); wallet = w.await(); transactions = t.await(); deposits = newDeps; shamTopUps = newTopUps; history = h.await(); syncTopUpBannerMessage(newTopUps, newDeps)
+            val newTopUps = s.await(); val newDeps = d.await(); wallet = w.await(); transactions = t.await(); deposits = newDeps; shamTopUps = newTopUps; history = h.await(); syncTopUpBannerMessage(newTopUps)
         }
     }
 
