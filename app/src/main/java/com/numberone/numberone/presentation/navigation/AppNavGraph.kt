@@ -1,5 +1,7 @@
 package com.numberone.numberone.presentation.navigation
 
+import com.numberone.numberone.presentation.screens.referrals.ReferralsScreen
+
 import com.numberone.numberone.calls.inbound.FullScreenIntentNotice
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
@@ -224,6 +226,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(AppRoutes.NOTIFICATIONS) { NotificationsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
+        composable(AppRoutes.REFERRALS) { ReferralsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.SUPPORT) {
             SupportScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) })
         }
