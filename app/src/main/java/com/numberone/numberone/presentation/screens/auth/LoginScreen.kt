@@ -60,7 +60,8 @@ import kotlinx.coroutines.launch
 fun LoginScreen(
     viewModel: LoginViewModel,
     onLoginSuccess: () -> Unit,
-    onCreateAccountClick: () -> Unit
+    onCreateAccountClick: () -> Unit,
+    onOpenAi: () -> Unit = {}
 ) {
     val state = viewModel.uiState
     val palette = authPalette()
@@ -532,6 +533,18 @@ private fun LoginFailureHelp(
         }
         TextButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) {
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+        
+            androidx.compose.material3.TextButton(
+                onClick = onOpenAi,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = tr("💬 هل تحتاج مساعدة؟ اسأل المساعد الذكي AI"),
+                    color = palette.accent,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         }
     }
 }
