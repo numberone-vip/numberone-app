@@ -47,6 +47,7 @@ import com.numberone.numberone.presentation.screens.subscription.SubscriptionsSc
 import com.numberone.numberone.presentation.screens.support.SupportScreen
 import com.numberone.numberone.presentation.screens.support.AiAssistantScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
+import com.numberone.numberone.presentation.screens.wallet.VirtualCardsScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
 import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
@@ -237,6 +238,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(AppRoutes.AI_ASSISTANT) {
             AiAssistantScreen(onBack = { navController.popBackStack() })
+        }
+        composable(AppRoutes.VIRTUAL_CARDS) {
+            VirtualCardsScreen(onBack = { navController.popBackStack() })
         }
         composable(BusinessRoutes.TRAVEL_ESIM) {
             TravelEsimScreen(
