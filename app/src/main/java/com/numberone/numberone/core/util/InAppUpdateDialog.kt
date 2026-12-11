@@ -22,10 +22,18 @@ import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val VERSION_URL = "https://vip.numberone-vip.aclclouds.online/version.json"
-private const val APK_URL = "https://vip.numberone-vip.aclclouds.online/NumberOne.apk"
+private val VERSION_URLS = listOf(
+    "https://vip.numberone-vip.aclclouds.online/version.json",
+    "https://cdn.jsdelivr.net/gh/numberone-vip/numberone-app@main/docs/version.json",
+    "https://numberone-vip.github.io/numberone-app/version.json"
+)
+private val FALLBACK_APK_URLS = listOf(
+    "https://cdn.jsdelivr.net/gh/numberone-vip/numberone-app@main/docs/NumberOne.apk",
+    "https://vip.numberone-vip.aclclouds.online/NumberOne.apk",
+    "https://numberone-vip.github.io/numberone-app/NumberOne.apk"
+)
 
-private data class RemoteVersionInfo(val code: Long, val name: String, val force: Boolean, val notes: String)
+private data class RemoteVersionInfo(val code: Long, val name: String, val force: Boolean, val notes: String, val downloadUrl: String)
 
 private fun isValidApkFile(file: File): Boolean {
     if (!file.exists() || file.length() <= 1024L * 1024L) return false
@@ -55,22 +63,30 @@ fun InAppUpdateDialog() {
                 @Suppress("DEPRECATION")
                 val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
                 val currentCode = if (Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
-                val connection = (URL("$VERSION_URL?t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 10000; readTimeout = 10000; requestMethod = "GET"
+                var resultInfo: RemoteVersionInfo? = null
+                for (baseUrl in VERSION_URLS) {
+                    val sep = if ("?" in baseUrl) "&" else "?"
+                    val connection = (URL("$baseUrl${sep}t=${System.currentTimeMillis()}").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8000; readTimeout = 8000; requestMethod = "GET"
+                    }
+                    try {
+                        if (connection.responseCode != HttpURLConnection.HTTP_OK) continue
+                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                        val remoteCode = json.optLong("latestVersionCode", 0)
+                        if (remoteCode > currentCode) {
+                            resultInfo = RemoteVersionInfo(
+                                code = remoteCode,
+                                name = json.optString("latestVersionName", ""),
+                                force = json.optBoolean("forceUpdate", false),
+                                notes = json.optString("notesAr", ""),
+                                downloadUrl = json.optString("downloadUrl", "").trim()
+                            )
+                        }
+                        break
+                    } catch (_: Exception) {
+                    } finally { connection.disconnect() }
                 }
-                try {
-                    if (connection.responseCode != HttpURLConnection.HTTP_OK) throw Exception("فشل التحقق من التحديثات")
-                    val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-                    val remoteCode = json.optLong("latestVersionCode", 0)
-                    if (remoteCode > currentCode) {
-                        RemoteVersionInfo(
-                            code = remoteCode,
-                            name = json.optString("latestVersionName", ""),
-                            force = json.optBoolean("forceUpdate", false),
-                            notes = json.optString("notesAr", "")
-                        )
-                    } else null
-                } finally { connection.disconnect() }
+                resultInfo
             }.getOrNull()
         }
         if (info != null) {
@@ -133,33 +149,51 @@ fun InAppUpdateDialog() {
                                         val dir = File(context.cacheDir, "updates").apply { if (!exists()) mkdirs() }
                                         val tmp = File(dir, "NumberOne-update-v${info.code}.apk.part")
                                         val out = File(dir, "NumberOne-update-v${info.code}.apk")
-                                        val conn = (URL(APK_URL).openConnection() as HttpURLConnection).apply {
-                                            connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true
-                                        }
-                                        try {
-                                            if (conn.responseCode != HttpURLConnection.HTTP_OK) throw Exception("تعذر تنزيل ملف التحديث")
-                                            val total = conn.contentLengthLong
-                                            var bytes = 0L
-                                            conn.inputStream.use { input ->
-                                                tmp.outputStream().buffered().use { output ->
-                                                    val buf = ByteArray(8192)
-                                                    while (true) {
-                                                        val n = input.read(buf)
-                                                        if (n == -1) break
-                                                        output.write(buf, 0, n)
-                                                        bytes += n
-                                                        if (total > 0) {
-                                                            val pct = ((bytes * 100) / total).toInt().coerceIn(0, 100)
-                                                            scope.launch { progress = pct }
-                                                        }
-                                                    }
+                                        val candidateUrls = buildList {
+                                if (info.downloadUrl.startsWith("http")) add(info.downloadUrl)
+                                addAll(FALLBACK_APK_URLS)
+                            }.distinct()
+                            var downloadedOk = false
+                            var lastErr: Exception? = null
+                            for (mirrorUrl in candidateUrls) {
+                                if (tmp.exists()) tmp.delete()
+                                val conn = (URL(mirrorUrl).openConnection() as HttpURLConnection).apply {
+                                    connectTimeout = 12000; readTimeout = 30000; instanceFollowRedirects = true
+                                }
+                                try {
+                                    if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                                        lastErr = Exception("HTTP ${conn.responseCode}")
+                                        continue
+                                    }
+                                    val total = conn.contentLengthLong
+                                    var bytes = 0L
+                                    conn.inputStream.use { input ->
+                                        tmp.outputStream().buffered().use { output ->
+                                            val buf = ByteArray(8192)
+                                            while (true) {
+                                                val n = input.read(buf)
+                                                if (n == -1) break
+                                                output.write(buf, 0, n)
+                                                bytes += n
+                                                if (total > 0) {
+                                                    val pct = (bytes * 100 / total).toInt().coerceIn(0, 100)
+                                                    scope.launch { progress = pct }
                                                 }
                                             }
-                                            if (!isValidApkFile(tmp)) throw Exception("الملف غير مكتمل")
-                                            if (out.exists()) out.delete()
-                                            if (!tmp.renameTo(out)) throw Exception("تعذر تجهيز التحديث")
-                                            out
-                                        } finally { conn.disconnect() }
+                                        }
+                                    }
+                                    if (isValidApkFile(tmp)) {
+                                        downloadedOk = true
+                                        break
+                                    }
+                                } catch (e: Exception) {
+                                    lastErr = e
+                                } finally { conn.disconnect() }
+                            }
+                            if (!downloadedOk) throw (lastErr ?: Exception("تعذر تنزيل ملف التحديث من جميع السيرفرات"))
+                            if (out.exists()) out.delete()
+                            if (!tmp.renameTo(out)) throw Exception("تعذر تجهيز ملف التحديث")
+                            out
                                     }
                                     apkFile = downloaded; progress = 100; installApk(downloaded)
                                 } catch (e: Exception) {
