@@ -652,6 +652,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
         ActionRow(tr("الدعم الفني"), tr("تواصل مع فريق الدعم والمساعدة"), Icons.Filled.SupportAgent, { onNavigate(AppRoutes.SUPPORT) })
         ActionRow(tr("الإعدادات"), tr("اللغة، المظهر، والأمان"), Icons.Filled.Settings, { onNavigate(AppRoutes.SETTINGS) })
         if (adminConfirmed) ActionRow(tr("لوحة الإدارة"), tr("إدارة نسب الربح والطلبات والإيداعات"), Icons.Filled.AdminPanelSettings, { onNavigate(AppRoutes.ADMIN) }, highlighted = true)
+        ActionRow(tr("ادعُ صديقاً واربح"), tr("احصل على 10% مكافأة على أول إيداع لصديقك"), Icons.Filled.CardGiftcard, { onNavigate(AppRoutes.REFERRALS) })
         ShareAppRow(showDivider = false)
         }
         TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text(tr("تسجيل الخروج"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
