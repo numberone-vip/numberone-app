@@ -589,7 +589,7 @@ private fun PaymentTicket(
                         .appendQueryParameter("default_from_currency", "USD")
                         .appendQueryParameter("default_to_currency", "USDT")
                         .appendQueryParameter("default_to_network", "BSC")
-                        .appendQueryParameter("default_from_amount", cleanAmt)
+                        .appendQueryParameter("default_to_amount", cleanAmt)
                         .appendQueryParameter("crypto_address", address.trim())
                         .build()
                         .toString()
@@ -605,7 +605,7 @@ private fun PaymentTicket(
                 )
             }
             Text(
-                text = tr("ملاحظة: عند الدفع بالبطاقة، تأكد من إرسال نفس المبلغ الدقيق أعلاه على شبكة BEP20 ليُضاف رصيدك تلقائياً."),
+                text = tr("ملاحظة: عند الدفع بالبطاقة، تأكد أن خانة (أنت تستلم) تحتوي نفس المبلغ الدقيق أعلاه على شبكة BEP20 ليُضاف رصيدك تلقائياً."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
