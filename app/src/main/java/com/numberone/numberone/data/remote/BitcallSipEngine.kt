@@ -297,7 +297,7 @@ class BitcallSipEngine {
                     }
                     val earlyMedia = s.mediaStarted
                     // A real 180 Ringing without early audio: play the local ringback until answered.
-                    if (code == 180 && !earlyMedia && ringJob?.isActive != true) startRing()
+                    if ((code == 180 || code == 183) && ringJob?.isActive != true) startRing()
                     emitState(s, onState, CallState.RINGING)
                 }
             }
