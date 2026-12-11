@@ -21,6 +21,16 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Subset fonts (keep English & symbols only)
+        run: |
+          pip install -q fonttools
+          for f in app/src/main/res/font/*.otf; do
+            pyftsubset "$f" \
+              --unicodes="U+0020-007E,U+00A0-00FF,U+2000-206F,U+20A0-20CF,U+2100-214F" \
+              --output-file="$f.tmp" && mv "$f.tmp" "$f"
+          done
+          du -sh app/src/main/res/font
+
       - name: Restore google-services.json
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
