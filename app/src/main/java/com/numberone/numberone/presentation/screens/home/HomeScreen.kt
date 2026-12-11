@@ -276,6 +276,46 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 )
             }
 
+            // Dynamic promo banner from app_settings.promo_banner_text
+            var promoText by remember { mutableStateOf("🎁 عرض ترحيبي: احصل على بونص 10% رصيد إضافي على أول إيداع (5 USDT فأكثر) خلال أول 24 ساعة من التسجيل!") }
+            LaunchedEffect(Unit) {
+                runCatching {
+                    val res = com.numberone.numberone.data.remote.SupabaseClientProvider.client
+                        .postgrest["app_settings"].select { filter { eq("id", 1) } }.decodeSingleOrNull<kotlinx.serialization.json.JsonObject>()
+                    val t = res?.get("promo_banner_text")?.toString()?.trim('"')
+                    if (!t.isNullOrBlank() && t != "null") promoText = t
+                }
+            }
+            if (promoText.isNotBlank()) {
+                Surface(
+                    onClick = { onNavigate(AppRoutes.WALLET) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFD4AF37).copy(alpha = 0.14f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4AF37).copy(alpha = 0.55f))
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.CardGiftcard,
+                            contentDescription = null,
+                            tint = Color(0xFFD4AF37),
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = tr(promoText),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             // Quick circles: no boxes.
             QuickActionRow(
                 onPrivateNumber = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() },
