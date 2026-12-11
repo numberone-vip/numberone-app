@@ -1,5 +1,7 @@
 package com.numberone.numberone.core.legal
 
+import com.numberone.numberone.core.localization.tr
+
 import com.numberone.numberone.core.localization.AppLanguage
 
 /**
@@ -22,7 +24,7 @@ object LegalDocuments {
     fun privacy(language: AppLanguage): LegalDocument = if (language.isArabic) PRIVACY_AR else PRIVACY_EN
 
     private val TERMS_AR = LegalDocument(
-        title = "الشروط والأحكام",
+        title = tr("الشروط والأحكام"),
         updated = "آخر تحديث: 23 نوفمبر 2026",
         sections = listOf(
             LegalSection(
@@ -108,7 +110,7 @@ object LegalDocuments {
     )
 
     private val PRIVACY_AR = LegalDocument(
-        title = "سياسة الخصوصية",
+        title = tr("سياسة الخصوصية"),
         updated = "آخر تحديث: 23 نوفمبر 2026",
         sections = listOf(
             LegalSection(
