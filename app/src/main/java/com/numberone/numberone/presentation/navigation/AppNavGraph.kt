@@ -143,6 +143,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(AppRoutes.LOGIN) {
             LoginScreen(
                 viewModel = loginViewModel,
+                onOpenAi = { navController.navigate(AppRoutes.AI_ASSISTANT) },
                 onLoginSuccess = {
                     sessionPrefs.edit().putBoolean("has_session", true).apply()
                     scope.launch {
