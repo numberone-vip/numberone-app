@@ -42,7 +42,9 @@ android {
                 storeFile = rootProject.file(
                     keystoreProps.getProperty("storeFile")
                 )
-                storePassword = keystoreProps.getProperty("storePassword")
+                enableV1Signing = true
+            enableV2Signing = true
+            storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
             }
@@ -51,10 +53,10 @@ android {
 
     defaultConfig {
         applicationId = "com.numberone.numberone"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 36
-        versionCode = 157
-        versionName = "1.9.96-release"
+        versionCode = 158
+        versionName = "1.9.97-release"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
