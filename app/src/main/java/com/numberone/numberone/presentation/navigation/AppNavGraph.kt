@@ -45,6 +45,7 @@ import com.numberone.numberone.presentation.screens.sms.SmsInboxScreen
 import com.numberone.numberone.presentation.screens.store.StoreScreen
 import com.numberone.numberone.presentation.screens.subscription.SubscriptionsScreen
 import com.numberone.numberone.presentation.screens.support.SupportScreen
+import com.numberone.numberone.presentation.screens.support.AiAssistantScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
@@ -228,10 +229,13 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(AppRoutes.NOTIFICATIONS) { NotificationsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.REFERRALS) { ReferralsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.SUPPORT) {
-            SupportScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) })
+            SupportScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) }, onOpenAi = { navController.navigate(AppRoutes.AI_ASSISTANT) })
         }
         composable(AppRoutes.SUPPORT_CHAT) {
             SupportChatScreen(onBack = { navController.popBackStack() })
+        }
+        composable(AppRoutes.AI_ASSISTANT) {
+            AiAssistantScreen(onBack = { navController.popBackStack() })
         }
         composable(BusinessRoutes.TRAVEL_ESIM) {
             TravelEsimScreen(
