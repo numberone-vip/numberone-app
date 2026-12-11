@@ -56,7 +56,7 @@ android {
         versionCode = 152
         versionName = "1.9.91-release"
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += listOf("arm64-v8a")
         }
 
         resourceConfigurations += listOf("ar", "en")
