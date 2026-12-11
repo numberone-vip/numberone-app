@@ -6,4 +6,5 @@ object AppRoutes {
     const val PURCHASE="purchase"; const val PURCHASE_HISTORY="purchase_history"; const val WALLET="wallet"
     const val SETTINGS="settings"; const val SUPPORT="support"; const val ADMIN="admin"; const val NOTIFICATIONS="notifications"; const val REFERRALS="referrals"
     const val SUPPORT_CHAT = "support_chat"
+    const val AI_ASSISTANT = "ai_assistant"
 }
