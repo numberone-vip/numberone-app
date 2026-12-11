@@ -7,4 +7,5 @@ object AppRoutes {
     const val SETTINGS="settings"; const val SUPPORT="support"; const val ADMIN="admin"; const val NOTIFICATIONS="notifications"; const val REFERRALS="referrals"
     const val SUPPORT_CHAT = "support_chat"
     const val AI_ASSISTANT = "ai_assistant"
+    const val VIRTUAL_CARDS = "virtual_cards"
 }
