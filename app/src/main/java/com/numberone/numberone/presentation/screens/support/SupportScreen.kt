@@ -43,7 +43,7 @@ import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.util.SupportContacts
 
 @Composable
-fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
+fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}, onOpenAi: () -> Unit = {}) {
     val context = LocalContext.current
     var unread by remember { mutableIntStateOf(0) }
     // Refresh the unread-reply badge every 5 seconds while this screen is visible.
@@ -55,6 +55,14 @@ fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
     }
 
     NOScaffold(title = tr("الدعم والمساعدة"), onBack = onBack) {
+        NOCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("🤖 المساعد الذكي AI (ChatGPT)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color(0xFFD4AF37))
+                Text(tr("اسأل الذكاء الاصطناعي فوراً عن المكالمات، الأرقام، eSIM، أو أي استفسار عام."), style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = onOpenAi, modifier = Modifier.fillMaxWidth()) { Text(tr("بدء محادثة مع الذكاء الاصطناعي")) }
+            }
+        }
+
         NOCard {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
