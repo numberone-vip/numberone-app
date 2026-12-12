@@ -1,9 +1,7 @@
 {
-  "latestVersionCode": 161,
-  "latestVersionName": "1.10.0-release",
+  "versionCode": 192,
+  "versionName": "1.10.31-release",
+  "apkUrl": "https://github.com",
   "forceUpdate": false,
-  "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "يتوفر الآن الإصدار 1.10.0-release من تطبيق Number One.",
-  "releaseNotesAr": "تحديث مهم (1.9.98): تفعيل مؤقت عرض البونص (24 ساعة)، إصلاح لصق البريد الإلكتروني واستعادة كلمة المرور، وتحسين سرعة التحميل.",
-  "minSupportedVersionCode": 159
+  "releaseNotes": "تحديث جديد يتضمن شاشة المساعد الذكي وتحسينات الأداء والإيداعات."
 }
