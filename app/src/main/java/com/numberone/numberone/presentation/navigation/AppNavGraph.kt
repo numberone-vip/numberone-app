@@ -1,6 +1,5 @@
 package com.numberone.numberone.presentation.navigation
 
-import com.numberone.numberone.presentation.screens.cards.VirtualCardsScreen
 
 import com.numberone.numberone.presentation.screens.referrals.ReferralsScreen
 
@@ -257,12 +256,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(BusinessRoutes.ADDRESS_GENERATOR) {
             AddressGeneratorScreen(onBack = { navController.popBackStack() })
-        }
-        composable(AppRoutes.VIRTUAL_CARDS) {
-            VirtualCardsScreen(
-                onBack = { navController.popBackStack() },
-                onRequestSupport = { navController.navigate(AppRoutes.SUPPORT_CHAT) }
-            )
         }
         composable(AppRoutes.ADMIN) {
             if (isAdmin) {
