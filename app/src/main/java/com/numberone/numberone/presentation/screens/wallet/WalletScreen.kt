@@ -184,7 +184,6 @@ private fun RoyalPanel(
 
 @Composable
 fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
-    onOpenVirtualCards: () -> Unit = {},
     onOpenCardTopup: () -> Unit = {}) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
@@ -256,17 +255,6 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
         )
         if (showTransfer)
 
-            OutlinedButton(
-                onClick = { onOpenVirtualCards() },
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, NumberOneColors.GoldLight.copy(alpha = 0.75f))
-            ) {
-                Text(
-                    text = tr("تمويل الإعلانات والبطاقات"),
-                    color = NumberOneColors.GoldLight,
-                    fontWeight = FontWeight.Bold
-                )
-            }
             OutlinedButton(
                 onClick = { onOpenCardTopup() },
                 modifier = Modifier.fillMaxWidth(),
