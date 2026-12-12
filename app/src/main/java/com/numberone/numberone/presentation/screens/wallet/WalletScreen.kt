@@ -182,6 +182,16 @@ private fun RoyalPanel(
 // Screen
 // ---------------------------------------------------------------------------
 
+
+private const val TX_ALL = "all"
+private const val TX_IN = "in"
+private const val TX_OUT = "out"
+private const val TX_PREVIEW_COUNT = 5
+
+private fun isIncoming(tx: com.numberone.numberone.domain.model.WalletTransaction): Boolean {
+    return tx.direction.trim().lowercase() in setOf("credit", "in", "incoming")
+}
+
 @Composable
 fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
