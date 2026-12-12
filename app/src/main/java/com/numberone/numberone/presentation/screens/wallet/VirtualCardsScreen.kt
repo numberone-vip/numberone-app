@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.numberone.numberone.BuildConfig
+import com.numberone.numberoneone.BuildConfig
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.core.components.NOButton
