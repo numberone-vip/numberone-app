@@ -19,12 +19,12 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.numberone.numberone.BuildConfig
+import com.numberone.numberoneone.BuildConfig
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.SupabaseClientProvider
-import com.numberone.numberone.presentation.components.NOButton
-import com.numberone.numberone.presentation.components.NOCard
-import com.numberone.numberone.presentation.components.NOScaffold
+import com.numberone.numberoneone.core.components.NOButton
+import com.numberone.numberoneone.core.components.NOCard
+import com.numberone.numberoneone.core.components.NOScaffold
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
