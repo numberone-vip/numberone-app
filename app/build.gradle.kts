@@ -55,8 +55,8 @@ android {
         applicationId = "com.numberone.numberone"
         minSdk = 24
         targetSdk = 36
-        versionCode = 172
-        versionName = "1.10.11-release"
+        versionCode = 173
+        versionName = "1.10.12-release"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
