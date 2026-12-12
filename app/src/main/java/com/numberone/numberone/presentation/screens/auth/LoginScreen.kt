@@ -535,7 +535,7 @@ private fun LoginFailureHelp(
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         
             androidx.compose.material3.TextButton(
-                onClick = onOpenSupport,
+                onClick = onOpenAi,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
