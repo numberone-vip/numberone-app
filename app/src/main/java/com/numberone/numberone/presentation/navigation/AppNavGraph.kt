@@ -1,5 +1,7 @@
 package com.numberone.numberone.presentation.navigation
 
+import com.numberone.numberone.presentation.screens.support.AIAssistantScreen
+
 import com.numberone.numberone.presentation.screens.referrals.ReferralsScreen
 
 import com.numberone.numberone.calls.inbound.FullScreenIntentNotice
@@ -46,7 +48,6 @@ import com.numberone.numberone.presentation.screens.store.StoreScreen
 import com.numberone.numberone.presentation.screens.subscription.SubscriptionsScreen
 import com.numberone.numberone.presentation.screens.support.AiAssistantScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
-import com.numberone.numberone.presentation.screens.wallet.VirtualCardsScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
 import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
@@ -238,7 +239,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             AiAssistantScreen(onBack = { navController.popBackStack() })
         }
         composable(AppRoutes.VIRTUAL_CARDS) {
-            VirtualCardsScreen(onBack = { navController.popBackStack() })
         }
         composable(BusinessRoutes.TRAVEL_ESIM) {
             TravelEsimScreen(
