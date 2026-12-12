@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Visibility
@@ -61,6 +62,8 @@ private data class VirtualCardDto(
     val status: String = "pending"
 )
 
+private data class AdPackage(val id: String, val title: String, val adBudget: Double, val priceUsd: Double)
+
 private data class LiveCardDetails(
     val cardNumber: String,
     val cvv: String,
@@ -93,19 +96,26 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
     val gold = Color(0xFFD4AF37)
     val cardDark = Color(0xFF141418)
 
+    val adPackages = remember {
+        listOf(
+            AdPackage("ad_10", "حملة إعلانية بقيمة \$10", 10.0, 12.5),
+            AdPackage("ad_25", "حملة إعلانية بقيمة \$25", 25.0, 30.0),
+            AdPackage("ad_50", "حملة إعلانية بقيمة \$50", 50.0, 58.0),
+            AdPackage("ad_100", "حملة إعلانية بقيمة \$100", 100.0, 115.0)
+        )
+    }
+
+    var mode by remember { mutableStateOf(0) } // 0 = Meta Ads Top-Up, 1 = Ready Prepaid Cards
+    var selectedAd by remember { mutableStateOf(adPackages.first()) }
+    var postLink by remember { mutableStateOf("") }
+    var targetAudience by remember { mutableStateOf("سوريا - كل الأعمار") }
+
     var tiers by remember { mutableStateOf<List<CardTierDto>>(emptyList()) }
     var cards by remember { mutableStateOf<List<VirtualCardDto>>(emptyList()) }
     var selectedTier by remember { mutableStateOf<CardTierDto?>(null) }
 
-    var firstName by remember { mutableStateOf("") }
-    var lastName by remember { mutableStateOf("") }
-    var birthDate by remember { mutableStateOf("01.01.1995") }
-    var phone by remember { mutableStateOf("+963900000000") }
+    var holderName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(SupabaseClientProvider.client.auth.currentUserOrNull()?.email.orEmpty()) }
-    var address by remember { mutableStateOf("Main Street 1") }
-    var city by remember { mutableStateOf("Damascus") }
-    var postCode by remember { mutableStateOf("10001") }
-    var countryCode by remember { mutableStateOf("AE") }
 
     var loading by remember { mutableStateOf(true) }
     var submitting by remember { mutableStateOf(false) }
@@ -135,90 +145,110 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { loadData() }
 
-    NOScaffold(title = tr("البطاقات الافتراضية"), onBack = onBack) {
+    NOScaffold(title = tr("تمويل الإعلانات والبطاقات"), onBack = onBack) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(
+                        selected = mode == 0,
+                        onClick = { mode = 0; feedbackMsg = null },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(tr("📢 تمويل إعلانات فيسبوك"), maxLines = 1) }
+                    )
+                    FilterChip(
+                        selected = mode == 1,
+                        onClick = { mode = 1; feedbackMsg = null },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(tr("💳 بطاقات اشتراكات جاهزة"), maxLines = 1) }
+                    )
+                }
+            }
+
+            item {
                 NOCard {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.CreditCard, contentDescription = null, tint = gold)
-                            Text(tr("إصدار بطاقة Visa / Mastercard افتراضية"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = gold)
-                        }
-                        tiers.forEach { tier ->
-                            val isSelected = selectedTier?.id == tier.id
-                            Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { selectedTier = tier },
-                                shape = MaterialTheme.shapes.medium,
-                                color = if (isSelected) gold.copy(alpha = 0.14f) else cardDark,
-                                border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) gold else gold.copy(alpha = 0.25f))
-                            ) {
-                                Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${tier.titleAr} (\$${tier.cardBalanceUsd.toInt()})", fontWeight = FontWeight.Bold, color = Color.White)
-                                    Text("\$${tier.priceUsd.toInt()} USD", fontWeight = FontWeight.ExtraBold, color = gold, style = MaterialTheme.typography.titleMedium)
+                        if (mode == 0) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.Campaign, contentDescription = null, tint = gold)
+                                Text(tr("تمويل وإطلاق إعلانات فيسبوك وإنستغرام"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = gold)
+                            }
+                            Text(tr("اختر ميزانية الحملة وأدخل رابط المنشور، وسنقوم بإطلاق الإعلان وتفعيله فوراً."), style = MaterialTheme.typography.bodySmall)
+                            adPackages.forEach { pkg ->
+                                val isSelected = selectedAd.id == pkg.id
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable { selectedAd = pkg },
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (isSelected) gold.copy(alpha = 0.14f) else cardDark,
+                                    border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) gold else gold.copy(alpha = 0.25f))
+                                ) {
+                                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text(tr(pkg.title), fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("\$${pkg.priceUsd} USD", fontWeight = FontWeight.ExtraBold, color = gold, style = MaterialTheme.typography.titleMedium)
+                                    }
                                 }
                             }
+                            OutlinedTextField(value = postLink, onValueChange = { postLink = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("رابط المنشور أو الصفحة (Facebook / Instagram)")) })
+                            OutlinedTextField(value = targetAudience, onValueChange = { targetAudience = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("الجمهور المستهدف (الدولة / العمر)")) })
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Default.CreditCard, contentDescription = null, tint = gold)
+                                Text(tr("بطاقات Visa / Mastercard مشحونة جاهزة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = gold)
+                            }
+                            Text(tr("مخصصة للاشتراكات والتسوق (ChatGPT, Google Play, Apple, Amazon) — غير مخصصة لإعلانات فيسبوك."), style = MaterialTheme.typography.bodySmall)
+                            tiers.forEach { tier ->
+                                val isSelected = selectedTier?.id == tier.id
+                                Surface(
+                                    modifier = Modifier.fillMaxWidth().clickable { selectedTier = tier },
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (isSelected) gold.copy(alpha = 0.14f) else cardDark,
+                                    border = BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) gold else gold.copy(alpha = 0.25f))
+                                ) {
+                                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${tier.titleAr} (\$${tier.cardBalanceUsd.toInt()})", fontWeight = FontWeight.Bold, color = Color.White)
+                                        Text("\$${tier.priceUsd.toInt()} USD", fontWeight = FontWeight.ExtraBold, color = gold, style = MaterialTheme.typography.titleMedium)
+                                    }
+                                }
+                            }
+                            OutlinedTextField(value = holderName, onValueChange = { holderName = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("الاسم الكامل")) })
+                            OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("البريد الإلكتروني للاستلام")) })
                         }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(value = firstName, onValueChange = { firstName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("الاسم الأول (EN)")) })
-                            OutlinedTextField(value = lastName, onValueChange = { lastName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("الكنية (EN)")) })
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(value = birthDate, onValueChange = { birthDate = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("الميلاد DD.MM.YYYY")) })
-                            OutlinedTextField(value = phone, onValueChange = { phone = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("الهاتف الدولي")) })
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedTextField(value = city, onValueChange = { city = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("المدينة (EN)")) })
-                            OutlinedTextField(value = postCode, onValueChange = { postCode = it }, modifier = Modifier.weight(0.7f), singleLine = true, label = { Text(tr("الرمز البريدي")) })
-                            OutlinedTextField(value = countryCode, onValueChange = { countryCode = it.uppercase().take(2) }, modifier = Modifier.weight(0.6f), singleLine = true, label = { Text(tr("الدولة")) })
-                        }
-                        OutlinedTextField(value = address, onValueChange = { address = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("العنوان (EN)")) })
-                        OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("البريد الإلكتروني")) })
 
                         if (!feedbackMsg.isNullOrBlank()) {
                             Text(feedbackMsg!!, color = if (isError) MaterialTheme.colorScheme.error else Color(0xFF4ADE80), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                         }
 
+                        val canSubmit = if (mode == 0) postLink.isNotBlank() else (selectedTier != null && holderName.isNotBlank())
                         NOButton(
-                            text = if (submitting) tr("جاري الإصدار...") else tr("إصدار البطاقة الآن"),
-                            enabled = !submitting && selectedTier != null && firstName.isNotBlank() && lastName.isNotBlank(),
+                            text = if (submitting) tr("جاري إرسال الطلب...") else if (mode == 0) tr("اطلب تمويل الإعلان الآن") else tr("اطلب البطاقة المشحونة الآن"),
+                            enabled = !submitting && canSubmit,
                             onClick = {
-                                val tier = selectedTier ?: return@NOButton
                                 submitting = true; feedbackMsg = null
                                 scope.launch {
                                     try {
-                                        val fullName = "${firstName.trim()} ${lastName.trim()}".trim()
+                                        val tierId = if (mode == 0) (selectedTier?.id ?: "00000000-0000-0000-0000-000000000000") else selectedTier!!.id
+                                        val balUsd = if (mode == 0) selectedAd.adBudget else selectedTier!!.cardBalanceUsd
+                                        val payUsd = if (mode == 0) selectedAd.priceUsd else selectedTier!!.priceUsd
+                                        val note = if (mode == 0) "ADS | ${postLink.trim()} | ${targetAudience.trim()}" else "${holderName.trim()} | ${email.trim()}"
                                         val rpcRes = SupabaseClientProvider.client.postgrest.rpc(
                                             "purchase_virtual_card",
                                             buildJsonObject {
-                                                put("p_tier_id", tier.id)
-                                                put("p_card_balance_usd", tier.cardBalanceUsd)
-                                                put("p_price_usd", tier.priceUsd)
-                                                put("p_holder_name", fullName)
+                                                put("p_tier_id", tierId)
+                                                put("p_card_balance_usd", balUsd)
+                                                put("p_price_usd", payUsd)
+                                                put("p_holder_name", note)
                                             }
                                         ).data
                                         val orderId = runCatching { JSONObject(rpcRes).optString("order_id").ifBlank { JSONObject(rpcRes).optString("id") } }.getOrDefault("")
                                         if (orderId.isNotBlank()) {
-                                            val holderObj = JSONObject()
-                                                .put("first_name", firstName.trim())
-                                                .put("last_name", lastName.trim())
-                                                .put("sur_name", lastName.trim())
-                                                .put("date_birth", birthDate.trim())
-                                                .put("phone_number", phone.trim())
-                                                .put("address", address.trim())
-                                                .put("city", city.trim())
-                                                .put("region", city.trim())
-                                                .put("post_code", postCode.trim())
-                                                .put("email", email.trim())
-                                                .put("country_code", countryCode.trim())
-                                            callEdgeFn("issue-virtual-card", JSONObject().put("order_id", orderId).put("holder", holderObj))
+                                            callEdgeFn("issue-virtual-card", JSONObject().put("order_id", orderId))
                                         }
                                         isError = false
-                                        feedbackMsg = tr("تم إرسال طلب البطاقة بنجاح! ستظهر بطاقتك أدناه.")
+                                        feedbackMsg = if (mode == 0) tr("تم استلام طلب تمويل الإعلان! سيتم إطلاقه خلال دقائق.") else tr("تم إرسال طلب البطاقة المشحونة بنجاح!")
+                                        if (mode == 0) postLink = ""
                                         loadData()
                                     } catch (e: Exception) {
                                         isError = true
@@ -234,79 +264,30 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
             }
 
             item {
-                Text(tr("بطاقاتي (${cards.size})"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = gold)
+                Text(tr("طلباتي وبطاقاتي (${cards.size})"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = gold)
             }
 
             if (loading) {
                 item { Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = gold) } }
             } else {
                 items(cards) { card ->
-                    val live = revealedDetails[card.id]
                     val statusLabel = when (card.status.lowercase()) {
-                        "active" -> tr("🟢 مفعّلة")
-                        "frozen" -> tr("❄️ مجمّدة")
-                        else -> tr("🟡 قيد التفعيل")
+                        "active" -> tr("🟢 مكتمل / مفعّل")
+                        "frozen" -> tr("❄️ مجمّد")
+                        else -> tr("🟡 قيد التنفيذ")
                     }
                     NOCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${card.cardLabel ?: "Virtual Card"} (\$${card.initialBalanceUsd.toInt()})", fontWeight = FontWeight.Bold, color = gold)
+                                Text("${card.cardLabel ?: "طلب بطاقة / إعلان"} (\$${card.initialBalanceUsd.toInt()})", fontWeight = FontWeight.Bold, color = gold)
                                 Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             }
-                            val displayNumber = live?.cardNumber?.ifBlank { null } ?: card.cardNumber
-                            if (!displayNumber.isNullOrBlank()) {
+                            if (!card.cardNumber.isNullOrBlank()) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${tr("الرقم:")} $displayNumber", fontWeight = FontWeight.Bold)
-                                    IconButton(onClick = { clipboard.setText(AnnotatedString(displayNumber)) }, modifier = Modifier.size(28.dp)) {
+                                    Text("${tr("البيانات:")} ${card.cardNumber}", fontWeight = FontWeight.Bold)
+                                    IconButton(onClick = { clipboard.setText(AnnotatedString(card.cardNumber)) }, modifier = Modifier.size(28.dp)) {
                                         Icon(Icons.Default.ContentCopy, null, tint = gold, modifier = Modifier.size(18.dp))
                                     }
-                                }
-                            }
-                            val displayExp = live?.expirationDate?.ifBlank { null } ?: listOfNotNull(card.expMonth, card.expYear).joinToString("/").takeIf { it.isNotBlank() }
-                            if (!displayExp.isNullOrBlank()) {
-                                Text("${tr("الانتهاء:")} $displayExp", style = MaterialTheme.typography.bodySmall)
-                            }
-                            if (live != null) {
-                                if (live.cvv.isNotBlank()) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("CVV: ${live.cvv}", fontWeight = FontWeight.Bold, color = Color(0xFF4ADE80))
-                                        IconButton(onClick = { clipboard.setText(AnnotatedString(live.cvv)) }, modifier = Modifier.size(28.dp)) {
-                                            Icon(Icons.Default.ContentCopy, null, tint = gold, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                                if (live.password3ds.isNotBlank()) {
-                                    Text("3DS Code: ${live.password3ds}", fontWeight = FontWeight.Bold, color = gold)
-                                }
-                                if (live.balance.isNotBlank()) {
-                                    Text("${tr("الرصيد الحالي:")} \$${live.balance}", style = MaterialTheme.typography.bodySmall, color = gold)
-                                }
-                            } else if (card.status.equals("active", true) && !card.providerCardId.isNullOrBlank()) {
-                                OutlinedButton(
-                                    onClick = {
-                                        revealingCardId = card.id
-                                        scope.launch {
-                                            val (code, body) = callEdgeFn("get-virtual-card-details", JSONObject().put("card_id", card.id))
-                                            if (code in 200..299 && body.isNotBlank()) {
-                                                val j = JSONObject(body)
-                                                revealedDetails = revealedDetails + (card.id to LiveCardDetails(
-                                                    cardNumber = j.optString("card_number"),
-                                                    cvv = j.optString("cvv"),
-                                                    expirationDate = j.optString("expiration_date"),
-                                                    balance = j.optString("balance"),
-                                                    password3ds = j.optString("password")
-                                                ))
-                                            }
-                                            revealingCardId = null
-                                        }
-                                    },
-                                    enabled = revealingCardId != card.id,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    border = BorderStroke(1.dp, gold.copy(alpha = 0.7f))
-                                ) {
-                                    Icon(Icons.Default.Visibility, null, tint = gold, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(if (revealingCardId == card.id) tr("جاري جلب البيانات...") else tr("إظهار بيانات البطاقة (CVV / 3DS)"), color = gold, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
