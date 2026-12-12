@@ -113,7 +113,9 @@ private const val TX_PREVIEW_COUNT = 8
 private val BinanceGold = BinanceYellow
 
 @Composable
-fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
+    onOpenVirtualCards: () -> Unit = {},
+    onOpenCardTopup: () -> Unit = {}) {
     LaunchedEffect(Unit) { vm.loadWallet() }
 
     var method by rememberSaveable { mutableIntStateOf(0) }
