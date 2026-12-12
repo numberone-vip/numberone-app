@@ -44,7 +44,7 @@ import com.numberone.numberone.presentation.screens.settings.SettingsScreen
 import com.numberone.numberone.presentation.screens.sms.SmsInboxScreen
 import com.numberone.numberone.presentation.screens.store.StoreScreen
 import com.numberone.numberone.presentation.screens.subscription.SubscriptionsScreen
-import com.numberone.numberoneone.presentation.screens.support.SupportScreen
+import .SupportScreen
 import com.numberone.numberone.presentation.screens.support.AiAssistantScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
 import com.numberone.numberone.presentation.screens.wallet.VirtualCardsScreen
