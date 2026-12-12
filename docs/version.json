@@ -5,5 +5,9 @@
   "latestVersion": "1.10.8-release",
   "apkUrl": "https://github.io",
   "forceUpdate": false,
-  "releaseNotes": "تحديث Nana Banana الجديد: إضافة الدفع بالبطاقة البنكية، المساعد الذكي AI، وتسجيل الدخول بحساب Google."
+  "releaseNotes": "تحديث Nana Banana الجديد: إضافة الدفع بالبطاقة البنكية، المساعد الذكي AI، وتسجيل الدخول بحساب Google.",
+  "latestVersionName": "1.10.28-release",
+  "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
+  "notesAr": "يتوفر الآن الإصدار 1.10.28-release من تطبيق Number One.",
+  "releaseNotesAr": "تحديثات وتحسينات تطبيق Number One."
 }
