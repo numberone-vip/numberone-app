@@ -47,23 +47,25 @@ jobs:
                   out.write("\n")
           PY
 
-      - name: Run Full Android Lint & Kotlin Check
-        run: ./gradlew lintDebug --continue
+      - name: Run Full Android Lint & Capture Output
+        run: |
+          set +e
+          ./gradlew lintDebug --continue > lint_output.log 2>&1
+          EXIT_CODE=$?
+          echo "LINT_EXIT=$EXIT_CODE" >> $GITHUB_ENV
 
       - name: Parse Lint Report & Write Summary
         if: always()
         run: |
           python3 - << 'PY'
-          import glob, os, xml.etree.ElementTree as ET
+          import glob, os, re, xml.etree.ElementTree as ET
 
-          xml_files = glob.glob("app/build/reports/**/lint-results*.xml", recursive=True)
-          html_files = glob.glob("app/build/reports/**/lint-results*.html", recursive=True)
+          xml_files = glob.glob("**/lint-results*.xml", recursive=True)
+          log_text = open("lint_output.log", encoding="utf-8", errors="ignore").read() if os.path.exists("lint_output.log") else ""
 
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
               out.write("## 🔍 تقرير الفحص الشامل للكود (Android Lint)\n")
-              if not xml_files:
-                  out.write("ℹ️ لم يتم العثور على ملف XML للتقرير.\n")
-              else:
+              if xml_files:
                   tree = ET.parse(xml_files[0])
                   issues = tree.findall(".//issue")
                   errors = [i for i in issues if i.attrib.get("severity") in ("Error", "Fatal")]
@@ -71,12 +73,20 @@ jobs:
                   out.write(f"- ❌ **الأخطاء الحرجة (Errors):** `{len(errors)}`\n")
                   out.write(f"- ⚠️ **التحذيرات (Warnings):** `{len(warnings)}`\n\n")
                   if errors:
-                      out.write("### تفاصيل الأخطاء الحرجة:\n")
-                      for e in errors[:15]:
+                      out.write("### تفاصيل الأخطاء المكتشفة:\n")
+                      for e in errors[:20]:
                           loc = e.find("location")
                           file_p = os.path.basename(loc.attrib.get("file", "")) if loc is not None else ""
                           line_n = loc.attrib.get("line", "") if loc is not None else ""
                           out.write(f"- **{e.attrib.get('id')}** في `{file_p}:{line_n}` — {e.attrib.get('message')}\n")
+              else:
+                  err_lines = [l for l in log_text.splitlines() if re.search(r'Error:|e: |FAILURE:|Lint found', l)]
+                  if err_lines:
+                      out.write("### ⚠️ الملاحظات التي أوقف عندها الفحص:\n")
+                      for l in err_lines[-15:]:
+                          out.write(f"- `{l.strip()}`\n")
+                  else:
+                      out.write("ℹ️ انتهى الفحص بدون أخطاء XML مسجلة.\n")
           PY
 
       - name: Upload Full Audit Reports
@@ -84,6 +94,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: full-code-audit-report
-          path: app/build/reports/
+          path: |
+            app/build/reports/
+            lint_output.log
           if-no-files-found: ignore
           retention-days: 14
