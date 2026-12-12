@@ -745,7 +745,7 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
     }
 }
 
-/** Official Number One website linked from the share message. TODO: replace with the official site URL. */
+/** Official Nana Banana website linked from the share message. TODO: replace with the official site URL. */
 private const val SHARE_URL = "https://vip.numberone-vip.aclclouds.online"
 
 @Composable
@@ -753,7 +753,7 @@ private fun ShareAppRow(showDivider: Boolean = true) {
     val ctx = LocalContext.current
     ActionRow(
         tr("مشاركة التطبيق"),
-        tr("شارك Number One مع أصدقائك"),
+        tr("شارك Nana Banana مع أصدقائك"),
         Icons.Filled.Share,
         { shareApp(ctx) },
         showDivider = showDivider
@@ -761,8 +761,8 @@ private fun ShareAppRow(showDivider: Boolean = true) {
 }
 
 private fun shareApp(ctx: Context) {
-    val text = tr("Number One | المنصة المتكاملة للاتصالات والحلول الرقمية\n\nنضع بين يديك منظومة اتصالات متكاملة للأفراد وروّاد الأعمال بمعايير موثوقية عالية وشفافية تامة:\n— أرقام دولية دائمة خاصة (مع خيارات تحويل المكالمات، البريد الصوتي، وإظهار هوية المتصل).\n— شرائح السفر الإلكترونية العالمية (Travel eSIM) وخدمة فحص بيانات الأرقام للشركات (HLR Lookup).\n— تفعيل فوري للتطبيقات ومكالمات دولية فائقة الوضوح إلى سوريا وكافة أنحاء العالم.\n— نظام محفظة رقمية متطور يدعم الشحن الفوري والآمن عبر شام كاش (ShamCash) و USDT.\n\nللوصول إلى المنصة وتحميل التطبيق الرسمي:") + "\n" + SHARE_URL
-    val chooserTitle = tr("مشاركة Number One")
+    val text = tr("Nana Banana | المنصة المتكاملة للاتصالات والحلول الرقمية\n\nنضع بين يديك منظومة اتصالات متكاملة للأفراد وروّاد الأعمال بمعايير موثوقية عالية وشفافية تامة:\n— أرقام دولية دائمة خاصة (مع خيارات تحويل المكالمات، البريد الصوتي، وإظهار هوية المتصل).\n— شرائح السفر الإلكترونية العالمية (Travel eSIM) وخدمة فحص بيانات الأرقام للشركات (HLR Lookup).\n— تفعيل فوري للتطبيقات ومكالمات دولية فائقة الوضوح إلى سوريا وكافة أنحاء العالم.\n— نظام محفظة رقمية متطور يدعم الشحن الفوري والآمن عبر شام كاش (ShamCash) و USDT.\n\nللوصول إلى المنصة وتحميل التطبيق الرسمي:") + "\n" + SHARE_URL
+    val chooserTitle = tr("مشاركة Nana Banana")
     val imageIntent: Intent? = runCatching {
         val file = writeAppIcon(ctx)
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.shareprovider", file)
