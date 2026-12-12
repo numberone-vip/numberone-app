@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -183,8 +182,7 @@ private fun RoyalPanel(
 // ---------------------------------------------------------------------------
 
 @Composable
-fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
-    onOpenCardTopup: () -> Unit = {}) {
+fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -253,19 +251,7 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
             text = tr("تحويل رصيد لصديق"),
             onClick = { showTransfer = true }
         )
-        if (showTransfer)
-
-            OutlinedButton(
-                onClick = { onOpenCardTopup() },
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, NumberOneColors.GoldLight.copy(alpha = 0.75f))
-            ) {
-                Text(
-                    text = tr("بطاقة فيزا / ماستركارد"),
-                    color = NumberOneColors.GoldLight,
-                    fontWeight = FontWeight.Bold
-                )
-            } {
+        if (showTransfer) {
             TransferDialog(
                 onDismiss = { showTransfer = false },
                 onDone = { showTransfer = false; vm.loadWallet() }
@@ -592,41 +578,8 @@ private fun PaymentTicket(
             onClick = onCheck,
             enabled = !loading
         )
-        if (!address.isNullOrBlank()) {
-            val uriHandler = LocalUriHandler.current
-            OutlinedButton(
-                onClick = {
-                    val cleanAmt = amount.filter { it.isDigit() || it == '.' }.ifBlank { "15" }
-                    val payUrl = android.net.Uri.parse("https://guardarian.com")
-                        .buildUpon()
-                        .appendQueryParameter("default_from_currency", "USD")
-                        .appendQueryParameter("default_to_currency", "USDT")
-                        .appendQueryParameter("default_to_network", "BSC")
-                        .appendQueryParameter("default_to_amount", cleanAmt)
-                        .appendQueryParameter("crypto_address", address.trim())
-                        .build()
-                        .toString()
-                    runCatching { uriHandler.openUri(payUrl) }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, NumberOneColors.GoldLight.copy(alpha = 0.75f))
-            ) {
-                Text(
-                    text = tr("💳 الدفع بالبطاقة البنكية (Visa / Mastercard)"),
-                    color = NumberOneColors.GoldLight,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Text(
-                text = tr("ملاحظة: عند الدفع بالبطاقة، تأكد أن خانة (أنت تستلم) تحتوي نفس المبلغ الدقيق أعلاه على شبكة BEP20 ليُضاف رصيدك تلقائياً."),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-        },
-            ) {
-                Text(
-                    text = tr("💳 الدفع بالبطاقة البنكية (Visa / Mastercard)"),
-                    color = NumberOneColors.GoldLight,
-                    fontWeight = FontWeight.Bold
+    }
+}
 
 @Composable
 private fun TicketRow(label: String, value: String, copyValue: String? = null, monospace: Boolean = false) {
