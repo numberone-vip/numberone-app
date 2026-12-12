@@ -109,7 +109,10 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
     var mode by remember { mutableStateOf(0) } // 0 = Meta Ads Top-Up, 1 = Ready Prepaid Cards
     var selectedAd by remember { mutableStateOf(adPackages.first()) }
     var postLink by remember { mutableStateOf("") }
-    var targetAudience by remember { mutableStateOf("سوريا - كل الأعمار") }
+    var targetCity by remember { mutableStateOf("سوريا - كل المحافظات") }
+    var targetGender by remember { mutableStateOf("الكل") }
+    var targetAge by remember { mutableStateOf("18 - 65") }
+    var adDuration by remember { mutableStateOf("3 أيام") }
 
     var tiers by remember { mutableStateOf<List<CardTierDto>>(emptyList()) }
     var cards by remember { mutableStateOf<List<VirtualCardDto>>(emptyList()) }
@@ -193,7 +196,21 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
                                 }
                             }
                             OutlinedTextField(value = postLink, onValueChange = { postLink = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("رابط المنشور أو الصفحة (Facebook / Instagram)")) })
-                            OutlinedTextField(value = targetAudience, onValueChange = { targetAudience = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("الجمهور المستهدف (الدولة / العمر)")) })
+                            OutlinedTextField(value = targetCity, onValueChange = { targetCity = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("المحافظات / المدن المستهدفة")) })
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(value = targetAge, onValueChange = { targetAge = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("العمر (مثلاً 18-45)")) })
+                                OutlinedTextField(value = adDuration, onValueChange = { adDuration = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("المدة (مثلاً 3 أيام)")) })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf("الكل", "رجال", "نساء").forEach { g ->
+                                    FilterChip(
+                                        selected = targetGender == g,
+                                        onClick = { targetGender = g },
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text(tr(g), maxLines = 1) }
+                                    )
+                                }
+                            }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Default.CreditCard, contentDescription = null, tint = gold)
@@ -233,7 +250,7 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
                                         val tierId = if (mode == 0) (selectedTier?.id ?: "ads_funding") else selectedTier!!.id
                                         val balUsd = if (mode == 0) selectedAd.adBudget else selectedTier!!.cardBalanceUsd
                                         val payUsd = if (mode == 0) selectedAd.priceUsd else selectedTier!!.priceUsd
-                                        val note = if (mode == 0) "ADS | ${postLink.trim()} | ${targetAudience.trim()}" else "${holderName.trim()} | ${email.trim()}"
+                                        val note = if (mode == 0) "ADS | الرابط: ${postLink.trim()} | المحافظة: ${targetCity.trim()} | الجنس: $targetGender | العمر: ${targetAge.trim()} | المدة: ${adDuration.trim()}" else "${holderName.trim()} | ${email.trim()}"
                                         val rpcRes = SupabaseClientProvider.client.postgrest.rpc(
                                             "purchase_virtual_card",
                                             buildJsonObject {
