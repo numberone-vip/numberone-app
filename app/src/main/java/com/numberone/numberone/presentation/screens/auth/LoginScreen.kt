@@ -164,7 +164,7 @@ fun LoginScreen(
         },
         header = {
             Text(
-                text = "Number One",
+                text = "Nana Banana",
                 color = NumberOneColors.GoldLight,
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.ExtraBold,
