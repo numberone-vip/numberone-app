@@ -98,6 +98,7 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
 
     val adPackages = remember {
         listOf(
+            AdPackage("ad_5", "حملة إعلانية بقيمة \$5", 5.0, 6.5),
             AdPackage("ad_10", "حملة إعلانية بقيمة \$10", 10.0, 12.5),
             AdPackage("ad_25", "حملة إعلانية بقيمة \$25", 25.0, 30.0),
             AdPackage("ad_50", "حملة إعلانية بقيمة \$50", 50.0, 58.0),
@@ -229,7 +230,7 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
                                 submitting = true; feedbackMsg = null
                                 scope.launch {
                                     try {
-                                        val tierId = if (mode == 0) (selectedTier?.id ?: "00000000-0000-0000-0000-000000000000") else selectedTier!!.id
+                                        val tierId = if (mode == 0) (selectedTier?.id ?: "ads_funding") else selectedTier!!.id
                                         val balUsd = if (mode == 0) selectedAd.adBudget else selectedTier!!.cardBalanceUsd
                                         val payUsd = if (mode == 0) selectedAd.priceUsd else selectedTier!!.priceUsd
                                         val note = if (mode == 0) "ADS | ${postLink.trim()} | ${targetAudience.trim()}" else "${holderName.trim()} | ${email.trim()}"
@@ -237,8 +238,8 @@ fun VirtualCardsScreen(onBack: () -> Unit) {
                                             "purchase_virtual_card",
                                             buildJsonObject {
                                                 put("p_tier_id", tierId)
-                                                put("p_card_balance_usd", balUsd)
-                                                put("p_price_usd", payUsd)
+                                                put("p_card_balance", balUsd)
+                                                put("p_price", payUsd)
                                                 put("p_holder_name", note)
                                             }
                                         ).data
