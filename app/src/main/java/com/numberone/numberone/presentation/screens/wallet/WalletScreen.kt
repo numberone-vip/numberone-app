@@ -175,8 +175,6 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
                 text = tr("تمويل الإعلانات والبطاقات"),
                 color = NumberOneColors.GoldLight,
                 fontWeight = FontWeight.Bold
-            )
-        }
         OutlinedButton(
             onClick = { onOpenCardTopup() },
             modifier = Modifier.fillMaxWidth(),
@@ -186,8 +184,6 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit,
                 text = tr("بطاقة فيزا / ماستركارد"),
                 color = NumberOneColors.GoldLight,
                 fontWeight = FontWeight.Bold
-            )
-        }
 ,
             shape = RoundedCornerShape(16.dp),
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(
