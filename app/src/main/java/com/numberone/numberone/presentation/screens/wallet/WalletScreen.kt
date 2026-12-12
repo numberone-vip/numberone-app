@@ -607,21 +607,6 @@ private fun PaymentTicket(
             Text(
                 text = tr("ملاحظة: عند الدفع بالبطاقة، تأكد أن خانة (أنت تستلم) تحتوي نفس المبلغ الدقيق أعلاه على شبكة BEP20 ليُضاف رصيدك تلقائياً."),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-                modifier = Modifier.fillMaxWidth(),
-                border = BorderStroke(1.dp, NumberOneColors.GoldLight.copy(alpha = 0.75f))
-            ) {
-                Text(
-                    text = tr("💳 الدفع بالبطاقة البنكية (Visa / Mastercard)"),
-                    color = NumberOneColors.GoldLight,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun TicketRow(label: String, value: String, copyValue: String? = null, monospace: Boolean = false) {
