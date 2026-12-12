@@ -1,10 +1,10 @@
-name: Full Code Audit (Android Lint)
+name: Full Code Audit (Pro)
 
 on:
   workflow_dispatch:
 
 jobs:
-  lint-audit:
+  deep-audit:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,13 +19,71 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Run full Android Lint & Kotlin check
+      - name: Check Navigation Routes Integrity
+        run: |
+          python3 - << 'PY'
+          import glob, re, os
+
+          routes_defined = set()
+          for f in glob.glob("app/src/main/java/**/navigation/*.kt", recursive=True):
+              s = open(f, encoding="utf-8").read()
+              routes_defined.update(re.findall(r'composable\(([^)]+)\)', s))
+
+          nav_calls = []
+          for f in glob.glob("app/src/main/java/**/*.kt", recursive=True):
+              s = open(f, encoding="utf-8").read()
+              for m in re.finditer(r'navigate\((AppRoutes\.[A-Z0-9_]+|BusinessRoutes\.[A-Z0-9_]+)\)', s):
+                  nav_calls.append((os.path.basename(f), m.group(1)))
+
+          missing = [(fn, r) for fn, r in nav_calls if r not in routes_defined]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("## 🧭 فحص مسارات التنقل (Navigation Check)\n")
+              if not missing:
+                  out.write("✅ **جميع مسارات التنقل في التطبيق سليمة 100% ولا يوجد أي زر مكسور!**\n\n")
+              else:
+                  out.write("⚠️ **مسارات مستخدمة وغير معرفة في NavGraph:**\n")
+                  for fn, r in missing:
+                      out.write(f"- `{fn}` -> `{r}`\n")
+                  out.write("\n")
+          PY
+
+      - name: Run Full Android Lint & Kotlin Check
         run: ./gradlew lintDebug --continue
 
-      - name: Upload HTML & XML Lint Reports
+      - name: Parse Lint Report & Write Summary
+        if: always()
+        run: |
+          python3 - << 'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          xml_files = glob.glob("app/build/reports/**/lint-results*.xml", recursive=True)
+          html_files = glob.glob("app/build/reports/**/lint-results*.html", recursive=True)
+
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
+              out.write("## 🔍 تقرير الفحص الشامل للكود (Android Lint)\n")
+              if not xml_files:
+                  out.write("ℹ️ لم يتم العثور على ملف XML للتقرير.\n")
+              else:
+                  tree = ET.parse(xml_files[0])
+                  issues = tree.findall(".//issue")
+                  errors = [i for i in issues if i.attrib.get("severity") in ("Error", "Fatal")]
+                  warnings = [i for i in issues if i.attrib.get("severity") == "Warning"]
+                  out.write(f"- ❌ **الأخطاء الحرجة (Errors):** `{len(errors)}`\n")
+                  out.write(f"- ⚠️ **التحذيرات (Warnings):** `{len(warnings)}`\n\n")
+                  if errors:
+                      out.write("### تفاصيل الأخطاء الحرجة:\n")
+                      for e in errors[:15]:
+                          loc = e.find("location")
+                          file_p = os.path.basename(loc.attrib.get("file", "")) if loc is not None else ""
+                          line_n = loc.attrib.get("line", "") if loc is not None else ""
+                          out.write(f"- **{e.attrib.get('id')}** في `{file_p}:{line_n}` — {e.attrib.get('message')}\n")
+          PY
+
+      - name: Upload Full Audit Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: full-code-audit-report
-          path: app/build/reports/lint-results-debug.*
+          path: app/build/reports/
+          if-no-files-found: ignore
           retention-days: 14
