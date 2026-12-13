@@ -9,9 +9,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Zip and upload to Supabase Storage
         env:
-          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PAT: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
           zip -rq /tmp/numberone_lof.zip . -x ".git/*" "*.apk" "**/build/*"
+          KEY=$(curl -s -H "Authorization: Bearer $PAT" "https://supabase.com" | python3 -c "import sys,json; print(next(k['api_key'] for k in json.load(sys.stdin) if k.get('name')=='service_role'))")
           URL="https://rlxcsnposxvsyhwtmgbz.supabase.co"
           curl -s -X POST "$URL/storage/v1/bucket" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"id":"code-review","name":"code-review","public":false}' || true
           curl -f -s -X POST "$URL/storage/v1/object/code-review/numberone_lof.zip" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: application/zip" --data-binary @/tmp/numberone_lof.zip
