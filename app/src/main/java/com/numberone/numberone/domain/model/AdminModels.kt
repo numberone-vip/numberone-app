@@ -50,7 +50,9 @@ data class AdminWalletDeposit(
     @SerialName("created_at") val createdAt: String = "",
     @SerialName("submitted_at") val submittedAt: String? = null,
     @SerialName("credited_at") val creditedAt: String? = null,
-    @SerialName("reviewed_at") val reviewedAt: String? = null
+    @SerialName("reviewed_at") val reviewedAt: String? = null,
+    @SerialName("payment_method") val paymentMethod: String? = null,
+    @SerialName("paid_amount") val paidAmount: Double? = null
 )
 
 /** Live payment + app configuration (get_payment_config / admin_update_payment_config). */

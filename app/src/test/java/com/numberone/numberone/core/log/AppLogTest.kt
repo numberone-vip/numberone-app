@@ -23,4 +23,23 @@ class AppLogTest {
             seen
         )
     }
+
+    @Test fun redact_masks_phone_numbers_and_keeps_full_length() {
+        val long = "target=+963912345678 " + "x".repeat(1000)
+        val out = AppLog.redact(long)!!
+        assertEquals(false, out.contains("912345678"))
+        assertEquals(true, out.contains("***5678"))
+        assertEquals(long.length - "+963912345678".length + "***5678".length, out.length)
+    }
+
+    @Test fun redact_masks_emails_and_tokens() {
+        val out = AppLog.redact("user a@b.com token=abc123 eyJhbGciOi.eyJzdWIi.sig")!!
+        assertEquals(false, out.contains("a@b.com"))
+        assertEquals(false, out.contains("abc123"))
+        assertEquals(false, out.contains("eyJhbGciOi"))
+    }
+
+    @Test fun sanitize_still_truncates_to_300() {
+        assertEquals(301, AppLog.sanitize("y".repeat(1000))!!.length)
+    }
 }

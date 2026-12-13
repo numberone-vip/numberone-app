@@ -133,11 +133,20 @@ object AppAlertMonitor {
                         val nid = ("adm_dep_"+ d.id).hashCode()
                         open += key
                         if (isNew(appCtx, key)) {
+                            // Show the unit the user actually paid in, not a fixed "USDT".
+                            val (title, body) = when (d.paymentMethod) {
+                                "SHAM_CASH_SYP" -> tr("طلب إيداع ل.س جديد (شام كاش)") to
+                                    trf("مبلغ {0} ل.س بانتظار التحقق.", d.paidAmount ?: d.requestedAmount)
+                                "SHAM_CASH_USD" -> tr("طلب إيداع USD جديد (شام كاش)") to
+                                    trf("مبلغ {0} USD بانتظار التحقق.", d.paidAmount ?: d.requestedAmount)
+                                else -> tr("طلب إيداع USDT جديد") to
+                                    trf("مبلغ {0} USDT بانتظار التحقق.", d.requestedAmount)
+                            }
                             SmsNotifications.show(
                                 context = appCtx,
                                 id = nid,
-                                title = tr("طلب إيداع USDT جديد"),
-                                body = trf("مبلغ {0} USDT بانتظار التحقق.", d.requestedAmount)
+                                title = title,
+                                body = body
                             )
                             markActive(appCtx, key, nid)
                         }
