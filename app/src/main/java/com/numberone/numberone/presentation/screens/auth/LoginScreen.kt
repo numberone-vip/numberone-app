@@ -469,8 +469,16 @@ fun LoginScreen(
 
 
 
+    if (showGuestSupportDialog) {
+        com.numberone.numberone.presentation.screens.support.GuestSupportDialog(
+            initialEmail = state.email,
+            onDismiss = { showGuestSupportDialog = false }
+        )
+    }
+
     if (state.isAiHelpOpen) {
         var input by remember { mutableStateOf("") }
+        var showGuestSupportDialog by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { viewModel.closeAiHelp() },
             title = { Text(tr("هل تحتاج مساعدة؟"), fontWeight = FontWeight.Bold) },
