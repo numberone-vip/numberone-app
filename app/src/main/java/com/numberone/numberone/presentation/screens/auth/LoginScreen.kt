@@ -255,6 +255,13 @@ fun LoginScreen(
                 }
             }
 
+            TextButton(
+                onClick = { viewModel.openAiHelp() },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(tr("✨ مساعد الذكاء الاصطناعي للدخول"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+            }
+
             state.errorMessage?.let { AuthNotice(palette, it, isError = true) }
             if (state.errorMessage != null && !state.isLoading) {
                 LoginFailureHelp(
