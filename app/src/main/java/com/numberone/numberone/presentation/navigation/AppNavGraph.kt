@@ -202,7 +202,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             OrdersScreen(vm = appViewModel, engagementVm = engagementViewModel, onBack = { navController.popBackStack() })
         }
         composable(AppRoutes.VIRTUAL_CARDS) {
-            VirtualCardsScreen(vm = vm, onBack = { navController.popBackStack() }, onTopUp = { navController.navigate(AppRoutes.WALLET) }, onSupport = { navController.navigate(SUPPORT_ROUTE) })
+            VirtualCardsScreen(vm = appViewModel, onBack = { navController.popBackStack() }, onTopUp = { navController.navigate(AppRoutes.WALLET) }, onSupport = { navController.navigate(AppRoutes.SUPPORT) })
         }
         composable(AppRoutes.VIRTUAL_NUMBERS) {
             VirtualNumbersScreen(
