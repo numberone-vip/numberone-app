@@ -25,7 +25,9 @@ import com.numberone.numberone.core.localization.AppLanguage
 import com.numberone.numberone.core.localization.AppStrings
 import com.numberone.numberone.core.theme.NumberOneTheme
 import com.numberone.numberone.core.util.PendingDial
+import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
+import io.github.jan.supabase.auth.handleDeeplinks
 import com.numberone.numberone.notifications.AppAlertMonitor
 import com.numberone.numberone.notifications.SmsNotifications
 import com.numberone.numberone.presentation.navigation.AppNavGraph
@@ -63,6 +65,7 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        SupabaseClientProvider.client.handleDeeplinks(intent)
         handleDialIntent(intent)
     }
 
@@ -75,7 +78,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // Only on a fresh launch: a recreated activity would otherwise re-dial the same number.
-        if (savedInstanceState == null) handleDialIntent(intent)
+        if (savedInstanceState == null) SupabaseClientProvider.client.handleDeeplinks(intent)
+        handleDialIntent(intent)
         SmsNotifications.ensureChannel(this)
 
         lifecycleScope.launch {

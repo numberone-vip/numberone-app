@@ -89,6 +89,18 @@ class LoginViewModel(
         }
     }
 
+    fun loginWithGoogle() {
+        if (uiState.isLoading) return
+        viewModelScope.launch {
+            uiState = uiState.copy(isLoading = true, errorMessage = null, notice = null)
+            val result = userRepo.signInWithGoogle()
+            uiState = uiState.copy(
+                isLoading = false,
+                errorMessage = if (result.isFailure) ErrorMapper.toUserMessage(result.exceptionOrNull()) else null
+            )
+        }
+    }
+
     fun signUp() {
         if (uiState.isLoading) return
         val email = uiState.email.trim().lowercase(java.util.Locale.ROOT)

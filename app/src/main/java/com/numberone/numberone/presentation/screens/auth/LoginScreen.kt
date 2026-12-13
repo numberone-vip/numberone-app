@@ -318,6 +318,36 @@ fun LoginScreen(
                 HorizontalDivider(modifier = Modifier.weight(1f), color = palette.fieldBorder)
             }
 
+            androidx.compose.material3.OutlinedButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    viewModel.loginWithGoogle()
+                },
+                enabled = !state.isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.fieldBorder),
+                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                    containerColor = palette.fieldBg,
+                    contentColor = palette.onCard
+                )
+            ) {
+                Text(
+                    text = "G",
+                    color = NumberOneColors.GoldLight,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Black
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = tr("المتابعة باستخدام Google"),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
             Text(
                 text = tr("ليس لديك حساب؟"),
                 color = palette.muted,

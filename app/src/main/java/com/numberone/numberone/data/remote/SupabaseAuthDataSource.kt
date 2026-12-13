@@ -5,6 +5,7 @@ import com.numberone.numberone.core.error.UserFacingException
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.domain.model.UserProfile
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.buildJsonObject
@@ -48,6 +49,10 @@ class SupabaseAuthDataSource {
 
     /** UI hint only; the server re-checks is_admin() inside every admin RPC. */
     suspend fun isAdmin(): Boolean = supabase.postgrest.rpcDecode<Boolean>("is_admin")
+    suspend fun signInWithGoogle() {
+        supabase.auth.signInWith(Google, redirectUrl = "numberone://login-callback")
+    }
+
     suspend fun signOut() = supabase.auth.signOut()
     fun getCurrentUser(): UserProfile? = currentProfile()
 

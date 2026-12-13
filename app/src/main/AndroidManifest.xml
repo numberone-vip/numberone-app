@@ -65,6 +65,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tel" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="numberone" android:host="login-callback" />
+            </intent-filter>
         </activity>
 
         <!-- ACTION_CALL for tel: opens the dialer with the number filled in; it never auto-dials. -->
