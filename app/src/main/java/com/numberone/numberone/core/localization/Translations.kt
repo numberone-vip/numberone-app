@@ -1417,4 +1417,5 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "تفاصيل البطاقة" to "Card details",
         "رمز الأمان" to "Security code",
         "تُخفى هذه التفاصيل تلقائياً بعد 30 ثانية." to "These details hide automatically after 30 seconds.",
+        "استلام بيانات البطاقة" to "Claim card details",
     )

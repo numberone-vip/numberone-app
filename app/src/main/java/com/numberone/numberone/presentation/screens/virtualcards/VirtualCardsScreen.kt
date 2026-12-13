@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -217,6 +218,7 @@ fun VirtualCardsScreen(
                     )
                     CardsTab.CARDS -> CardsSection(
                         cards = cards,
+                        orders = orders,
                         revealingId = revealingId,
                         onReveal = { revealCard(it) },
                         onSupport = onSupport
@@ -328,6 +330,7 @@ private fun PackageRow(pkg: VirtualCardPackage, isSelected: Boolean, onClick: ()
 @Composable
 private fun CardsSection(
     cards: List<VirtualCard>,
+    orders: List<VirtualCardOrder>,
     revealingId: String?,
     onReveal: (VirtualCard) -> Unit,
     onSupport: () -> Unit
