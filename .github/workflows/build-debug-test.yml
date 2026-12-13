@@ -44,3 +44,16 @@ jobs:
           name: NumberOne-LOF-GoogleSignIn-Test
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload to Appetize.io Cloud Emulator
+        env:
+          APPETIZE_API_TOKEN: ${{ secrets.APPETIZE_API_TOKEN }}
+        run: |
+          RESPONSE=$(curl -s -u "$APPETIZE_API_TOKEN:" \
+            -F "file=@app/build/outputs/apk/debug/app-debug.apk" \
+            -F "platform=android" \
+            https://appetize.io)
+          PUBLIC_KEY=$(echo "$RESPONSE" | python3 -c "import sys, json; print(json.load(sys.stdin).get('publicKey', ''))")
+          echo "=========================================="
+          echo "CLOUD EMULATOR URL: https://appetize.io"
+          echo "=========================================="
