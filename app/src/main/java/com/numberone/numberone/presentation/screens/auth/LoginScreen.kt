@@ -460,12 +460,7 @@ fun LoginScreen(
         )
     }
 
-    TextButton(
-        onClick = { viewModel.openAiHelp() },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(tr("✨ مساعد الذكاء الاصطناعي للدخول"), color = palette.accent, fontWeight = FontWeight.SemiBold)
-    }
+
 
     if (state.isAiHelpOpen) {
         var input by remember { mutableStateOf("") }
