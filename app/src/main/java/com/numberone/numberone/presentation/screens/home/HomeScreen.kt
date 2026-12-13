@@ -814,6 +814,13 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
         )
         GroupedSurface {
             ActionRow(
+                tr("💳 البطاقات الافتراضية (Visa / Mastercard)"),
+                tr("اطلب بطاقة دولية مشحونة فوراً من رصيد محفظتك"),
+                Icons.Filled.CreditCard,
+                showDivider = true,
+                onClick = { onNavigate(AppRoutes.VIRTUAL_CARDS) }
+            )
+            ActionRow(
                 tr("شريحة السفر eSIM"),
                 tr("باقات إنترنت حسب الدولة، تُدفع بـ USDT وتُفعَّل فوراً"),
                 Icons.Filled.SimCard,
