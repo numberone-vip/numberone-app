@@ -46,8 +46,7 @@ class UserRepositoryImpl(
         authDataSource.signUp(email.trim(), password)
     }
 
-    override suspend fun signInWithGoogle(): Result<Unit>
-    suspend fun signOut(): Result<Unit> {
+    override suspend fun signOut(): Result<Unit> {
         return runCatching {
             authDataSource.signOut()
         }
