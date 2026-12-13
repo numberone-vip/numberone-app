@@ -62,7 +62,7 @@ jobs:
                   "temperature": 0.1
               }).encode("utf-8")
               req = urllib.request.Request(
-                  "https://azure.com",
+                  "https://models.inference.ai.azure.com/chat/completions",
                   data=req_data,
                   headers={
                       "Content-Type": "application/json",
@@ -81,7 +81,7 @@ jobs:
       - name: Commit and Push Auto-Fix
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@https://github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -n "$(git status --porcelain)" ]; then
             git add -A
             git commit -m "chore(auto-heal): fix compilation error on lof"
