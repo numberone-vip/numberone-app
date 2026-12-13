@@ -259,7 +259,7 @@ fun LoginScreen(
                 onClick = { viewModel.openAiHelp() },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(tr("✨ مساعد الذكاء الاصطناعي للدخول"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+                Text(tr("هل تحتاج مساعدة؟"), color = palette.accent, fontWeight = FontWeight.SemiBold)
             }
 
             state.errorMessage?.let { AuthNotice(palette, it, isError = true) }
@@ -473,7 +473,7 @@ fun LoginScreen(
         var input by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { viewModel.closeAiHelp() },
-            title = { Text(tr("✨ مساعد الدخول الذكي"), fontWeight = FontWeight.Bold) },
+            title = { Text(tr("هل تحتاج مساعدة؟"), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
