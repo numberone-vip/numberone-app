@@ -34,6 +34,8 @@ jobs:
 
 
       - name: Build Debug APK
+        env:
+          SUPABASE_LEGACY_ANON_KEY: ${{ secrets.SUPABASE_LEGACY_ANON_KEY }}
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
