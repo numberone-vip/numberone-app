@@ -818,7 +818,7 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
                 tr("اطلب بطاقة دولية مشحونة فوراً من رصيد محفظتك"),
                 Icons.Filled.CreditCard,
                 showDivider = true,
-                onClick = { onNavigate(AppRoutes.VIRTUAL_CARDS) }
+                onClick = { runCatching { onNavigate("virtual_cards") } }
             )
             ActionRow(
                 tr("شريحة السفر eSIM"),
