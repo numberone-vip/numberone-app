@@ -11,7 +11,7 @@ jobs:
         env:
           KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          zip -rq /tmp/numberone_lof.zip . -x ".git/*"
+          zip -rq /tmp/numberone_lof.zip . -x ".git/*" "*.apk" "**/build/*"
           URL="https://rlxcsnposxvsyhwtmgbz.supabase.co"
           curl -s -X POST "$URL/storage/v1/bucket" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"id":"code-review","name":"code-review","public":false}' || true
           curl -f -s -X POST "$URL/storage/v1/object/code-review/numberone_lof.zip" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: application/zip" --data-binary @/tmp/numberone_lof.zip
