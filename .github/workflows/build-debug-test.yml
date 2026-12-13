@@ -54,6 +54,7 @@ jobs:
             -F "platform=android" \
             https://appetize.io)
           PUBLIC_KEY=$(echo "$RESPONSE" | python3 -c "import sys, json; print(json.load(sys.stdin).get('publicKey', ''))")
+          echo "Appetize response: $RESPONSE"
           echo "=========================================="
           echo "CLOUD EMULATOR URL: https://appetize.io"
           echo "=========================================="
