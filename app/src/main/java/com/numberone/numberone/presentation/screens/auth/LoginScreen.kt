@@ -542,6 +542,82 @@ private fun LegalDialog(doc: LegalDocument, palette: AuthPalette, onDismiss: () 
             }
         }
     )
+
+    if (state.isAiHelpOpen) {
+        var input by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { viewModel.closeAiHelp() },
+            title = { Text(tr("✨ مساعد الدخول الذكي"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        tr("⚠️ تنبيه: لا تكتب كلمة المرور أو رموز التحقق هنا."),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    if (state.aiMessages.isEmpty()) {
+                        OutlinedButton(
+                            onClick = { viewModel.askAiAssistant("نسيت كلمة المرور أو لا أستطيع الدخول") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(tr("نسيت كلمة المرور / لا أستطيع الدخول")) }
+                        OutlinedButton(
+                            onClick = { viewModel.askAiAssistant("لا أستطيع الدخول بحساب جوجل") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(tr("مشكلة في الدخول عبر Google")) }
+                        OutlinedButton(
+                            onClick = { viewModel.askAiAssistant("كيف أنشئ حساباً جديداً أو أفعّله؟") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(tr("مشكلة إنشاء أو تفعيل الحساب")) }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            state.aiMessages.forEach { msg ->
+                                Surface(
+                                    color = if (msg.role == "user") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = MaterialTheme.shapes.medium,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = msg.content,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { if (it.length <= 500) input = it },
+                        placeholder = { Text(tr("اكتب سؤالك هنا (حتى 500 حرف)...")) },
+                        modifier = Modifier.fillMaxWidth(),
+                        maxLines = 3
+                    )
+                    Button(
+                        onClick = {
+                            val q = input.trim()
+                            if (q.isNotEmpty()) {
+                                input = ""
+                                viewModel.askAiAssistant(q)
+                            }
+                        },
+                        enabled = !state.isAiLoading && input.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (state.isAiLoading) tr("جاري الرد...") else tr("إرسال"))
+                    }
+                    if (state.isAiLoading) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.closeAiHelp() }) {
+                    Text(tr("إغلاق"), fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
 }
 
 /** Shown under a failed sign-in: next steps for the user, without sending anything to anyone. */

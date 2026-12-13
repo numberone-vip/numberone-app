@@ -8,6 +8,8 @@ import com.numberone.numberone.core.error.AppError
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.security.BiometricAuthManager
 import com.numberone.numberone.di.AppContainer
+import com.numberone.numberone.data.remote.AiChatMessage
+import com.numberone.numberone.data.remote.LoginAiHelperService
 import com.numberone.numberone.domain.repository.UserRepository
 import com.numberone.numberone.notifications.PushTokenRegistrar
 import kotlinx.coroutines.launch
@@ -20,7 +22,10 @@ data class LoginUiState(
     val isLoading: Boolean = false, val isLoginSuccessful: Boolean = false,
     /** Set once after a successful sign-up so the screen can send the user back to Sign-In. */
     val isRegistered: Boolean = false,
-    val errorMessage: String? = null, val notice: String? = null
+    val errorMessage: String? = null, val notice: String? = null,
+    val isAiHelpOpen: Boolean = false,
+    val isAiLoading: Boolean = false,
+    val aiMessages: List<AiChatMessage> = emptyList()
 )
 
 class LoginViewModel(
@@ -134,4 +139,32 @@ class LoginViewModel(
             }
         }
     }
+
+    fun openAiHelp(initialQuestion: String? = null) {
+        uiState = uiState.copy(isAiHelpOpen = true)
+        if (!initialQuestion.isNullOrBlank() && uiState.aiMessages.isEmpty()) {
+            askAiAssistant(initialQuestion)
+        }
+    }
+
+    fun closeAiHelp() {
+        uiState = uiState.copy(isAiHelpOpen = false)
+    }
+
+    fun askAiAssistant(question: String) {
+        val q = question.trim().take(500)
+        if (q.isEmpty() || uiState.isAiLoading) return
+        val contextNote = uiState.errorMessage?.takeIf { it.isNotBlank() }?.let { " (الخطأ الظاهر: $it)" }.orEmpty()
+        val userMsg = AiChatMessage("user", (q + contextNote).take(500))
+        val updated = (uiState.aiMessages + userMsg).takeLast(5)
+        viewModelScope.launch {
+            uiState = uiState.copy(isAiLoading = true, aiMessages = updated)
+            val reply = LoginAiHelperService.sendHistory(updated)
+            uiState = uiState.copy(
+                isAiLoading = false,
+                aiMessages = (updated + AiChatMessage("assistant", reply)).takeLast(5)
+            )
+        }
+    }
+
 }

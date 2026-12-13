@@ -57,6 +57,8 @@ android {
         targetSdk = 36
         versionCode = 195
         versionName = "1.10.30-release"
+        val legacyAnon = System.getenv("SUPABASE_LEGACY_ANON_KEY") ?: ""
+        buildConfigField("String", "SUPABASE_LEGACY_ANON_KEY", "\"$legacyAnon\"")
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -90,6 +92,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
