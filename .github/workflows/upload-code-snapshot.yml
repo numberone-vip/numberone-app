@@ -1,0 +1,19 @@
+name: Upload Code Snapshot to Supabase
+on:
+  workflow_dispatch:
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: lof
+      - name: Zip and upload to Supabase Storage
+        env:
+          KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          zip -rq /tmp/numberone_lof.zip . -x ".git/*"
+          URL="https://supabase.co"
+          curl -s -X POST "$URL/storage/v1/bucket" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"id":"code-review","name":"code-review","public":false}' || true
+          curl -f -s -X POST "$URL/storage/v1/object/code-review/numberone_lof.zip" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: application/zip" --data-binary @/tmp/numberone_lof.zip
+          echo "UPLOADED_TO_SUPABASE_OK"
