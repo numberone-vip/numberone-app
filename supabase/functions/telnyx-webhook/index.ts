@@ -140,7 +140,15 @@ async function authorize(req, body) {
       error: "webhook_not_configured"
     };
   }
-  const provided = new URL(req.url).searchParams.get("token") ?? "";
+  // Preferred: a header (x-webhook-token, or Authorization: Bearer <token>). Not written to URL logs.
+  // Temporary fallback: ?token= in the URL, kept only until the Telnyx webhook URL is switched over.
+  const headerToken = req.headers.get("x-webhook-token")
+    ?? (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const queryToken = new URL(req.url).searchParams.get("token") ?? "";
+  const provided = headerToken || queryToken;
+  if (!headerToken && queryToken) {
+    console.warn("telnyx webhook: token sent in URL (deprecated, migrate to header)");
+  }
   if (!provided || !safeEqual(provided, WEBHOOK_TOKEN)) {
     console.warn("telnyx webhook auth rejected", {
       reason: "invalid_token"

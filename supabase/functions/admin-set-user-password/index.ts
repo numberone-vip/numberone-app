@@ -57,13 +57,33 @@ Deno.serve(async (req) => {
     userId = String(foundId);
   }
 
-  const { error: updErr } = await admin.auth.admin.updateUserById(userId, { password: newPassword });
-  if (updErr) return json(500, { error: `Password update failed: ${updErr.message}` });
+  // Admin accounts (including the caller's own) cannot be changed from this endpoint.
+  const { data: targetIsAdmin, error: targetErr } = await admin
+    .from("admin_users")
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (targetErr) return json(500, { error: "Target check failed" });
+  if (targetIsAdmin) return json(403, { error: "Admin accounts cannot be changed from this panel" });
 
-  const { error: logErr } = await admin
+  // Audit first: if the record cannot be written, the password is not changed.
+  const { data: logRow, error: logErr } = await admin
     .from("admin_password_reset_log")
-    .insert({ admin_id: me.user.id, target_user_id: userId });
-  if (logErr) console.error("audit log insert failed", logErr.message);
+    .insert({ admin_id: me.user.id, target_user_id: userId })
+    .select("id")
+    .single();
+  if (logErr || !logRow) {
+    console.error("audit log insert failed; password not changed", logErr?.message);
+    return json(500, { error: "Audit log unavailable; password was not changed" });
+  }
+
+  const { error: updErr } = await admin.auth.admin.updateUserById(userId, { password: newPassword });
+  if (updErr) {
+    // Remove the audit row so the log only records resets that actually happened.
+    const { error: rollbackErr } = await admin.from("admin_password_reset_log").delete().eq("id", logRow.id);
+    if (rollbackErr) console.error("audit rollback failed", rollbackErr.message);
+    return json(500, { error: `Password update failed: ${updErr.message}` });
+  }
 
   return json(200, { ok: true, user_id: userId });
 });
