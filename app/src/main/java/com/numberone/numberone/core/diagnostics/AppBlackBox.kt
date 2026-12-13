@@ -3,6 +3,7 @@ package com.numberone.numberone.core.diagnostics
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +45,9 @@ object AppBlackBox {
         flushPendingLogs()
     }
 
-    fun record(category: String, title: String, detail: String? = null) {
+    fun record(category: String, rawTitle: String, rawDetail: String? = null) {
+        val title = AppLog.redact(rawTitle).orEmpty()
+        val detail = AppLog.redact(rawDetail)
         Log.d("BB_$category", "$title | ${detail.orEmpty()}")
         val ctx = appContext ?: return
 
@@ -72,7 +75,7 @@ object AppBlackBox {
     fun recordFatal(thread: Thread, throwable: Throwable) {
         val ctx = appContext ?: return
         runCatching {
-            val stackTrace = Log.getStackTraceString(throwable)
+            val stackTrace = AppLog.redact(Log.getStackTraceString(throwable)).orEmpty()
             val entry = JSONObject().apply {
                 put("id", UUID.randomUUID().toString())
                 put("category", "FATAL_CRASH")
@@ -178,7 +181,7 @@ object AppBlackBox {
                 val code = conn.responseCode
                 if (code !in 200..299) {
                     val err = runCatching { conn.errorStream?.bufferedReader()?.readText() }.getOrNull()
-                    Log.e("AppBlackBox", "Supabase HTTP $code: $err")
+                    Log.e("AppBlackBox", "Supabase HTTP $code: ${AppLog.redact(err)}")
                 }
                 code in 200..299
             } finally {

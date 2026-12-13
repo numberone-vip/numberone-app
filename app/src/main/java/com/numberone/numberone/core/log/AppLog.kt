@@ -24,16 +24,20 @@ object AppLog {
     private val PHONE_REGEX = Regex("""\+?\d{7,}""")
 
     /** Removes secrets and personal data from free text. Safe to call on any string. */
-    fun sanitize(text: String?): String? {
-        if (text == null) return null
-        var s = text
-        s = URL_REGEX.replace(s, "[url]")
+    fun redact(raw: String?): String? {
+        if (raw == null) return null
+        var s = URL_REGEX.replace(raw, "[url]")
         s = BEARER_REGEX.replace(s, "Bearer [redacted]")
         s = JWT_REGEX.replace(s, "[jwt]")
         s = SUPABASE_KEY_REGEX.replace(s, "[key]")
         s = CREDENTIAL_PARAM_REGEX.replace(s) { m -> m.groupValues[1] + m.groupValues[2] + "[redacted]" }
         s = EMAIL_REGEX.replace(s, "[email]")
         s = PHONE_REGEX.replace(s) { m -> "***" + m.value.takeLast(4) }
+        return s
+    }
+
+    fun sanitize(text: String?): String? {
+        val s = redact(text) ?: return null
         return if (s.length > MAX_DETAIL_CHARS) s.take(MAX_DETAIL_CHARS) + "…" else s
     }
 
