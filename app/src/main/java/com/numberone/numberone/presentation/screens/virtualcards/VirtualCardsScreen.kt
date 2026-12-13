@@ -4,6 +4,16 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +44,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -186,7 +198,7 @@ fun VirtualCardsScreen(
     val pkg = selected
     val insufficient = pkg != null && vm.wallet.balance < pkg.priceUsd
 
-    NOScaffold(title = tr("البطاقات الافتراضية"), onBack = onBack) {
+    NOScaffold(title = tr("بطاقات الدفع المشحونة"), onBack = onBack) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -195,6 +207,16 @@ fun VirtualCardsScreen(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                PrepaidCardCarousel(
+                    packages = packages,
+                    onPick = { balance ->
+                        selected = packages.firstOrNull { it.balanceUsd.toInt() == balance }
+                        tab = CardsTab.BUY
+                    }
+                )
+                GoldInstructionsBox()
+                FacebookAddFundsGuide()
+
                 BalanceLine(balance = vm.wallet.balance, currency = vm.wallet.currency, onTopUp = onTopUp)
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,7 +240,6 @@ fun VirtualCardsScreen(
                     )
                     CardsTab.CARDS -> CardsSection(
                         cards = cards,
-                        orders = orders,
                         revealingId = revealingId,
                         onReveal = { revealCard(it) },
                         onSupport = onSupport
@@ -330,7 +351,6 @@ private fun PackageRow(pkg: VirtualCardPackage, isSelected: Boolean, onClick: ()
 @Composable
 private fun CardsSection(
     cards: List<VirtualCard>,
-    orders: List<VirtualCardOrder>,
     revealingId: String?,
     onReveal: (VirtualCard) -> Unit,
     onSupport: () -> Unit
@@ -412,6 +432,7 @@ private fun OrdersSection(
             when (order.status) {
                 "pending" -> {
                     Text(tr("طلبك قيد التنفيذ من الفريق."), style = MaterialTheme.typography.bodySmall)
+                    OrderCountdown(createdAt = order.createdAt)
                     NOButton(
                         text = if (busy) tr("جارٍ الإرسال...") else tr("إعادة إرسال الطلب للتنفيذ"),
                         onClick = { if (!busy) onResend(order) }
@@ -519,6 +540,188 @@ private fun expiry(month: String?, year: String?): String =
 
 private fun fmt(value: Double): String =
     if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.2f", value)
+
+// ---------------------------------------------------------------- prepaid card showcase
+
+/** Showcase designs only. Prices come from ads_funding_packages, matched by balance. Card digits are never shown here. */
+private data class CardDesign(val balance: Int, val usage: String, val colors: List<Color>, val border: Color)
+
+private val CARD_DESIGNS = listOf(
+    CardDesign(5, "للألعاب ومتاجر Google & Apple", listOf(Color(0xFF022C22), Color(0xFF064E3B)), Color(0xFF34D399)),
+    CardDesign(10, "لإعلانات فيسبوك (Add Funds)", listOf(Color(0xFF0F172A), Color(0xFF1E3A8A)), Color(0xFFF59E0B)),
+    CardDesign(20, "لـ ChatGPT والذكاء الاصطناعي", listOf(Color(0xFF09090B), Color(0xFF27272A)), Color(0xFFFBBF24)),
+    CardDesign(50, "لإعلانات تيك توك وسناب شات", listOf(Color(0xFF1E1B4B), Color(0xFF3B0764)), Color(0xFFF59E0B)),
+    CardDesign(100, "للمنصات الرقمية والمشتريات الكبيرة", listOf(Color(0xFF1C1917), Color(0xFF451A03)), Color(0xFFFDE047))
+)
+
+private val GoldText = Color(0xFFF5D06F)
+
+@Composable
+private fun PrepaidCardCarousel(packages: List<VirtualCardPackage>, onPick: (Int) -> Unit) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp)
+    ) {
+        items(CARD_DESIGNS) { design ->
+            val price = packages.firstOrNull { it.balanceUsd.toInt() == design.balance }?.priceUsd
+            PrepaidCardDesign(design = design, priceUsd = price, onClick = { onPick(design.balance) })
+        }
+    }
+}
+
+@Composable
+private fun PrepaidCardDesign(design: CardDesign, priceUsd: Double?, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .width(300.dp)
+            .height(185.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(design.colors))
+            .border(1.5.dp, design.border, RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(
+                    "♛ NUMBER ONE",
+                    color = GoldText,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(shape = RoundedCornerShape(8.dp), color = Color.White.copy(alpha = 0.14f)) {
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)) {
+                        Text("صالحة لشحنة واحدة", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        Text("PRELOADED CARD", color = GoldText, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 42.dp, height = 30.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFFFDE68A), Color(0xFFB45309))))
+                )
+                Spacer(Modifier.width(10.dp))
+                Text("))))", color = GoldText, style = MaterialTheme.typography.titleMedium)
+            }
+            Surface(shape = RoundedCornerShape(12.dp), color = Color.Black.copy(alpha = 0.30f)) {
+                Text(
+                    design.usage,
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    MASK_EMPTY,
+                    color = Color.White,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    if (priceUsd != null) "${fmt(design.balance.toDouble())} USD · ${fmt(priceUsd)} USDT" else tr("غير متاح"),
+                    color = GoldText,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoldInstructionsBox() {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0x1AF59E0B),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0xFFF59E0B), RoundedCornerShape(16.dp))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                tr("بطاقات NUMBER ONE المشحونة — تعليمات الاستخدام:"),
+                color = GoldText,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(tr("1. البطاقة مشحونة مسبقاً وصالحة لعملية دفع واحدة (شحنة واحدة) بكامل رصيدها."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("2. عند استخدامها في منصات الإعلانات أو الاشتراكات، يُرجى شحن الرصيد المسبق (Add Funds) دفعة واحدة بقيمة البطاقة ثم إزالة البطاقة فوراً بعد إتمام الدفع."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("3. لا يُنصح بربط البطاقة كوسيلة دفع تلقائية للفواتير الآجلة لأنها تُغلق تلقائياً بعد الشحنة الواحدة."), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+// ---------------------------------------------------------------- honest usage guide and countdown
+
+/** Usage guide. It states the facts and the risk. It does not promise acceptance. */
+@Composable
+private fun FacebookAddFundsGuide() {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                tr("دليل شحن رصيد إعلانات فيسبوك:"),
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(tr("1. افتح مدير الإعلانات (Ads Manager) ثم ادخل إلى الفوترة والمدفوعات (Billing & Payments)."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("2. اضغط على إضافة أموال (Add Funds) واكتب مبلغ البطاقة بالضبط."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("3. اختر بطاقة ائتمان أو خصم (Credit/Debit Card) وأدخل بيانات البطاقة كما هي."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("4. أدخل بيانات الفوترة الحقيقية الخاصة بك. لا تغيّرها ولا تستخدم بيانات غيرك."), style = MaterialTheme.typography.bodySmall)
+            Text(tr("5. بعد إتمام الشحن، أزل البطاقة من حسابك الإعلاني."), style = MaterialTheme.typography.bodySmall)
+            Text(
+                tr("تنبيه: قبول البطاقة يخضع لشروط المنصة ومزوّد البطاقة، ولا نضمن قبول أي عملية. إن رُفضت العملية، تواصل مع الدعم."),
+                color = warningColor(),
+                style = MaterialTheme.typography.bodySmall
+            )
+            Text(
+                tr("المعالجة قد تستغرق حتى 30 دقيقة من وقت الطلب."),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** Live countdown from the order's creation time. Uses only the timestamp, never card data. */
+@Composable
+private fun OrderCountdown(createdAt: String?) {
+    val startMillis = remember(createdAt) {
+        runCatching { java.time.OffsetDateTime.parse(createdAt).toInstant().toEpochMilli() }.getOrNull()
+    } ?: return
+    val windowMillis = 30L * 60L * 1000L
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(startMillis) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1000L)
+        }
+    }
+    val left = (startMillis + windowMillis - now).coerceAtLeast(0L)
+    if (left == 0L) {
+        Text(
+            tr("تجاوزت المعالجة المدة المتوقعة. تواصل مع الدعم."),
+            color = warningColor(),
+            style = MaterialTheme.typography.bodySmall
+        )
+    } else {
+        val totalSeconds = left / 1000
+        Text(
+            tr("الوقت المتوقع المتبقي") + ": " + String.format(Locale.US, "%02d:%02d", totalSeconds / 60, totalSeconds % 60),
+            fontFamily = FontFamily.Monospace,
+            color = GoldText,
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
 
 // ---------------------------------------------------------------- window security
 
