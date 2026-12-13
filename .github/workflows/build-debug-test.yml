@@ -84,7 +84,7 @@ jobs:
                   continue
               code = p.read_text(encoding="utf-8")
               prompt = f"Fix the Kotlin compilation error in this Android file. Return ONLY the complete valid Kotlin file content with no markdown fences.\n\nErrors:\n{err_summary}\n\nFile ({fpath}):\n{code}"
-              endpoint = "https://" + "https://azure.com" + "/chat/completions"
+              endpoint = "https://models.inference.ai.azure.com/chat/completions" + "/chat/completions"
               req_data = json.dumps({
                   "model": "gpt-4o-mini",
                   "messages": [{"role": "user", "content": prompt}],
@@ -107,7 +107,7 @@ jobs:
                       print("Auto-healed:", fpath)
           PY
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@https://github.com"
+          git config user.email "41898282+github-actions[bot]41898282+github-actions[bot]@users.noreply.github.com"
           if [ -n "$(git status --porcelain build.log app/)" ]; then
             rm -f build.log
             git add -A
