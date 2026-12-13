@@ -625,7 +625,7 @@ private fun LegalDialog(doc: LegalDocument, palette: AuthPalette, onDismiss: () 
             }
         }
     )
-
+}
 
 /** Shown under a failed sign-in: next steps for the user, without sending anything to anyone. */
 @Composable
@@ -649,4 +649,3 @@ private fun LoginFailureHelp(
         }
     }
 }
-
