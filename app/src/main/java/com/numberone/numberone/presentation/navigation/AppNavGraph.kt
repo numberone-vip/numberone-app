@@ -44,7 +44,7 @@ import com.numberone.numberone.presentation.screens.settings.SettingsScreen
 import com.numberone.numberone.presentation.screens.sms.SmsInboxScreen
 import com.numberone.numberone.presentation.screens.store.StoreScreen
 import com.numberone.numberone.presentation.screens.subscription.SubscriptionsScreen
-import com.numberone.numberone.presentation.screens.support.AIAssistantScreen
+import com.numberone.numberone.presentation.screens.support.SupportScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
@@ -52,6 +52,7 @@ import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
 import com.numberone.numberone.presentation.screens.business.StaticProxyScreen
 import com.numberone.numberone.presentation.screens.business.AddressGeneratorScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
+import com.numberone.numberone.presentation.screens.virtualcards.VirtualCardsScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
@@ -200,6 +201,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(AppRoutes.PURCHASE_HISTORY) {
             OrdersScreen(vm = appViewModel, engagementVm = engagementViewModel, onBack = { navController.popBackStack() })
         }
+        composable(AppRoutes.VIRTUAL_CARDS) {
+            VirtualCardsScreen(vm = vm, onBack = { navController.popBackStack() }, onTopUp = { navController.navigate(AppRoutes.WALLET) }, onSupport = { navController.navigate(SUPPORT_ROUTE) })
+        }
         composable(AppRoutes.VIRTUAL_NUMBERS) {
             VirtualNumbersScreen(
                 vm = appViewModel,
@@ -228,7 +232,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(AppRoutes.NOTIFICATIONS) { NotificationsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.REFERRALS) { ReferralsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.SUPPORT) {
-            AIAssistantScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) })
+            SupportScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) })
         }
         composable(AppRoutes.SUPPORT_CHAT) {
             SupportChatScreen(onBack = { navController.popBackStack() })

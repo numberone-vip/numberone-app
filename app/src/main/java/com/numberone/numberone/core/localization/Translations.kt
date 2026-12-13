@@ -1373,8 +1373,7 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
     "إظهار الاسم" to "Caller name",
     "ملخص الطلب" to "Order summary",
     "الإجمالي اليوم" to "Total today",
-    "تم شراء الرقم، لكن تعذّر تفعيل الإضافات. فعّلها من مزايا الرقم." to "Your number is purchased, but the add-ons could not be activated. Enable them from Number Features."
-
+    "تم شراء الرقم، لكن تعذّر تفعيل الإضافات. فعّلها من مزايا الرقم." to "Your number is purchased, but the add-ons could not be activated. Enable them from Number Features.",
         // Virtual Cards
         "البطاقات الافتراضية" to "Virtual cards",
         "بطاقاتي" to "My cards",
@@ -1418,4 +1417,4 @@ internal val ENGLISH_TEXT: Map<String, String> = mapOf(
         "تفاصيل البطاقة" to "Card details",
         "رمز الأمان" to "Security code",
         "تُخفى هذه التفاصيل تلقائياً بعد 30 ثانية." to "These details hide automatically after 30 seconds.",
-)
+    )
