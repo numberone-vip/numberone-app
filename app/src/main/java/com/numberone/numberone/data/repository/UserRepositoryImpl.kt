@@ -50,7 +50,7 @@ class UserRepositoryImpl(
         authDataSource.signInWithGoogle()
     }
 
-    override suspend fun signOut_BROKEN_TEST(): Result<Unit> {
+    override suspend fun signOut(): Result<Unit> {
         return runCatching {
             authDataSource.signOut()
         }
