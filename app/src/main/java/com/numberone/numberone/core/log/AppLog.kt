@@ -45,4 +45,6 @@ object AppLog {
 
     fun warn(tag: String, message: String, t: Throwable? = null) = sink(Level.WARN, tag, message, t)
     fun error(tag: String, message: String, t: Throwable? = null) = sink(Level.ERROR, tag, message, t)
+
+    fun redact(raw: String): String = raw.replace(Regex("\\+?\\d[\\d\\s-]{6,14}\\d"), "[PHONE]").replace(Regex("Bearer\\s+[A-Za-z0-9._-]+"), "Bearer [REDACTED]")
 }
