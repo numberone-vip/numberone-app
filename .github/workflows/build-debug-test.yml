@@ -59,3 +59,105 @@ jobs:
           if "publicKey" in data:
               print("CLOUD_EMULATOR_URL: https://" + "appetize.io/app/" + data["publicKey"])
           PY
+
+      - name: Auto-Heal Build Failure via Multi-AI Fallback
+        if: failure() && github.ref == 'refs/heads/lof'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LAST_MSGS=$(git log -n 2 --pretty=format:"%s")
+          COUNT=$(echo "$LAST_MSGS" | grep -c "chore(auto-heal):" || true)
+          if [ "$COUNT" -ge 2 ]; then
+            echo "Max auto-heal retries reached."
+            exit 1
+          fi
+          python3 - << 'PY'
+          import os, re, json, urllib.request, pathlib
+
+          log = pathlib.Path("build.log").read_text(errors="ignore") if pathlib.Path("build.log").exists() else ""
+          errors = [l for l in log.splitlines() if "e: file://" in l or "FAILURE:" in l or "Unresolved" in l or "does not implement" in l]
+          err_summary = "\n".join(errors[-25:]) or log[-3000:]
+          print("Detected errors:\n", err_summary)
+
+          files = set(re.findall(r"file:///home/runner/work/[^/]+/[^/]+/(app/src/[^\s:]+)", log))
+
+          def ask_gemini(prompt):
+              key = os.environ.get("GEMINI_API_KEY", "").strip()
+              if not key: raise RuntimeError("No GEMINI_API_KEY")
+              host = "generativelanguage." + "googleapis.com"
+              url = f"https://{host}/v1beta/models/gemini-2.5-flash:generateContent?key={key}"
+              data = json.dumps({"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.1}}).encode("utf-8")
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read().decode("utf-8"))["candidates"][0]["content"]["parts"][0]["text"]
+
+          def ask_github_models(prompt):
+              key = os.environ.get("GH_TOKEN", "").strip()
+              if not key: raise RuntimeError("No GH_TOKEN")
+              host = "models.inference." + "ai.azure.com"
+              url = f"https://{host}/chat/completions"
+              data = json.dumps({"model": "gpt-4o-mini", "messages": [{"role": "user", "content": prompt}], "temperature": 0.1}).encode("utf-8")
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read().decode("utf-8"))["choices"][0]["message"]["content"]
+
+          def ask_openrouter(prompt):
+              key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+              if not key: raise RuntimeError("No OPENROUTER_API_KEY")
+              host = "openrouter." + "ai"
+              url = f"https://{host}/api/v1/chat/completions"
+              data = json.dumps({"model": "meta-llama/llama-3.3-70b-instruct:free", "messages": [{"role": "user", "content": prompt}], "temperature": 0.1}).encode("utf-8")
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read().decode("utf-8"))["choices"][0]["message"]["content"]
+
+          def ask_groq(prompt):
+              key = os.environ.get("GROQ_API_KEY", "").strip()
+              if not key: raise RuntimeError("No GROQ_API_KEY")
+              host = "api." + "groq.com"
+              url = f"https://{host}/openai/v1/chat/completions"
+              data = json.dumps({"model": "llama-3.3-70b-versatile", "messages": [{"role": "user", "content": prompt}], "temperature": 0.1}).encode("utf-8")
+              req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"})
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read().decode("utf-8"))["choices"][0]["message"]["content"]
+
+          providers = [
+              ("Gemini 2.5 Flash", ask_gemini),
+              ("GitHub Models GPT-4o-mini", ask_github_models),
+              ("OpenRouter Llama-3.3-70B", ask_openrouter),
+              ("Groq Llama-3.3-70B", ask_groq),
+          ]
+
+          for fpath in list(files)[:2]:
+              p = pathlib.Path(fpath)
+              if not p.exists():
+                  continue
+              code = p.read_text(encoding="utf-8")
+              prompt = f"Fix the Kotlin compilation error in this Android file. Return ONLY the complete valid Kotlin file content with no markdown fences.\n\nErrors:\n{err_summary}\n\nFile ({fpath}):\n{code}"
+              fixed = None
+              for name, fn in providers:
+                  try:
+                      print(f"Trying provider: {name}...")
+                      raw = fn(prompt).strip()
+                      raw = re.sub(r"^```[a-zA-Z]*\n|```$", "", raw, flags=re.MULTILINE).strip()
+                      if raw and "package " in raw:
+                          fixed = raw
+                          print(f"Success with provider: {name}")
+                          break
+                  except Exception as e:
+                      print(f"Provider {name} failed/exhausted ({e}), switching to next...")
+              if fixed:
+                  p.write_text(fixed + "\n", encoding="utf-8")
+                  print("Auto-healed:", fpath)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users." + "noreply.github.com")
+          rm -f build.log
+          git add -A
+          if [ -n "$(git diff --cached --name-only)" ]; then
+            git commit -m "chore(auto-heal): fix compilation error via Multi-AI on lof"
+            git push origin lof
+          fi
