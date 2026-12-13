@@ -18,3 +18,4 @@ jobs:
           curl -s -X POST "$URL/storage/v1/bucket" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"id":"code-review","name":"code-review","public":false}' || true
           curl -f -s -X POST "$URL/storage/v1/object/code-review/numberone_lof.zip" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "x-upsert: true" -H "Content-Type: application/zip" --data-binary @/tmp/numberone_lof.zip
           echo "UPLOADED_TO_SUPABASE_OK"
+          curl -s -X POST "$URL/storage/v1/object/sign/code-review/numberone_lof.zip" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"expiresIn":3600}' | python3 -c "import sys,json; print('SIGNED_URL: $URL/storage/v1' + json.load(sys.stdin)['signedURL'])"
