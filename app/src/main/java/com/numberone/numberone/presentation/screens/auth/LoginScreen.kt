@@ -514,7 +514,7 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = input,
                         onValueChange = { if (it.length <= 500) input = it },
-                        placeholder = { Text(tr("اكتب سؤالك هنا (حتى 500 حرف)...")) },
+                        placeholder = { Text(tr("اكتب سؤالك هنا...")) },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 3
                     )
