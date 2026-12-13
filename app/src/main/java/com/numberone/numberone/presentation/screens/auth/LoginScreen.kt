@@ -180,7 +180,7 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = tr("مرحباً بك في عالم الأرقام الافتراضية الذكية"),
+                text = tr("بوابتك الرقمية المتكاملة"),
                 color = NumberOneColors.Ivory.copy(alpha = 0.78f),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
@@ -204,7 +204,7 @@ fun LoginScreen(
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = tr("سجّل دخولك للوصول إلى أرقامك ورصيدك"),
+                    text = tr("أدخل بياناتك للمتابعة إلى عالم Number One"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.muted
                 )
