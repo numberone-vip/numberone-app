@@ -60,7 +60,8 @@ import kotlinx.coroutines.launch
 fun LoginScreen(
     viewModel: LoginViewModel,
     onLoginSuccess: () -> Unit,
-    onCreateAccountClick: () -> Unit
+    onCreateAccountClick: () -> Unit,
+    onOpenAi: () -> Unit = {}
 ) {
     val state = viewModel.uiState
     val palette = authPalette()
@@ -180,7 +181,7 @@ fun LoginScreen(
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = tr("بوابتك الرقمية المتكاملة"),
+                text = tr("مرحباً بك في عالم الأرقام الافتراضية الذكية"),
                 color = NumberOneColors.Ivory.copy(alpha = 0.78f),
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center
@@ -204,7 +205,7 @@ fun LoginScreen(
                     modifier = Modifier.semantics { heading() }
                 )
                 Text(
-                    text = tr("أدخل بياناتك للمتابعة إلى عالم Number One"),
+                    text = tr("سجّل دخولك للوصول إلى أرقامك ورصيدك"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.muted
                 )
@@ -255,13 +256,6 @@ fun LoginScreen(
                 }
             }
 
-            TextButton(
-                onClick = { viewModel.openAiHelp() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(tr("هل تحتاج مساعدة؟"), color = palette.accent, fontWeight = FontWeight.SemiBold)
-            }
-
             state.errorMessage?.let { AuthNotice(palette, it, isError = true) }
             if (state.errorMessage != null && !state.isLoading) {
                 LoginFailureHelp(
@@ -271,7 +265,8 @@ fun LoginScreen(
                         com.numberone.numberone.core.util.SupportContacts.telegramUri()?.let { uri ->
                             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
                         }
-                    }
+                    },
+                    onOpenAi = onOpenAi
                 )
             }
 
@@ -323,36 +318,6 @@ fun LoginScreen(
                 HorizontalDivider(modifier = Modifier.weight(1f), color = palette.fieldBorder)
                 Text(tr("أو"), color = palette.muted, style = MaterialTheme.typography.labelMedium)
                 HorizontalDivider(modifier = Modifier.weight(1f), color = palette.fieldBorder)
-            }
-
-            androidx.compose.material3.OutlinedButton(
-                onClick = {
-                    focusManager.clearFocus()
-                    viewModel.loginWithGoogle()
-                },
-                enabled = !state.isLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette.fieldBorder),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                    containerColor = palette.fieldBg,
-                    contentColor = palette.onCard
-                )
-            ) {
-                Text(
-                    text = "G",
-                    color = NumberOneColors.GoldLight,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = tr("المتابعة باستخدام Google"),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
             }
 
             Text(
@@ -466,92 +431,6 @@ fun LoginScreen(
             }
         )
     }
-
-
-
-    var showGuestSupportDialog by remember { mutableStateOf(false) }
-    if (showGuestSupportDialog) {
-        com.numberone.numberone.presentation.screens.support.GuestSupportDialog(
-            initialEmail = state.email,
-            onDismiss = { showGuestSupportDialog = false }
-        )
-    }
-
-    if (state.isAiHelpOpen) {
-        var input by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { viewModel.closeAiHelp() },
-            title = { Text(tr("هل تحتاج مساعدة؟"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        tr("⚠️ تنبيه: لا تكتب كلمة المرور أو رموز التحقق هنا."),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    if (state.aiMessages.isEmpty()) {
-                        OutlinedButton(
-                            onClick = { viewModel.askAiAssistant("نسيت كلمة المرور أو لا أستطيع الدخول") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("نسيت كلمة المرور / لا أستطيع الدخول")) }
-                        OutlinedButton(
-                            onClick = { viewModel.askAiAssistant("لا أستطيع الدخول بحساب جوجل") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("مشكلة في الدخول عبر Google")) }
-                        OutlinedButton(
-                            onClick = { viewModel.askAiAssistant("كيف أنشئ حساباً جديداً أو أفعّله؟") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("مشكلة إنشاء أو تفعيل الحساب")) }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            state.aiMessages.forEach { msg ->
-                                Surface(
-                                    color = if (msg.role == "user") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.medium,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = msg.content,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(10.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = input,
-                        onValueChange = { if (it.length <= 500) input = it },
-                        placeholder = { Text(tr("اكتب سؤالك هنا...")) },
-                        modifier = Modifier.fillMaxWidth(),
-                        maxLines = 3
-                    )
-                    Button(
-                        onClick = {
-                            val q = input.trim()
-                            if (q.isNotEmpty()) {
-                                input = ""
-                                viewModel.askAiAssistant(q)
-                            }
-                        },
-                        enabled = !state.isAiLoading && input.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (state.isAiLoading) tr("جاري الرد...") else tr("إرسال"))
-                    }
-                    if (state.isAiLoading) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { viewModel.closeAiHelp() }) {
-                    Text(tr("إغلاق"), fontWeight = FontWeight.Bold)
-                }
-            }
-        )
-    }
-
 }
 
 /** Compact Arabic / English switch shown in the header, so the login screen is usable before signing in. */
@@ -643,7 +522,7 @@ private fun LoginFailureHelp(
     palette: AuthPalette,
     onCreateAccount: () -> Unit,
     onContactSupport: () -> Unit,
-    onOpenAiHelp: () -> Unit = {}
+    onOpenAi: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -656,6 +535,14 @@ private fun LoginFailureHelp(
         }
         TextButton(onClick = onContactSupport, modifier = Modifier.fillMaxWidth()) {
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
+        }
+        TextButton(onClick = onOpenAi, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = tr("💬 هل تحتاج مساعدة؟ اسأل المساعد الذكي AI"),
+                color = palette.accent,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
