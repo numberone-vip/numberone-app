@@ -80,19 +80,13 @@ private val E164_REGEX = Regex("""^\+[1-9]\d{6,14}$""")
 private const val MAX_SMS_CHARS = 1600
 
 /** Gold hairline for the OTP plate, incoming bubbles and avatars. */
-private val OtpEdgeBrush: Brush = Brush.linearGradient(
-    listOf(NumberOneColors.GoldLight.copy(alpha = 0.55f), NumberOneColors.GoldDeep.copy(alpha = 0.35f))
-)
+private val OtpEdgeBrush: Brush = SolidColor(NumberOneColors.Champagne.copy(alpha = 0.55f))
 
 /** Gold wash over the card gradient, used behind the OTP code. */
-private val OtpTintBrush: Brush = Brush.linearGradient(
-    listOf(NumberOneColors.GoldMid.copy(alpha = 0.18f), NumberOneColors.Onyx)
-)
+private val OtpTintBrush: Brush = SolidColor(NumberOneColors.Champagne.copy(alpha = 0.18f))
 
 /** Quiet edge for unfocused inputs and list surfaces. */
-private val QuietEdgeBrush: Brush = Brush.linearGradient(
-    listOf(NumberOneColors.GoldDeep.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
-)
+private val QuietEdgeBrush: Brush = SolidColor(NumberOneColors.Champagne.copy(alpha = 0.45f))
 
 // ----------------------------- Models --------------------------------------
 
@@ -502,7 +496,7 @@ private fun ThreadListScreen(
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onLegacy) {
-                    Text(tr("السجل القديم"), style = MaterialTheme.typography.labelMedium, color = NumberOneColors.GoldMid)
+                    Text(tr("السجل القديم"), style = MaterialTheme.typography.labelMedium, color = NumberOneColors.Champagne)
                 }
                 IconButton(onClick = onRefresh) {
                     Icon(Icons.Filled.Refresh, contentDescription = tr("تحديث"), tint = NumberOneColors.Champagne)
@@ -533,7 +527,7 @@ private fun ThreadListScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.Message,
                             null,
-                            tint = NumberOneColors.GoldMid,
+                            tint = NumberOneColors.Champagne,
                             modifier = Modifier.size(40.dp)
                         )
                     }
@@ -581,9 +575,9 @@ private fun ThreadListScreen(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .padding(16.dp)
-                    .shadow(12.dp, fabShape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldMid)
+                    .shadow(12.dp, fabShape, ambientColor = NumberOneColors.Champagne, spotColor = NumberOneColors.Champagne)
                     .clip(fabShape)
-                    .background(NumberOneColors.GoldGradient)
+                    .background(SolidColor(NumberOneColors.Champagne))
                     .border(1.dp, Color.White.copy(alpha = 0.22f), fabShape)
                     .clickable(onClick = onNewChat)
                     .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -616,7 +610,7 @@ private fun SenderChips(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .clip(shape)
-                    .background(if (active) NumberOneColors.GoldGradient else NumberOneColors.CardGradient)
+                    .background(if (active) SolidColor(NumberOneColors.Champagne) else NumberOneColors.CardGradient)
                     .border(1.dp, if (active) SolidColor(Color.White.copy(alpha = 0.22f)) else QuietEdgeBrush, shape)
                     .clickable { onSelect(n) }
                     .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
@@ -630,7 +624,7 @@ private fun SenderChips(
                 Icon(
                     Icons.Filled.ContentCopy,
                     contentDescription = tr("نسخ الرقم"),
-                    tint = if (active) NumberOneColors.InkOnGold else NumberOneColors.GoldMid,
+                    tint = if (active) NumberOneColors.InkOnGold else NumberOneColors.Champagne,
                     modifier = Modifier
                         .size(22.dp)
                         .clip(CircleShape)
@@ -661,7 +655,7 @@ private fun ThreadAvatar(name: String?, size: Int) {
                 fontSize = (size * 0.4f).sp
             )
         } else {
-            Icon(Icons.Filled.Person, null, tint = NumberOneColors.GoldMid, modifier = Modifier.size((size * 0.5f).dp))
+            Icon(Icons.Filled.Person, null, tint = NumberOneColors.Champagne, modifier = Modifier.size((size * 0.5f).dp))
         }
     }
 }
@@ -693,7 +687,7 @@ private fun ThreadRow(t: ThreadSummary, name: String?, onClick: () -> Unit) {
                 Text(
                     chatListTime(t.lastInstant, t.lastCreatedAt),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (t.lastIncoming) NumberOneColors.GoldMid else NumberOneColors.DarkMutedText
+                    color = if (t.lastIncoming) NumberOneColors.Champagne else NumberOneColors.DarkMutedText
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -704,7 +698,7 @@ private fun ThreadRow(t: ThreadSummary, name: String?, onClick: () -> Unit) {
                         else -> tr("أنت") + ": " + t.lastText
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (otp != null) NumberOneColors.GoldLight else NumberOneColors.DarkMutedText,
+                    color = if (otp != null) NumberOneColors.Champagne else NumberOneColors.DarkMutedText,
                     fontWeight = if (otp != null) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -713,14 +707,14 @@ private fun ThreadRow(t: ThreadSummary, name: String?, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(NumberOneColors.GoldMid.copy(alpha = 0.16f))
+                        .background(NumberOneColors.Champagne.copy(alpha = 0.16f))
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         t.count.toString(),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = NumberOneColors.GoldLight
+                        color = NumberOneColors.Champagne
                     )
                 }
             }
@@ -786,7 +780,7 @@ private fun ChatScreen(
                 }
             }
             IconButton(onClick = onCopyNumber) {
-                Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ الرقم"), tint = NumberOneColors.GoldMid, modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.ContentCopy, contentDescription = tr("نسخ الرقم"), tint = NumberOneColors.Champagne, modifier = Modifier.size(20.dp))
             }
         }
         HorizontalDivider(color = NumberOneColors.DarkBorder, thickness = 0.5.dp)
@@ -799,7 +793,7 @@ private fun ChatScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = NumberOneColors.GoldMid.copy(alpha = 0.7f), modifier = Modifier.size(44.dp))
+                    Icon(Icons.AutoMirrored.Filled.Message, null, tint = NumberOneColors.Champagne.copy(alpha = 0.7f), modifier = Modifier.size(44.dp))
                     Text(
                         tr("ابدأ المحادثة بكتابة رسالتك الأولى"),
                         style = MaterialTheme.typography.bodyMedium,
@@ -862,10 +856,10 @@ private fun SenderPicker(ownedNumbers: List<String>, from: String, onSelect: (St
                 tr("عبر") + " " + ltr(from),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = NumberOneColors.GoldMid
+                color = NumberOneColors.Champagne
             )
             if (ownedNumbers.size > 1) {
-                Icon(Icons.Filled.ArrowDropDown, null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.ArrowDropDown, null, tint = NumberOneColors.Champagne, modifier = Modifier.size(16.dp))
             }
         }
         DropdownMenu(
@@ -878,7 +872,7 @@ private fun SenderPicker(ownedNumbers: List<String>, from: String, onSelect: (St
                     text = { Text(ltr(n), color = NumberOneColors.Ivory, fontWeight = FontWeight.SemiBold) },
                     onClick = { onSelect(n); open = false },
                     trailingIcon = {
-                        if (n == from) Icon(Icons.Filled.Check, null, tint = NumberOneColors.GoldMid)
+                        if (n == from) Icon(Icons.Filled.Check, null, tint = NumberOneColors.Champagne)
                     }
                 )
             }
@@ -923,7 +917,7 @@ private fun OtpCodeBlock(code: String, onCopy: () -> Unit) {
             tr("رمز التحقق"),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.SemiBold,
-            color = NumberOneColors.GoldLight
+            color = NumberOneColors.Champagne
         )
         Text(
             text = code,
@@ -972,7 +966,7 @@ private fun ChatBubble(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .clip(shape)
-                    .background(if (incoming) NumberOneColors.CardGradient else NumberOneColors.GoldGradient)
+                    .background(if (incoming) NumberOneColors.CardGradient else SolidColor(NumberOneColors.Champagne))
                     .border(
                         1.dp,
                         when {
@@ -994,7 +988,7 @@ private fun ChatBubble(
                         if (expanded) tr("إخفاء الرسالة") else tr("عرض الرسالة كاملة"),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = NumberOneColors.GoldMid,
+                        color = NumberOneColors.Champagne,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { expanded = !expanded }
@@ -1027,14 +1021,14 @@ private fun ChatBubble(
                         CircularProgressIndicator(
                             modifier = Modifier.size(10.dp),
                             strokeWidth = 1.5.dp,
-                            color = NumberOneColors.GoldMid
+                            color = NumberOneColors.Champagne
                         )
                         Text(tr("جاري الإرسال…"), style = MaterialTheme.typography.labelSmall, color = NumberOneColors.DarkMutedText)
                     }
                     SendState.FAILED -> Unit
                     else -> {
                         if (!incoming) {
-                            Icon(Icons.Filled.Check, contentDescription = tr("تم الإرسال"), tint = NumberOneColors.GoldMid, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Filled.Check, contentDescription = tr("تم الإرسال"), tint = NumberOneColors.Champagne, modifier = Modifier.size(13.dp))
                         }
                     }
                 }
@@ -1052,7 +1046,7 @@ private fun ChatBubble(
                         tr("إعادة المحاولة"),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = NumberOneColors.GoldLight,
+                        color = NumberOneColors.Champagne,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onRetry).padding(2.dp)
                     )
                     Text(
@@ -1120,7 +1114,7 @@ private fun ComposerInput(
                     .heightIn(min = 48.dp)
                     .clip(fieldShape)
                     .background(NumberOneColors.CardGradient)
-                    .border(1.dp, if (focused) NumberOneColors.GoldGradient else QuietEdgeBrush, fieldShape)
+                    .border(1.dp, if (focused) SolidColor(NumberOneColors.Champagne) else QuietEdgeBrush, fieldShape)
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -1132,7 +1126,7 @@ private fun ComposerInput(
                     onValueChange = onDraftChange,
                     maxLines = 5,
                     interactionSource = interaction,
-                    cursorBrush = SolidColor(NumberOneColors.GoldMid),
+                    cursorBrush = SolidColor(NumberOneColors.Champagne),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = NumberOneColors.Ivory),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1140,9 +1134,9 @@ private fun ComposerInput(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .shadow(if (active) 8.dp else 0.dp, CircleShape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldMid)
+                    .shadow(if (active) 8.dp else 0.dp, CircleShape, ambientColor = NumberOneColors.Champagne, spotColor = NumberOneColors.Champagne)
                     .clip(CircleShape)
-                    .background(if (active) NumberOneColors.GoldGradient else SolidColor(NumberOneColors.Graphite))
+                    .background(if (active) SolidColor(NumberOneColors.Champagne) else SolidColor(NumberOneColors.Graphite))
                     .clickable(enabled = active, onClick = onSend),
                 contentAlignment = Alignment.Center
             ) {
@@ -1210,7 +1204,7 @@ private fun NewChatDialog(
                         .clickable(onClick = onPickContact)
                         .padding(horizontal = 14.dp, vertical = 12.dp)
                 ) {
-                    Icon(Icons.Filled.Contacts, null, tint = NumberOneColors.GoldMid)
+                    Icon(Icons.Filled.Contacts, null, tint = NumberOneColors.Champagne)
                     Text(
                         tr("اختر من جهات الاتصال"),
                         fontWeight = FontWeight.SemiBold,
@@ -1262,7 +1256,7 @@ private fun PhoneNumberField(
                 1.dp,
                 when {
                     isError -> SolidColor(NumberOneColors.DangerOnDark)
-                    focused -> NumberOneColors.GoldGradient
+                    focused -> SolidColor(NumberOneColors.Champagne)
                     else -> QuietEdgeBrush
                 },
                 shape
@@ -1283,7 +1277,7 @@ private fun PhoneNumberField(
                 singleLine = true,
                 interactionSource = interaction,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                cursorBrush = SolidColor(NumberOneColors.GoldMid),
+                cursorBrush = SolidColor(NumberOneColors.Champagne),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = NumberOneColors.Ivory,
                     textDirection = TextDirection.Ltr,
@@ -1293,7 +1287,7 @@ private fun PhoneNumberField(
             )
         }
         IconButton(onClick = onPickContact) {
-            Icon(Icons.Filled.Contacts, contentDescription = tr("اختر من جهات الاتصال"), tint = NumberOneColors.GoldMid)
+            Icon(Icons.Filled.Contacts, contentDescription = tr("اختر من جهات الاتصال"), tint = NumberOneColors.Champagne)
         }
     }
 }
@@ -1323,9 +1317,9 @@ private fun ContactPickerDialog(
                     placeholder = { Text(tr("بحث بالاسم أو الرقم…")) },
                     shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = NumberOneColors.GoldMid,
+                        focusedBorderColor = NumberOneColors.Champagne,
                         unfocusedBorderColor = NumberOneColors.DarkBorder,
-                        cursorColor = NumberOneColors.GoldMid,
+                        cursorColor = NumberOneColors.Champagne,
                         focusedTextColor = NumberOneColors.Ivory,
                         unfocusedTextColor = NumberOneColors.Ivory
                     ),
