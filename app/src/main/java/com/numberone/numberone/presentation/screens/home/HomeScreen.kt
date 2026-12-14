@@ -95,7 +95,10 @@ import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import android.Manifest
@@ -247,7 +250,28 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
     val name = userEmail?.substringBefore("@")?.takeIf { it.isNotBlank() } ?: tr("عميلنا")
 
-    PullToRefreshBox(isRefreshing = vm.loading, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
+    // The spinner is driven by local state that is always reset in finally, so it can never stay stuck.
+    val refreshScope = rememberCoroutineScope()
+    var refreshing by remember { mutableStateOf(false) }
+
+    fun runRefresh() {
+        if (refreshing) return
+        refreshing = true
+        refreshScope.launch {
+            try {
+                onRefresh()
+                // Wait for the dashboard to finish loading, but never longer than 15 seconds.
+                withTimeoutOrNull(15_000L) {
+                    delay(150L)
+                    snapshotFlow { vm.loading }.first { !it }
+                }
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = { runRefresh() }, modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -418,17 +442,19 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                             }
                             n.expiresAt?.let { Text(tr("يتجدد في ") + ltr(it.take(10)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
-                        Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color(0xFFFFD54F).copy(alpha = 0.16f),
-                                modifier = Modifier.clickable { managingNumber = (n.id to n.phoneNumber) }
+                        Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFFD54F).copy(alpha = 0.16f))
+                                    .clickable(role = Role.Button) { managingNumber = (n.id to n.phoneNumber) },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    tr("مزايا"),
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFFFD54F)
+                                Icon(
+                                    Icons.Default.Settings,
+                                    contentDescription = tr("إعدادات الرقم"),
+                                    tint = Color(0xFFFFD54F),
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
                             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primary.copy(alpha = if (isCaller) 0.18f else 0.08f)) { Text(if (isCaller) "Caller ID ›" else tr("اتصال ›"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
@@ -500,8 +526,8 @@ private fun HeroBankCard(balance: String, idLabel: String?, lowBalance: Boolean,
 @Composable
 private fun QuickActionRow(onPrivateNumber: () -> Unit, onInstant: () -> Unit, onTopUp: () -> Unit, onHistory: () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        QuickAction(Icons.Filled.Add, tr("رقم خاص"), onPrivateNumber)
-        QuickAction(Icons.Filled.Bolt, tr("تفعيل تطبيقات"), onInstant)
+        QuickAction(Icons.Filled.Add, tr("أرقام دولية دائمة"), onPrivateNumber)
+        QuickAction(Icons.Filled.Bolt, tr("أرقام دولية مؤقتة"), onInstant)
         QuickAction(Icons.Filled.AccountBalanceWallet, tr("شحن الرصيد"), onTopUp)
         QuickAction(Icons.Filled.ReceiptLong, tr("السجل"), onHistory)
     }
@@ -969,7 +995,7 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
             )
             ActionRow(
                 tr("شريحة السفر eSIM"),
-                tr("باقات إنترنت حسب الدولة، تُدفع بـ USDT وتُفعَّل فوراً"),
+                tr("باقات إنترنت حسب الدولة، تُدفع بـ USDT"),
                 Icons.Filled.SimCard,
                 { onNavigate(BusinessRoutes.TRAVEL_ESIM) },
             )
