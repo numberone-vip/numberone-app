@@ -864,7 +864,14 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
                         "عناوين ورموز بريدية مطابقة لدولة الرقم والبروكسي",
                         Icons.Filled.LocationOn,
                         { onNavigate(BusinessRoutes.ADDRESS_GENERATOR) },
-                        showDivider = false,
+                        showDivider = true,
+            )
+            ActionRow(
+                tr("بيع وشراء USDT"),
+                tr("اشترِ USDT إلى محفظتك أو بِعها مقابل رصيد التطبيق"),
+                Icons.Filled.SwapHoriz,
+                { onNavigate(BusinessRoutes.USDT_EXCHANGE) },
+                showDivider = false,
             )
         }
     }

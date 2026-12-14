@@ -51,6 +51,7 @@ import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
 import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
 import com.numberone.numberone.presentation.screens.business.StaticProxyScreen
 import com.numberone.numberone.presentation.screens.business.AddressGeneratorScreen
+import com.numberone.numberone.presentation.screens.business.UsdtExchangeScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
@@ -256,6 +257,13 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(BusinessRoutes.ADDRESS_GENERATOR) {
             AddressGeneratorScreen(onBack = { navController.popBackStack() })
+        }
+        composable(BusinessRoutes.USDT_EXCHANGE) {
+            UsdtExchangeScreen(
+                onBack = { navController.popBackStack() },
+                onTopUp = { navController.navigate(AppRoutes.WALLET) },
+                balanceUsdt = appViewModel.wallet.balance
+            )
         }
         composable(AppRoutes.ADMIN) {
             if (isAdmin) {
