@@ -54,9 +54,6 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -405,7 +402,6 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
-            PrepaidBankCard(onBrowse = { onNavigate(AppRoutes.VIRTUAL_CARDS) })
         if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل على رقم دولي من أكثر من 180 دولة، واستمتع بإمكانية تفعيل أكثر من 1350 تطبيقًا حول العالم، بما فيها تيليجرام وفيسبوك، بسهولة عبر خدمات NUMBER ONE."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else GroupedSurface {
                 val hasLowBal = (offer?.walletBalance ?: 0.0) < 1.50
@@ -577,152 +573,6 @@ private fun FullWidthActionCard(title: String, subtitle: String, icon: ImageVect
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = NumberOneColors.GoldMid, modifier = Modifier.size(22.dp))
-    }
-}
-
-/** Service-list row for prepaid cards, with a small gold "جديد" badge. */
-@Composable
-private fun PrepaidServiceRow(onClick: () -> Unit, showDivider: Boolean) {
-    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
-    val interaction = remember { MutableInteractionSource() }
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape).background(gold),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.CreditCard, contentDescription = null, tint = Color(0xFF0F172A), modifier = Modifier.size(22.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        tr("بطاقات الدفع المشحونة"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid)))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tr("جديد"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                    }
-                }
-                Text(
-                    tr("بطاقات دولية مشحونة وجاهزة لمدفوعاتك واشتراكاتك فوراً"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = NumberOneColors.GoldMid,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 74.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-        }
-    }
-}
-
-/** Luxury bank-card entry point: black-gold gradient, gold rim, chip, NFC icon, and one gold action. */
-@Composable
-private fun PrepaidBankCard(onBrowse: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .shadow(14.dp, shape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldMid)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))))
-            .border(1.5.dp, gold, shape)
-    ) {
-        // Gloss sheen across the top third gives the card its 3D look.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(90.dp)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "NUMBER ONE",
-                    color = NumberOneColors.GoldMid,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(Icons.Filled.Contactless, contentDescription = null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(26.dp))
-            }
-            // EMV chip
-            Box(
-                modifier = Modifier
-                    .size(width = 46.dp, height = 34.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFDE68A), Color(0xFFB45309))))
-            )
-            Column {
-                Text(
-                    tr("بطاقات الدفع المشحونة الفورية"),
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    tr("اختر فئتك وادفع عالمياً في ثوانٍ"),
-                    color = NumberOneColors.GoldLight,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onBrowse,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NumberOneColors.GoldMid,
-                        contentColor = Color(0xFF0F172A)
-                    )
-                ) {
-                    Text(tr("استعرض البطاقات واطلب الآن") + " ➔", fontWeight = FontWeight.Black)
-                }
-                Text(
-                    "INSTANT CARD",
-                    color = NumberOneColors.GoldLight,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-            }
-        }
     }
 }
 
@@ -989,10 +839,6 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
             fontWeight = FontWeight.Black,
         )
         GroupedSurface {
-            PrepaidServiceRow(
-                showDivider = true,
-                onClick = { runCatching { onNavigate(AppRoutes.VIRTUAL_CARDS) } }
-            )
             ActionRow(
                 tr("شريحة السفر eSIM"),
                 tr("باقات إنترنت حسب الدولة، تُدفع بـ USDT"),
