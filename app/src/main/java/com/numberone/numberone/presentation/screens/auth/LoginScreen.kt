@@ -262,7 +262,6 @@ fun LoginScreen(
                     palette = palette,
                     onCreateAccount = onCreateAccountClick,
                     onContactSupport = {
-                        if (onOpenSupportChat != null) onOpenSupportChat() else
                         com.numberone.numberone.core.util.SupportContacts.telegramUri()?.let { uri ->
                             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }
                         }
