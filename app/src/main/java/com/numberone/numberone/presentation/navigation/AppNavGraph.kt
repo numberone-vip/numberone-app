@@ -151,7 +151,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                     }
                 },
-                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) }
+                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
+                onOpenSupportChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) }
             )
         }
         composable(AppRoutes.CREATE_ACCOUNT) {
