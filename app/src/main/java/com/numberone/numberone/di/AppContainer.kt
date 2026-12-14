@@ -20,7 +20,6 @@ object AppContainer {
     val subscriptionRepository: SubscriptionRepository by lazy { SubscriptionRepositoryImpl(rpcSource) }
     val purchaseRepository: PurchaseRepository by lazy { PurchaseRepositoryImpl() }
     val walletRepository: WalletRepository by lazy { WalletRepositoryImpl(walletSource) }
-    val virtualCardRepository: VirtualCardRepository by lazy { VirtualCardRepositoryImpl() }
     val virtualNumberRepository: VirtualNumberRepository by lazy { VirtualNumberRepositoryImpl() }
     val adminRepository: AdminRepository by lazy { AdminRepositoryImpl() }
     val engagementRepository by lazy { EngagementRepository() }

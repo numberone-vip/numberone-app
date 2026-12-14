@@ -52,7 +52,6 @@ import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
 import com.numberone.numberone.presentation.screens.business.StaticProxyScreen
 import com.numberone.numberone.presentation.screens.business.AddressGeneratorScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
-import com.numberone.numberone.presentation.screens.virtualcards.VirtualCardsScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
@@ -201,9 +200,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(AppRoutes.PURCHASE_HISTORY) {
             OrdersScreen(vm = appViewModel, engagementVm = engagementViewModel, onBack = { navController.popBackStack() })
-        }
-        composable(AppRoutes.VIRTUAL_CARDS) {
-            VirtualCardsScreen(vm = appViewModel, onBack = { navController.popBackStack() }, onTopUp = { navController.navigate(AppRoutes.WALLET) }, onSupport = { navController.navigate(AppRoutes.SUPPORT) })
         }
         composable(AppRoutes.VIRTUAL_NUMBERS) {
             VirtualNumbersScreen(
