@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -199,10 +198,10 @@ fun VirtualCardsScreen(
     val insufficient = pkg != null && vm.wallet.balance < pkg.priceUsd
 
     NOScaffold(title = tr("بطاقات الدفع المشحونة"), onBack = onBack) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -558,11 +557,13 @@ private val GoldText = Color(0xFFF5D06F)
 
 @Composable
 private fun PrepaidCardCarousel(packages: List<VirtualCardPackage>, onPick: (Int) -> Unit) {
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(horizontal = 2.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        items(CARD_DESIGNS) { design ->
+        CARD_DESIGNS.forEach { design ->
             val price = packages.firstOrNull { it.balanceUsd.toInt() == design.balance }?.priceUsd
             PrepaidCardDesign(design = design, priceUsd = price, onClick = { onPick(design.balance) })
         }
