@@ -70,7 +70,7 @@ private const val UNIFIED_LINE_NUMBER = "+13058880100"
 
 /** Gold hairline used on royal rows and cards in this screen. */
 private val CallsEdgeBrush: Brush = Brush.linearGradient(
-    listOf(NumberOneColors.GoldDeep.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
+    listOf(NumberOneColors.Champagne.copy(alpha = 0.45f), NumberOneColors.DarkBorder)
 )
 
 @Composable
@@ -311,7 +311,7 @@ fun CallsTab(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Button(onClick = { contactsPerm.launch(Manifest.permission.READ_CONTACTS) }, colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.Gold, contentColor = NumberOneColors.DarkSurface), shape = RoundedCornerShape(14.dp)) { Text(tr("تفعيل جهات الاتصال الآن"), fontWeight = FontWeight.Bold) }
+                                Button(onClick = { contactsPerm.launch(Manifest.permission.READ_CONTACTS) }, colors = ButtonDefaults.buttonColors(containerColor = NumberOneColors.Champagne, contentColor = NumberOneColors.DarkSurface), shape = RoundedCornerShape(14.dp)) { Text(tr("تفعيل جهات الاتصال الآن"), fontWeight = FontWeight.Bold) }
                             } else {
                                 OutlinedTextField(
                                     value = contactQuery,
@@ -441,7 +441,7 @@ private fun CallsHeader(balance: Double, rateQuote: Double?, onOpenWallet: () ->
                         "${formatAmount(balance)} USDT",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = BrandGold
+                        color = NumberOneColors.Champagne
                     )
                 }
                 Column(horizontalAlignment = Alignment.End) {
@@ -473,7 +473,7 @@ private fun CallerIdentityPicker(
             tr("هوية الاتصال الصادر"),
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = BrandGoldSoft
+            color = NumberOneColors.Champagne
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             CallerCard(
@@ -533,8 +533,8 @@ private fun CallerCard(
         enabled = enabled,
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        color = if (selected) BrandGold else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (selected) BrandGold else MaterialTheme.colorScheme.outlineVariant)
+        color = if (selected) NumberOneColors.Champagne else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, if (selected) NumberOneColors.Champagne else MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier.padding(12.dp),
@@ -545,10 +545,10 @@ private fun CallerCard(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(if (selected) BrandInk.copy(alpha = 0.12f) else BrandGold.copy(alpha = 0.14f)),
+                    .background(if (selected) BrandInk.copy(alpha = 0.12f) else NumberOneColors.Champagne.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, null, tint = if (selected) BrandInk else BrandGold, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = if (selected) BrandInk else NumberOneColors.Champagne, modifier = Modifier.size(20.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 // Single line for numbers: never wraps, so +15642228694 stays on one row.
@@ -585,12 +585,12 @@ private fun DialerPanel(dial: String, trialEligible: Boolean, onDigit: (String) 
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         if (trialEligible) {
-            Surface(shape = RoundedCornerShape(50), color = BrandGoldSoft.copy(alpha = 0.14f)) {
+            Surface(shape = RoundedCornerShape(50), color = NumberOneColors.Champagne.copy(alpha = 0.14f)) {
                 Text(
                     tr("مكالمتك الأولى مجانية لتجربة جودة الصوت"),
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = BrandGoldSoft
+                    color = NumberOneColors.Champagne
                 )
             }
         }
@@ -610,7 +610,7 @@ private fun DialerPanel(dial: String, trialEligible: Boolean, onDigit: (String) 
             )
             if (dial.isNotEmpty()) {
                 IconButton(onClick = onBackspace) {
-                    Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = tr("حذف"), tint = BrandGold)
+                    Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = tr("حذف"), tint = NumberOneColors.Champagne)
                 }
             }
         }
@@ -653,7 +653,7 @@ private fun SegmentTabs(selected: Int, labels: List<String>, onSelect: (Int) -> 
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                        color = if (sel) BrandGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (sel) NumberOneColors.Champagne else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -694,12 +694,12 @@ private fun CallRow(
         }
         if (onMessage != null) {
             IconButton(onClick = onMessage) {
-                Icon(Icons.AutoMirrored.Filled.Message, contentDescription = tr("رسالة"), tint = BrandGold)
+                Icon(Icons.AutoMirrored.Filled.Message, contentDescription = tr("رسالة"), tint = NumberOneColors.Champagne)
             }
         }
         if (onCall != null) {
             FilledTonalIconButton(onClick = onCall) {
-                Icon(Icons.Filled.Call, contentDescription = tr("اتصال"), tint = BrandGold)
+                Icon(Icons.Filled.Call, contentDescription = tr("اتصال"), tint = NumberOneColors.Champagne)
             }
         }
     }
@@ -713,17 +713,17 @@ private fun ContactRow(name: String, phone: String, onCall: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            modifier = Modifier.size(42.dp).clip(CircleShape).background(BrandGold.copy(alpha = 0.16f)),
+            modifier = Modifier.size(42.dp).clip(CircleShape).background(NumberOneColors.Champagne.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
-            Text(name.take(2), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, color = BrandGold)
+            Text(name.take(2), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Black, color = NumberOneColors.Champagne)
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(ltr(phone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FilledTonalIconButton(onClick = onCall) {
-            Icon(Icons.Filled.Call, contentDescription = tr("اتصال"), tint = BrandGold)
+            Icon(Icons.Filled.Call, contentDescription = tr("اتصال"), tint = NumberOneColors.Champagne)
         }
     }
 }
@@ -746,10 +746,10 @@ private fun ActiveCallPanel(
     ) {
         Spacer(Modifier.height(8.dp))
         Box(
-            modifier = Modifier.size(104.dp).clip(CircleShape).background(BrandGold.copy(alpha = 0.14f)),
+            modifier = Modifier.size(104.dp).clip(CircleShape).background(NumberOneColors.Champagne.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Filled.Person, null, tint = BrandGold, modifier = Modifier.size(52.dp))
+            Icon(Icons.Filled.Person, null, tint = NumberOneColors.Champagne, modifier = Modifier.size(52.dp))
         }
         Text(
             ltr(state.activeDest.ifBlank { state.dial }),
@@ -761,7 +761,7 @@ private fun ActiveCallPanel(
             state.statusText.orEmpty(),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
-            color = if (state.isActive) successColor() else BrandGold,
+            color = if (state.isActive) successColor() else NumberOneColors.Champagne,
             textAlign = TextAlign.Center
         )
         if (state.isActive) {
@@ -812,7 +812,7 @@ private fun CallControl(icon: ImageVector, label: String, active: Boolean, onCli
             onClick = onClick,
             modifier = Modifier.size(60.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = if (active) BrandGold else MaterialTheme.colorScheme.surfaceVariant,
+                containerColor = if (active) NumberOneColors.Champagne else MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = if (active) BrandInk else MaterialTheme.colorScheme.onSurface
             )
         ) {
@@ -897,7 +897,7 @@ private fun TrialEndedCard(onRecharge: () -> Unit) {
             .fillMaxWidth()
             .clip(shape)
             .background(NumberOneColors.CardGradient)
-            .border(1.dp, BrandGold, shape)
+            .border(1.dp, NumberOneColors.Champagne, shape)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -905,7 +905,7 @@ private fun TrialEndedCard(onRecharge: () -> Unit) {
             tr("انتهت مكالمتك التجريبية المجانية — اشحن رصيدك الآن وتابع حديثك بلا حدود"),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
-            color = NumberOneColors.GoldLight
+            color = NumberOneColors.Champagne
         )
         RoyalButton(text = tr("شحن الرصيد"), onClick = onRecharge)
     }
