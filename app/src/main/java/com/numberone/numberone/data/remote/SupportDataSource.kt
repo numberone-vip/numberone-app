@@ -46,7 +46,11 @@ private data class NewSupportMessage(
     val message_text: String
 )
 
-/** Support chat data access. RLS and the RPCs are the security boundary. */
+/**
+ * Support chat data access. RLS and the RPCs are the security boundary.
+ * Every call goes through [SupabaseClientProvider.withAuth], so the signed-in session token is
+ * attached (and refreshed when needed) instead of the request going out as a guest.
+ */
 object SupportDataSource {
     private const val TABLE = "support_messages"
     private val client get() = SupabaseClientProvider.client
@@ -54,45 +58,59 @@ object SupportDataSource {
     /** Customer: own messages across threads, oldest first (RLS). */
     suspend fun myMessages(): List<SupportMessageDto> {
         val uid = client.auth.currentUserOrNull()?.id ?: return emptyList()
-        return client.from(TABLE).select {
-            filter { eq("user_id", uid) }
-            order("created_at", Order.ASCENDING)
-        }.decodeList<SupportMessageDto>()
+        return SupabaseClientProvider.withAuth {
+            client.from(TABLE).select {
+                filter { eq("user_id", uid) }
+                order("created_at", Order.ASCENDING)
+            }.decodeList<SupportMessageDto>()
+        }
     }
 
     suspend fun sendAsCustomer(text: String) {
         val uid = client.auth.currentUserOrNull()?.id ?: error("not signed in")
-        client.from(TABLE).insert(NewSupportMessage(user_id = uid, sender_role = "user", message_text = text))
+        SupabaseClientProvider.withAuth {
+            client.from(TABLE).insert(NewSupportMessage(user_id = uid, sender_role = "user", message_text = text))
+        }
     }
 
     /** Customer: 'open', 'closed' or 'none' for their latest conversation. */
-    suspend fun myThreadStatus(): String =
+    suspend fun myThreadStatus(): String = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("support_my_thread_status", buildJsonObject {}).decodeAs<String>()
+    }
 
-    suspend fun unreadCount(): Int =
+    suspend fun unreadCount(): Int = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("support_unread_count", buildJsonObject {}).decodeAs<Int>()
+    }
 
     suspend fun markCustomerRead(ids: List<String>) {
         if (ids.isEmpty()) return
-        client.postgrest.rpc("support_mark_read_customer", buildJsonObject {
-            putJsonArray("p_ids") { ids.forEach { add(JsonPrimitive(it)) } }
-        })
+        SupabaseClientProvider.withAuth {
+            client.postgrest.rpc("support_mark_read_customer", buildJsonObject {
+                putJsonArray("p_ids") { ids.forEach { add(JsonPrimitive(it)) } }
+            })
+            Unit
+        }
     }
 
     /** Either side: refresh presence (used for the "online" indicator). */
     suspend fun heartbeat() {
-        client.postgrest.rpc("support_heartbeat", buildJsonObject {})
+        SupabaseClientProvider.withAuth {
+            client.postgrest.rpc("support_heartbeat", buildJsonObject {})
+            Unit
+        }
     }
 
     /** Customer: is the support team active in the last 60 seconds? */
-    suspend fun adminOnline(): Boolean =
+    suspend fun adminOnline(): Boolean = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("support_admin_online", buildJsonObject {}).decodeAs<Boolean>()
+    }
 
     /** Admin: is this customer active in the last 60 seconds? */
-    suspend fun customerOnline(userId: String): Boolean =
+    suspend fun customerOnline(userId: String): Boolean = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("support_customer_online", buildJsonObject { put("p_user", userId) }).decodeAs<Boolean>()
+    }
 
-    /** Guest (password recovery): rate-limited RPC. Returns the stored message id. */
+    /** Guest (password recovery): rate-limited RPC. Returns the stored message id. No session required. */
     suspend fun submitGuestMessage(email: String, text: String): String =
         client.postgrest.rpc("submit_guest_support_message", buildJsonObject {
             put("p_email", email)
@@ -100,40 +118,49 @@ object SupportDataSource {
         }).decodeAs<String>()
 
     /** Admin: conversation inbox, newest activity first. */
-    suspend fun adminThreads(): List<SupportThreadDto> =
+    suspend fun adminThreads(): List<SupportThreadDto> = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("admin_support_threads", buildJsonObject {}).decodeList<SupportThreadDto>()
+    }
 
     /** Admin: messages of one conversation, oldest first. */
-    suspend fun threadMessages(threadId: String): List<SupportMessageDto> =
+    suspend fun threadMessages(threadId: String): List<SupportMessageDto> = SupabaseClientProvider.withAuth {
         client.from(TABLE).select {
             filter { eq("thread_id", threadId) }
             order("created_at", Order.ASCENDING)
         }.decodeList<SupportMessageDto>()
+    }
 
     /** Admin: total unread customer messages (badge on the support tab). */
-    suspend fun adminUnreadTotal(): Int =
+    suspend fun adminUnreadTotal(): Int = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("admin_unread_total", buildJsonObject {}).decodeAs<Int>()
+    }
 
     /** Admin: reply inside a conversation. */
     suspend fun adminReply(thread: SupportThreadDto, text: String) {
-        client.from(TABLE).insert(
-            NewSupportMessage(
-                user_id = thread.thread_user_id,
-                contact_email = thread.guest_email,
-                thread_id = thread.thread_id,
-                sender_role = "admin",
-                message_text = text
+        SupabaseClientProvider.withAuth {
+            client.from(TABLE).insert(
+                NewSupportMessage(
+                    user_id = thread.thread_user_id,
+                    contact_email = thread.guest_email,
+                    thread_id = thread.thread_id,
+                    sender_role = "admin",
+                    message_text = text
+                )
             )
-        )
+        }
     }
 
     /** Admin: close a conversation now. Returns true when it was open. */
-    suspend fun closeThread(threadId: String): Boolean =
+    suspend fun closeThread(threadId: String): Boolean = SupabaseClientProvider.withAuth {
         client.postgrest.rpc("admin_close_support_thread", buildJsonObject { put("p_thread", threadId) }).decodeAs<Boolean>()
+    }
 
     suspend fun markRead(id: String) {
-        client.from(TABLE).update({ set("is_read", true) }) {
-            filter { eq("id", id) }
+        SupabaseClientProvider.withAuth {
+            client.from(TABLE).update({ set("is_read", true) }) {
+                filter { eq("id", id) }
+            }
+            Unit
         }
     }
 }
