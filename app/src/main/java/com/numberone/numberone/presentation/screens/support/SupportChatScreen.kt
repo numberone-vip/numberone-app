@@ -42,6 +42,8 @@ import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.SupportDataSource
 import com.numberone.numberone.data.remote.SupportMessageDto
+import com.numberone.numberone.data.remote.SupportSessionExpiredException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -58,6 +60,12 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import com.numberone.numberone.core.components.NOTopBar
+
+/** Poll interval while everything is healthy. */
+private const val POLL_INTERVAL_MS = 2_000L
+
+/** Upper bound for the poll interval after repeated failures. */
+private const val MAX_BACKOFF_MS = 60_000L
 
 // ---------------------------------------------------------------------------
 // Shared chat building blocks (also used by the admin inbox).
@@ -238,9 +246,11 @@ fun SupportChatScreen(onBack: () -> Unit) {
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // Live refresh every 2 seconds; admin replies are marked read; presence heartbeat every ~20 seconds.
+    // Live refresh every 2 seconds while healthy; backs off exponentially on errors.
+    // Stops entirely when the session has expired, and restarts only when the screen is re-entered after sign-in.
     LaunchedEffect(Unit) {
         var tick = 0
+        var intervalMs = POLL_INTERVAL_MS
         while (true) {
             try {
                 val fresh = SupportDataSource.myMessages()
@@ -250,12 +260,32 @@ fun SupportChatScreen(onBack: () -> Unit) {
                 adminOnline = SupportDataSource.adminOnline()
                 SupportDataSource.markCustomerRead(fresh.filter { it.sender_role == "admin" && !it.is_read }.map { it.id })
                 error = null
+                intervalMs = POLL_INTERVAL_MS
+
+                // Presence heartbeat every ~20 seconds. Only an expired session is fatal here.
+                if (tick % 10 == 0) {
+                    try {
+                        SupportDataSource.heartbeat()
+                    } catch (e: SupportSessionExpiredException) {
+                        throw e
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Presence is best-effort; ignore other failures.
+                    }
+                }
+            } catch (e: SupportSessionExpiredException) {
+                // Not signed in or session rejected after refresh: stop polling; do not retry.
+                error = tr("انتهت الجلسة. سجّل الدخول مجدداً.")
+                return@LaunchedEffect
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = tr("تعذّر تحميل الرسائل")
+                intervalMs = (intervalMs * 2).coerceAtMost(MAX_BACKOFF_MS)
             }
-            if (tick % 10 == 0) runCatching { SupportDataSource.heartbeat() }
             tick++
-            delay(2_000)
+            delay(intervalMs)
         }
     }
     // Keep the newest message in view whenever the timeline grows.
