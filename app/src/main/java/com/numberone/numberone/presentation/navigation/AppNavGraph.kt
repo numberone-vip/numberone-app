@@ -60,6 +60,8 @@ import kotlinx.coroutines.launch
 import com.numberone.numberone.calls.inbound.InboundCallController
 import com.numberone.numberone.calls.inbound.InboundCallHost
 import com.numberone.numberone.notifications.PushTokenRegistrar
+import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.presentation.screens.auth.MfaChallengeDialog
 
 @Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
@@ -67,12 +69,20 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     val sessionPrefs = remember(navCtx) { navCtx.getSharedPreferences("auth_session_hint", android.content.Context.MODE_PRIVATE) }
     val hasSavedSession = remember(sessionPrefs) { sessionPrefs.getBoolean("has_session", false) }
     var currentUser by remember { mutableStateOf<UserProfile?>(null) }
+    var mfaPending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         SupabaseClientProvider.client.auth.sessionStatus.collect { status ->
             when (status) {
                 is SessionStatus.Authenticated -> {
+                    // Fail closed: if the 2FA check cannot be completed, keep the user on the code screen.
+                    val needsCode = runCatching { SupabaseAuthDataSource().needsMfaChallenge() }.getOrDefault(true)
+                    if (needsCode) {
+                        mfaPending = true
+                        return@collect
+                    }
+                    mfaPending = false
                     val user = AppContainer.userRepository.getCurrentUser().getOrNull()
                     if (user != null) {
                         currentUser = user
@@ -98,6 +108,28 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 else -> Unit
             }
         }
+    }
+
+    if (mfaPending) {
+        MfaChallengeDialog(
+            onVerified = {
+                mfaPending = false
+                scope.launch {
+                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                    if (user != null) {
+                        currentUser = user
+                        sessionPrefs.edit().putBoolean("has_session", true).apply()
+                        if (navController.currentDestination?.route == AppRoutes.LOGIN) {
+                            navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                        }
+                    }
+                }
+            },
+            onCancel = {
+                mfaPending = false
+                scope.launch { runCatching { AppContainer.userRepository.signOut() } }
+            }
+        )
     }
 
     val appViewModel = remember { AppViewModel() }

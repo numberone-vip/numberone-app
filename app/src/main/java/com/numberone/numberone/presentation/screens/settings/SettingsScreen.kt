@@ -40,6 +40,24 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
+import com.numberone.numberone.core.util.QrCode
+import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.data.remote.TotpEnrollment
+import com.numberone.numberone.data.remote.TotpFactor
+import com.numberone.numberone.core.error.UserFacingException
+import kotlin.coroutines.cancellation.CancellationException
 
 
 @Composable
@@ -190,6 +208,9 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
             )
         }
 
+        // Two-factor authentication (TOTP app authenticator)
+        TwoFactorCard()
+
         NOCard {
             SectionTitle(tr("حول التطبيق"), "Number One")
             Text(
@@ -222,6 +243,170 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit, userEmail: String? 
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
         ) {
             Text(tr("تسجيل الخروج"), fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun TwoFactorCard() {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val auth = remember { SupabaseAuthDataSource() }
+
+    var factors by remember { mutableStateOf<List<TotpFactor>?>(null) }
+    var enrollment by remember { mutableStateOf<TotpEnrollment?>(null) }
+    var code by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var unenrollCode by remember { mutableStateOf("") }
+
+    val currentFactors = factors.orEmpty()
+    val verified = currentFactors.any { it.verified }
+
+    /** Runs a server action, tracks busy state and shows a safe message on failure. */
+    fun launchAction(block: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            message = null
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: UserFacingException) {
+                message = e.message ?: tr("حدث خطأ غير متوقع")
+            } catch (e: Exception) {
+                message = tr("تعذّر تنفيذ العملية، تحقق من اتصالك وحاول مرة أخرى")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        launchAction { factors = auth.listTotpFactors() }
+    }
+
+    NOCard {
+        SectionTitle(
+            tr("التحقق بخطوتين (2FA)"),
+            if (verified) tr("الحماية مفعّلة ✓") else tr("الحماية غير مفعّلة")
+        )
+        Text(
+            tr("عند التفعيل سيُطلب منك رمز من تطبيق المصادقة (Google Authenticator) لتأكيد هويتك."),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        val pending = enrollment
+        when {
+            factors == null -> Text(
+                tr("جارٍ تحميل حالة الحماية..."),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            pending != null -> {
+                val qr = remember(pending.uri) { QrCode.generate(pending.uri, 600) }
+                if (qr != null) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Image(
+                            bitmap = qr,
+                            contentDescription = tr("رمز QR للتفعيل"),
+                            modifier = Modifier.size(200.dp)
+                        )
+                    }
+                }
+                Text(
+                    tr("امسح الرمز بتطبيق Google Authenticator، أو أدخل المفتاح التالي يدوياً:"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(pending.secret, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(pending.secret))
+                        message = tr("تم نسخ المفتاح السري")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(tr("نسخ المفتاح السري"))
+                }
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { v -> if (v.length <= 6 && v.all { it.isDigit() }) code = v },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("الرمز المكون من 6 أرقام")) }
+                )
+                Button(
+                    onClick = {
+                        launchAction {
+                            auth.verifyTotp(pending.factorId, code)
+                            enrollment = null
+                            code = ""
+                            factors = auth.listTotpFactors()
+                            message = tr("تم تفعيل التحقق بخطوتين بنجاح")
+                        }
+                    },
+                    enabled = !busy && code.length == 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(tr("تأكيد التفعيل"))
+                }
+                OutlinedButton(
+                    onClick = { enrollment = null; code = ""; message = null },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(tr("إلغاء"))
+                }
+            }
+            verified -> {
+                OutlinedTextField(
+                    value = unenrollCode,
+                    onValueChange = { v -> if (v.length <= 6 && v.all { it.isDigit() }) unenrollCode = v },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr("أدخل رمز التطبيق لإلغاء الحماية")) }
+                )
+                OutlinedButton(
+                    onClick = {
+                        val target = currentFactors.firstOrNull { it.verified }
+                        if (target != null) {
+                            launchAction {
+                                auth.unenrollTotp(target.id, unenrollCode)
+                                unenrollCode = ""
+                                factors = auth.listTotpFactors()
+                                message = tr("تم إلغاء التحقق بخطوتين")
+                            }
+                        }
+                    },
+                    enabled = !busy && unenrollCode.length == 6,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(tr("تأكيد إلغاء التحقق بخطوتين"))
+                }
+            }
+            else -> Button(
+                onClick = {
+                    launchAction { enrollment = auth.enrollTotp() }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(tr("🔐 تفعيل التحقق بخطوتين"))
+            }
+        }
+
+        message?.let {
+            Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
