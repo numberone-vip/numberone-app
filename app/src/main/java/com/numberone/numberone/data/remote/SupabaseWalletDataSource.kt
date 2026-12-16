@@ -29,6 +29,7 @@ class SupabaseWalletDataSource : WalletDataSource {
 
     @Serializable private data class VerifyResponse(
         @SerialName("status") val status: String? = null,
+        @SerialName("state") val state: String? = null,
         @SerialName("message") val message: String? = null,
         @SerialName("error") val error: String? = null
     )
@@ -59,14 +60,15 @@ class SupabaseWalletDataSource : WalletDataSource {
 
     override suspend fun verifyDeposit(requestId: String, transactionHash: String): String {
         val response = supabase.functions.invoke(
-            function = "verify-binance-deposit",
+            function = "verify-usdt-deposit",
             body = buildJsonObject {
                 put("request_id", requestId)
+                put("tx_id", transactionHash)
                 put("transaction_hash", transactionHash)
             }
         )
         val result = response.body<VerifyResponse>()
-        return result.error ?: result.message ?: result.status ?: tr("تم إرسال طلب التحقق")
+        return result.error ?: result.message ?: result.state ?: result.status ?: tr("تم إرسال طلب التحقق")
     }
 
     override suspend fun getServices(): List<Service> {
