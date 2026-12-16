@@ -297,9 +297,6 @@ async function getPricingConfig(admin) {
   return {
     wallet_currency: config.wallet_currency || "USDT",
     provider_to_wallet_rate: Number(config.provider_to_wallet_rate),
-    margin_mode: marginMode,
-    margin_percent: marginPercent,
-    margin_fixed: marginFixed
   };
 }
 async function requireUser(request) {
@@ -419,9 +416,6 @@ async function quoteFor(admin, countryCode, serviceCode) {
       country_code: countryCode,
       service_code: serviceCode,
       currency: config.wallet_currency,
-      margin_mode: config.margin_mode,
-      margin_percent: config.margin_percent,
-      margin_fixed: config.margin_fixed,
       operators
     },
     config
@@ -534,9 +528,6 @@ async function commitPurchase(admin, userId, requestId, providerOrder, countryCo
   const actualBasePrice = Number.isFinite(providerPrice) && providerPrice > 0 ? roundMoney(providerPrice * config.provider_to_wallet_rate) : quotedBasePrice;
   const reservedPricing = {
     ...config,
-    margin_mode: "percent",
-    margin_percent: reservedMarginPercent,
-    margin_fixed: 0
   };
   const actualFinalPrice = calculatePrice(actualBasePrice, reservedPricing);
   const result = await rpc(admin, "virtual_numbers_commit_purchase", {
@@ -1020,7 +1011,6 @@ Deno.serve(async (request)=>{
         country_code: country,
         service_code: `rent_${hours}h`,
         currency: config.wallet_currency,
-        margin_percent: config.margin_percent,
         product_code: chosen?.key ?? null,
         operators
       });

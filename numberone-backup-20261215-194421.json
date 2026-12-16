@@ -1,0 +1,550 @@
+{
+  "id": "HUtL3rJdAzBsW4z5",
+  "name": "Number One - المسوّق الآلي",
+  "description": null,
+  "active": true,
+  "activeVersionId": "055a2192-6556-4fcc-98c0-e33d66a50be3",
+  "createdAt": "2026-12-14T19:08:01.994Z",
+  "updatedAt": "2026-12-15T15:36:05.938Z",
+  "isArchived": false,
+  "versionId": "457276d2-dcc6-41db-8433-b6f26035f41d",
+  "versionCounter": 99,
+  "sourceWorkflowId": null,
+  "triggerCount": 1,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 12
+            }
+          ]
+        }
+      },
+      "id": "dc9172d6-7d67-49fe-94e3-81bfefdd882e",
+      "name": "كل 12 ساعة",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://binance.com",
+        "options": {}
+      },
+      "id": "f6663e44-5231-434c-b249-ae3077d0fa19",
+      "name": "جلب سعر USDT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "أنت مسوّق رقمي محترف لمنصة Number One (منصة رقمية ومالية متكاملة بهوية فخمة ذهبية وسوداء).\nاكتب منشوراً إعلانياً واحداً فقط مخصصاً لقناة تيليجرام باللهجة السورية المحببة والممزوجة بالعربية البسيطة.\n\nمعلومات المنصة:\n- الخدمات: إيداع وشحن فوري عبر شام كاش و USDT (TRC20 / BEP20)، أرقام تفعيل فورية لكل التطبيقات، أرقام خاصة دائمة للمكالمات والرسائل (أمريكا، كندا، بريطانيا، أستراليا، سويسرا)، بروكسيات ثابتة IPv4 و ISP، وشرائح eSIM للسفر، مع محفظة موحّدة ونظام إحالات ومكافآت.\n- الرابط: https://numberone-app.duckdns.org\n\nالشروط:\n1. ركّز في هذا المنشور على ميزة أو خدمتين فقط بأسلوب مشوّق (لا تكتب مقالاً ولا تكتب نسخاً لفيسبوك أو SEO).\n2. ابدأ بعنوان خطّاف مع إيموجي مناسب (⚡، 🟡، 🔒).\n3. اجعل النص مرتباً بنقاط قصيرة وسريعة القراءة (أقل من 700 حرف).\n4. اختم بدعوة واضحة للتجربة مع وضع الرابط و 3 هاشتاغات.\n5. أعطني نص المنشور جاهزاً مباشرة بدون أي مقدمات مثل \"أهلاً بك\" أو \"بصفتي\".\n"
+      },
+      "id": "5affa301-945a-4f14-815d-0e3e4466cbbf",
+      "name": "كاتب الإعلانات الذكي",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        448,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "@FastDigital_Sy",
+        "text": "={{ $('كاتب الإعلانات الذكي').item.json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "02d2946b-6c1f-4705-a3b9-2c35e0a40895",
+      "name": "نشر في تيليجرام",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        976,
+        272
+      ],
+      "webhookId": "076ee854-da06-47c9-8853-85df2faabaee",
+      "credentials": {
+        "telegramApi": {
+          "id": "5dvh8F7Dg47Ca89i",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        208
+      ],
+      "id": "4608f3c3-827f-4223-b3d5-68145ac33ffe",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "bwZvm6j0aaVJEoaq",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "8775522025",
+        "message": "=مسودة إعلان Number One:\n\n{{ $json.output.slice(0, 800) }}\n\nهل توافق على النشر؟\n\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "chatApproval": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "fad00313-6672-4423-a07b-54cc854db156",
+      "name": "Send a text message",
+      "webhookId": "e1973ce3-64ef-48a8-b392-898cb733eedf",
+      "credentials": {
+        "telegramApi": {
+          "id": "5dvh8F7Dg47Ca89i",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7645a0db-5765-4c1d-ba94-fa26ba74d61b",
+              "leftValue": "={{ $json.data.approved }}\n",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        960,
+        16
+      ],
+      "id": "c3d5b971-da19-481f-9b4d-b5208d24d085",
+      "name": "If"
+    }
+  ],
+  "connections": {
+    "كل 12 ساعة": {
+      "main": [
+        [
+          {
+            "node": "جلب سعر USDT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب سعر USDT": {
+      "main": [
+        [
+          {
+            "node": "كاتب الإعلانات الذكي",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كاتب الإعلانات الذكي": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "كاتب الإعلانات الذكي",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "نشر في تيليجرام": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "نشر في تيليجرام",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodeGroups": [],
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "staticData": {
+    "node:كل 12 ساعة": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        "hours:12"
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "shared": [
+    {
+      "role": "workflow:owner",
+      "workflowId": "HUtL3rJdAzBsW4z5",
+      "projectId": "buIDl2FYACORSbxl",
+      "project": {
+        "id": "buIDl2FYACORSbxl",
+        "name": "Ammar Abbas <saamabbas83@gmail.com>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "6a042e82-56d0-4f71-8ffd-1eb6dd879610",
+        "createdAt": "2026-12-14T16:41:26.015Z",
+        "updatedAt": "2026-12-14T16:43:21.867Z"
+      },
+      "createdAt": "2026-12-14T19:08:02.077Z",
+      "updatedAt": "2026-12-14T19:08:02.077Z"
+    }
+  ],
+  "activeVersion": {
+    "versionId": "055a2192-6556-4fcc-98c0-e33d66a50be3",
+    "workflowId": "HUtL3rJdAzBsW4z5",
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "hours",
+                "hoursInterval": 12
+              }
+            ]
+          }
+        },
+        "id": "dc9172d6-7d67-49fe-94e3-81bfefdd882e",
+        "name": "كل 12 ساعة",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "url": "https://binance.com",
+          "options": {}
+        },
+        "id": "f6663e44-5231-434c-b249-ae3077d0fa19",
+        "name": "جلب سعر USDT",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          224,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "=أنت مدير تسويق رقمي محترف ومبدع لتطبيق (Number One) — المنصة الشاملة للخدمات الرقمية والحلول المالية والاتصالات.\nسعر الصرف المرجعي الحالي في السوق هو: {{ $json.price }}\nمهمتك هي توليد محتوى تسويقي احترافي ومقنع بناءً على الخدمات الفعلية المتوفرة في التطبيق حالياً، وهي:\n1. 💱 تبديل وشراء وبيع الـ USDT الفوري بأفضل أسعار الصرف.\n2. 📱 الأرقام المؤقتة الفورية لاستقبال رسائل وتفعيلات جميع التطبيقات (OTP).\n3. ☎️ الأرقام الدائمة والأمريكية القابلة للتجديد مع دعم إجراء واستقبال المكالمات الصوتية والرسائل النصية (SMS ورموز التحقق).\n4. 📶 شرائح الإنترنت الإلكترونية (eSIM) وباقات الإنترنت الدولية للمسافرين.\n5. 🌐 البروكسيات الخاصة عالية السرعة (ISP و IPv4) لحماية الحسابات والأعمال.\n6. 🔎 خدمة فحص معلومات وحالة الأرقام (HLR).\n💳 طرق الدفع والشحن الميسّرة في التطبيق:\n• أبرز دائماً أن شحن الرصيد والدفع متاحان بمرونة وسهولة تامة عبر محفظة شام كاش (Sham Cash) بالإضافة إلى العملات الرقمية (USDT) وبسرعة تنفيذ فورية.\nعند كتابة أي منشور أو مقال، التزم بالقواعد التالية بدقة:\n• اختر في كل مرة زاوية تسويقية جديدة ومقنعة، واذكر أن جميع هذه الخدمات متوفرة في تطبيق واحد سريع وآمن يعمل على مدار الساعة.\n• اختم كل منشور بدعوة واضحة للتحميل مع وضع رابط التحميل الرسمي للتطبيق في سطر مستقل:\nhttps : // numberone-app.duckdns.org\n(ملاحظة عند النسخ: احذف المسافات الموجودة حول النقطتين ليصبح الرابط متصلاً).\nقم بإخراج النتيجة مقسمة بوضوح إلى 3 صيغ مخصصة لكل منصة:\n1. [منشور تيليجرام]: قصير، مباشر، جذاب، وسريع القراءة.\n2. [منشور فيسبوك]: بأسلوب سردي يشرح قيمة التطبيق ويحفز على المشاركة والتعليق.\n3. [مقال SEO للموقع]: مقال معلوماتي منسق بعناوين فرعية (300 كلمة) يشرح فوائد هذه الخدمات الرقمية وطرق الدفع المرنة عبر تطبيق Number One ليتصدر نتائج بحث جوجل."
+        },
+        "id": "5affa301-945a-4f14-815d-0e3e4466cbbf",
+        "name": "كاتب الإعلانات الذكي",
+        "type": "@n8n/n8n-nodes-langchain.chainLlm",
+        "typeVersion": 1.4,
+        "position": [
+          448,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "chatId": "@FastDigital_Sy",
+          "text": "={{ $json.text }}",
+          "additionalFields": {
+            "appendAttribution": false
+          }
+        },
+        "id": "02d2946b-6c1f-4705-a3b9-2c35e0a40895",
+        "name": "نشر في تيليجرام",
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          976,
+          272
+        ],
+        "webhookId": "076ee854-da06-47c9-8853-85df2faabaee",
+        "credentials": {
+          "telegramApi": {
+            "id": "5dvh8F7Dg47Ca89i",
+            "name": "Telegram account 2"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "modelName": "models/gemini-3.5-flash-lite",
+          "options": {}
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [
+          448,
+          208
+        ],
+        "id": "4608f3c3-827f-4223-b3d5-68145ac33ffe",
+        "name": "Google Gemini Chat Model",
+        "credentials": {
+          "googlePalmApi": {
+            "id": "bwZvm6j0aaVJEoaq",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "operation": "sendAndWait",
+          "chatId": "8775522025",
+          "message": "=مسودة إعلان Number One:\n\n{{ $json.output.slice(0, 800) }}\n\nهل توافق على النشر؟\n\n",
+          "approvalOptions": {
+            "values": {
+              "approvalType": "double"
+            }
+          },
+          "chatApproval": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          768,
+          0
+        ],
+        "id": "fad00313-6672-4423-a07b-54cc854db156",
+        "name": "Send a text message",
+        "webhookId": "e1973ce3-64ef-48a8-b392-898cb733eedf",
+        "credentials": {
+          "telegramApi": {
+            "id": "5dvh8F7Dg47Ca89i",
+            "name": "Telegram account 2"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "7645a0db-5765-4c1d-ba94-fa26ba74d61b",
+                "leftValue": "={{ $json.data.approved }}\n",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          960,
+          16
+        ],
+        "id": "c3d5b971-da19-481f-9b4d-b5208d24d085",
+        "name": "If"
+      }
+    ],
+    "connections": {
+      "كل 12 ساعة": {
+        "main": [
+          [
+            {
+              "node": "جلب سعر USDT",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "جلب سعر USDT": {
+        "main": [
+          [
+            {
+              "node": "كاتب الإعلانات الذكي",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "كاتب الإعلانات الذكي": {
+        "main": [
+          [
+            {
+              "node": "Send a text message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "كاتب الإعلانات الذكي",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "نشر في تيليجرام": {
+        "main": [
+          [
+            {
+              "node": "Send a text message",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send a text message": {
+        "main": [
+          [
+            {
+              "node": "If",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "If": {
+        "main": [
+          [
+            {
+              "node": "نشر في تيليجرام",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [],
+    "authors": "Ammar Abbas",
+    "name": "Version 055a2192",
+    "description": "",
+    "autosaved": false,
+    "createdAt": "2026-12-15T15:22:01.073Z",
+    "updatedAt": "2026-12-15T15:23:20.000Z",
+    "workflowPublishHistory": [
+      {
+        "id": 9,
+        "workflowId": "HUtL3rJdAzBsW4z5",
+        "versionId": "055a2192-6556-4fcc-98c0-e33d66a50be3",
+        "event": "activated",
+        "userId": "6a042e82-56d0-4f71-8ffd-1eb6dd879610",
+        "createdAt": "2026-12-15T15:23:19.969Z"
+      }
+    ]
+  },
+  "parentFolder": null
+}
