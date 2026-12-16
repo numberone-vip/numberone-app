@@ -405,7 +405,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
-            PrepaidBankCard(onBrowse = { onNavigate(AppRoutes.VIRTUAL_CARDS) })
+            PrepaidBankCard(onBrowse = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) })
         if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل على رقم دولي من أكثر من 180 دولة، واستمتع بإمكانية تفعيل أكثر من 1350 تطبيقًا حول العالم، بما فيها تيليجرام وفيسبوك، بسهولة عبر خدمات NUMBER ONE."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else GroupedSurface {
                 val hasLowBal = (offer?.walletBalance ?: 0.0) < 1.50
@@ -991,7 +991,7 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
         GroupedSurface {
             PrepaidServiceRow(
                 showDivider = true,
-                onClick = { runCatching { onNavigate(AppRoutes.VIRTUAL_CARDS) } }
+                onClick = { runCatching { onNavigate(AppRoutes.VIRTUAL_NUMBERS) } }
             )
             ActionRow(
                 tr("شريحة السفر eSIM"),
