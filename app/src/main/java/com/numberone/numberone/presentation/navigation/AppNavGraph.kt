@@ -1,7 +1,5 @@
 package com.numberone.numberone.presentation.navigation
 
-import com.numberone.numberone.presentation.screens.referrals.ReferralsScreen
-
 import com.numberone.numberone.calls.inbound.FullScreenIntentNotice
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,10 +49,10 @@ import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
 import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
 import com.numberone.numberone.presentation.screens.business.StaticProxyScreen
 import com.numberone.numberone.presentation.screens.business.AddressGeneratorScreen
-import com.numberone.numberone.presentation.screens.business.UsdtExchangeScreen
 import com.numberone.numberone.presentation.screens.virtualnumbers.VirtualNumbersScreen
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.presentation.screens.notifications.NotificationsScreen
+import com.numberone.numberone.presentation.screens.earn.DailyTasksScreen
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 import com.numberone.numberone.presentation.viewmodel.LoginViewModel
@@ -151,8 +149,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                     }
                 },
-                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
-                onOpenSupportChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) }
+                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) }
             )
         }
         composable(AppRoutes.CREATE_ACCOUNT) {
@@ -188,6 +185,13 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     // FullScreenIntentNotice() handled in unified setup
                 }
             }
+        }
+        composable(AppRoutes.DAILY_TASKS) {
+            DailyTasksScreen(
+                onBack = { navController.popBackStack() },
+                // Balance is shown from appViewModel.wallet, so reload it after each reward.
+                onRewardClaimed = { appViewModel.refresh() }
+            )
         }
         composable(AppRoutes.WALLET) {
             WalletScreen(vm = appViewModel, onBack = { navController.popBackStack() })
@@ -228,7 +232,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(AppRoutes.NOTIFICATIONS) { NotificationsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
-        composable(AppRoutes.REFERRALS) { ReferralsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.SUPPORT) {
             SupportScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) })
         }
@@ -257,13 +260,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(BusinessRoutes.ADDRESS_GENERATOR) {
             AddressGeneratorScreen(onBack = { navController.popBackStack() })
-        }
-        composable(BusinessRoutes.USDT_EXCHANGE) {
-            UsdtExchangeScreen(
-                onBack = { navController.popBackStack() },
-                onTopUp = { navController.navigate(AppRoutes.WALLET) },
-                balanceUsdt = appViewModel.wallet.balance
-            )
         }
         composable(AppRoutes.ADMIN) {
             if (isAdmin) {
