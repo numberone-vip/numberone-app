@@ -57,12 +57,12 @@ class EarnTasksRemote {
 
     /** Records the server-side start time. Returns the start timestamp as text. */
     suspend fun startTask(taskId: String): String = SupabaseClientProvider.withAuth {
-        rpcRaw("start_earn_task", buildJsonObject { put("p_task_id", taskId) }).trim().trim('"')
+        supabase.postgrest.rpcRaw("start_earn_task", buildJsonObject { put("p_task_id", taskId) }).trim().trim('"')
     }
 
     /** Claims the reward. The server enforces the wait, the daily cap, and one claim per task. */
     suspend fun claimTask(taskId: String): Double = SupabaseClientProvider.withAuth {
-        rpcRaw("claim_earn_task", buildJsonObject { put("p_task_id", taskId) })
+        supabase.postgrest.rpcRaw("claim_earn_task", buildJsonObject { put("p_task_id", taskId) })
             .trim().trim('"').toDoubleOrNull() ?: 0.0
     }
 }
