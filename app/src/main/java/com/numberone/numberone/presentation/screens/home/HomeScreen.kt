@@ -405,6 +405,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
+            PrepaidBankCard(onBrowse = { onNavigate(AppRoutes.VIRTUAL_CARDS) })
         if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل على رقم دولي من أكثر من 180 دولة، واستمتع بإمكانية تفعيل أكثر من 1350 تطبيقًا حول العالم، بما فيها تيليجرام وفيسبوك، بسهولة عبر خدمات NUMBER ONE."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else GroupedSurface {
                 val hasLowBal = (offer?.walletBalance ?: 0.0) < 1.50
@@ -581,6 +582,416 @@ private fun FullWidthActionCard(title: String, subtitle: String, icon: ImageVect
 
 /** Service-list row for prepaid cards, with a small gold "جديد" badge. */
 @Composable
+private fun PrepaidServiceRow(onClick: () -> Unit, showDivider: Boolean) {
+    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
+    val interaction = remember { MutableInteractionSource() }
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(gold),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.CreditCard, contentDescription = null, tint = Color(0xFF0F172A), modifier = Modifier.size(22.dp))
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        tr("بطاقات الدفع المشحونة"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Black,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid)))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(tr("جديد"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
+                    }
+                }
+                Text(
+                    tr("بطاقات دولية مشحونة وجاهزة لمدفوعاتك واشتراكاتك فوراً"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = NumberOneColors.GoldMid,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        if (showDivider) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 74.dp)
+                    .height(0.5.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
+        }
+    }
+}
+
+/** Luxury bank-card entry point: black-gold gradient, gold rim, chip, NFC icon, and one gold action. */
+@Composable
+private fun PrepaidBankCard(onBrowse: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(210.dp)
+            .shadow(14.dp, shape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldMid)
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))))
+            .border(1.5.dp, gold, shape)
+    ) {
+        // Gloss sheen across the top third gives the card its 3D look.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(90.dp)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(20.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "NUMBER ONE",
+                    color = NumberOneColors.GoldMid,
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(Icons.Filled.Contactless, contentDescription = null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(26.dp))
+            }
+            // EMV chip
+            Box(
+                modifier = Modifier
+                    .size(width = 46.dp, height = 34.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFFFDE68A), Color(0xFFB45309))))
+            )
+            Column {
+                Text(
+                    tr("بطاقات الدفع المشحونة الفورية"),
+                    color = Color.White,
+                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr("اختر فئتك وادفع عالمياً في ثوانٍ"),
+                    color = NumberOneColors.GoldLight,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(
+                    onClick = onBrowse,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NumberOneColors.GoldMid,
+                        contentColor = Color(0xFF0F172A)
+                    )
+                ) {
+                    Text(tr("استعرض البطاقات واطلب الآن") + " ➔", fontWeight = FontWeight.Black)
+                }
+                Text(
+                    "INSTANT CARD",
+                    color = NumberOneColors.GoldLight,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+            }
+        }
+    }
+}
+
+// One-time setup prompt (dialog)
+
+private enum class SetupItemKind { NOTIFICATIONS, MICROPHONE, BATTERY }
+
+private fun readSetupItems(ctx: Context): Map<SetupItemKind, Boolean> = mapOf(
+    SetupItemKind.NOTIFICATIONS to (
+        Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ),
+    SetupItemKind.MICROPHONE to (
+        ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        ),
+    SetupItemKind.BATTERY to (
+        ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) == true
+        ),
+)
+
+@Composable
+private fun rememberSetupItems(): MutableState<Map<SetupItemKind, Boolean>> {
+    val ctx = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val items = remember { mutableStateOf(readSetupItems(ctx)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) items.value = readSetupItems(ctx)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return items
+}
+
+private fun setupItemTexts(kind: SetupItemKind): Pair<String, String> = when (kind) {
+    SetupItemKind.NOTIFICATIONS -> tr("الإشعارات") to tr("تنبيهات المكالمات والرسائل الواردة")
+    SetupItemKind.MICROPHONE -> tr("الميكروفون") to tr("لإجراء المكالمات الصوتية")
+    SetupItemKind.BATTERY -> tr("استثناء البطارية") to tr("لاستقبال المكالمات والتطبيق في الخلفية")
+}
+
+@Composable
+private fun SetupPromptDialog(items: MutableState<Map<SetupItemKind, Boolean>>, onLater: () -> Unit) {
+    val ctx = LocalContext.current
+    val current = items.value
+    val missing = SetupItemKind.values().filter { current[it] == false }
+
+    val runtimeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        items.value = readSetupItems(ctx)
+    }
+
+    fun openFirstMissing() {
+        when (missing.firstOrNull() ?: return) {
+            SetupItemKind.NOTIFICATIONS, SetupItemKind.MICROPHONE -> {
+                val perms = buildList {
+                    if (current[SetupItemKind.MICROPHONE] == false) add(Manifest.permission.RECORD_AUDIO)
+                    if (current[SetupItemKind.NOTIFICATIONS] == false && Build.VERSION.SDK_INT >= 33) {
+                        add(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                if (perms.isEmpty()) items.value = readSetupItems(ctx)
+                else runtimeLauncher.launch(perms.toTypedArray())
+            }
+                SetupItemKind.BATTERY -> SystemOptimizationHelper.requestIgnoreBatteryOptimizations(ctx)
+        }
+    }
+
+    val goldBrush = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
+    val shape = RoundedCornerShape(24.dp)
+
+    Dialog(onDismissRequest = onLater, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .clip(shape)
+                .border(1.5.dp, goldBrush, shape)
+                .background(NumberOneColors.CardGradient)
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                tr("تفعيل استقبال المكالمات والرسائل"),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Black,
+                color = NumberOneColors.GoldLight
+            )
+            Text(
+                tr("فعّل الصلاحيات الثلاث لتصلك المكالمات والرسائل وأرقام التحقق دون انقطاع."),
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.78f)
+            )
+            SetupItemKind.values().forEach { kind ->
+                val (title, subtitle) = setupItemTexts(kind)
+                SetupItemRow(title = title, subtitle = subtitle, done = current[kind] == true)
+            }
+            RoyalButton(text = tr("تفعيل الكل الآن"), onClick = { openFirstMissing() })
+            TextButton(onClick = onLater, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(tr("لاحقاً"), color = NumberOneColors.GoldLight, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupItemRow(title: String, subtitle: String, done: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(
+            imageVector = if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (done) successColor() else NumberOneColors.GoldMid,
+            modifier = Modifier.size(22.dp)
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
+        }
+        if (done) Text(tr("مفعّل"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = successColor())
+    }
+}
+
+@Composable
+private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, userEmail: String?, isAdmin: Boolean, offer: TelnyxOffer?, activity: TelnyxUserActivity?, selectedCaller: String, onSelectCaller: (String) -> Unit, onOpenBuyNumber: () -> Unit, onNavigate: (String) -> Unit, onLogout: () -> Unit) {
+    val clip = LocalClipboardManager.current
+    val ctx = LocalContext.current
+    val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
+    val name = userEmail?.substringBefore("@")?.takeIf { it.isNotBlank() } ?: tr("عميلنا")
+    val numbers = offer?.numbers.orEmpty()
+    val caller = selectedCaller.ifBlank { numbers.firstOrNull()?.phoneNumber.orEmpty() }
+    var txDialogOpen by remember { mutableStateOf(false) }
+    var adminConfirmed by remember(isAdmin) { mutableStateOf(isAdmin) }
+    LaunchedEffect(Unit) { if (!adminConfirmed) runCatching { SupabaseClientProvider.client.postgrest.rpcDecode<Boolean>("is_admin") }.onSuccess { if (it) adminConfirmed = true } }
+
+    if (txDialogOpen) AlertDialog(
+        onDismissRequest = { txDialogOpen = false }, title = { Text(tr("سجل المعاملات والفواتير"), fontWeight = FontWeight.Black) },
+        text = { Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val txs = activity?.transactions.orEmpty()
+            if (txs.isEmpty()) Text(tr("لا توجد معاملات مسجلة بعد."), style = MaterialTheme.typography.bodySmall)
+            txs.forEach { t ->
+                val title = when (t.referenceType) { "telnyx_voice"-> tr("مكالمة صوتية دولية"); "telnyx_sms"-> tr("رسالة SMS صادرة"); "telnyx_purchase"-> tr("شراء رقم سحابي"); else -> t.description.ifBlank { tr("معاملة مالية") } }
+                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(ltr("${if (t.direction == "debit") "-" else "+"}${formatAmount(t.amount)} USDT"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = if (t.direction == "debit") dangerColor() else successColor()) }
+                        if (t.description.isNotBlank()) Text(t.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ltr(t.createdAt.take(16).replace("T", " ")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        } }, confirmButton = { TextButton(onClick = { txDialogOpen = false }) { Text(tr("إغلاق")) } }
+    )
+
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(tr("حسابي"), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+        Row(modifier = Modifier.fillMaxWidth().layeredGlass(radius = 20.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(modifier = Modifier.size(50.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) { Text(name.take(2).uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary) }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                if (!userEmail.isNullOrBlank()) Text(userEmail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (uid.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.clickable { clip.setText(AnnotatedString(uid)); android.widget.Toast.makeText(ctx, tr("تم نسخ معرّف الحساب"), android.widget.Toast.LENGTH_SHORT).show() }) {
+                    Text(ltr("ID: ${uid.take(8)}…"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Filled.ContentCopy, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                }
+            }
+        }
+        GroupedSurface {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = { onNavigate(AppRoutes.WALLET) }).padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tr("الرصيد"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(ltr("${formatAmount(vm.wallet.balance)} USDT"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text(tr("شحن الرصيد ›"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                }
+                Box(modifier = Modifier.width(0.5.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)))
+                Column(modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpenBuyNumber).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tr("أرقامك الدائمة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(numbers.size.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                    Text(tr("نشط • شراء ›"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = successColor())
+                }
+            }
+        }
+        GroupedSurface {
+        ActionRow(tr("رقم الاتصال الصادر"), if (caller.isNotBlank()) "\u2066$caller\u2069" else tr("لا يوجد رقم نشط — اضغط للشراء"), Icons.Filled.PhoneAndroid, {
+            if (numbers.size > 1) onSelectCaller(numbers[(numbers.indexOfFirst { item -> item.phoneNumber == caller } + 1) % numbers.size].phoneNumber)
+            else if (caller.isNotBlank()) {
+                clip.setText(androidx.compose.ui.text.AnnotatedString(caller))
+                android.widget.Toast.makeText(ctx, tr("تم نسخ الرقم"), android.widget.Toast.LENGTH_SHORT).show()
+            } else onOpenBuyNumber()
+        })
+        ActionRow(tr("المعاملات والفواتير"), tr("الشحن، الأرقام، المكالمات الصوتية، والرسائل"), Icons.Filled.ReceiptLong, { txDialogOpen = true })
+        ActionRow(tr("حالة الشبكة الصوتية"), if (caller.isNotBlank()) tr("متصلة ومفعّلة (Online)") else tr("جاهزة للاتصال الدولي — اضغط للفتح"), Icons.Filled.CheckCircle, { onOpenBuyNumber() })
+        ActionRow(tr("الدعم الفني"), tr("تواصل مع فريق الدعم والمساعدة"), Icons.Filled.SupportAgent, { onNavigate(AppRoutes.SUPPORT) })
+        ActionRow(tr("الإعدادات"), tr("اللغة، المظهر، والأمان"), Icons.Filled.Settings, { onNavigate(AppRoutes.SETTINGS) })
+        if (adminConfirmed) ActionRow(tr("لوحة الإدارة"), tr("إدارة نسب الربح والطلبات والإيداعات"), Icons.Filled.AdminPanelSettings, { onNavigate(AppRoutes.ADMIN) }, highlighted = true)
+        ActionRow(tr("ادعُ صديقاً واربح"), tr("احصل على 10% مكافأة على أول إيداع لصديقك"), Icons.Filled.CardGiftcard, { onNavigate(AppRoutes.REFERRALS) })
+        ShareAppRow(showDivider = false)
+        }
+        TextButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text(tr("تسجيل الخروج"), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+/** Official Number One website linked from the share message. TODO: replace with the official site URL. */
+private const val SHARE_URL = "https://vip.numberone-vip.aclclouds.online"
+
+@Composable
+private fun ShareAppRow(showDivider: Boolean = true) {
+    val ctx = LocalContext.current
+    ActionRow(
+        tr("مشاركة التطبيق"),
+        tr("شارك Number One مع أصدقائك"),
+        Icons.Filled.Share,
+        { shareApp(ctx) },
+        showDivider = showDivider
+    )
+}
+
+private fun shareApp(ctx: Context) {
+    val text = tr("Number One | المنصة المتكاملة للاتصالات والحلول الرقمية\n\nنضع بين يديك منظومة اتصالات متكاملة للأفراد وروّاد الأعمال بمعايير موثوقية عالية وشفافية تامة:\n— أرقام دولية دائمة خاصة (مع خيارات تحويل المكالمات، البريد الصوتي، وإظهار هوية المتصل).\n— شرائح السفر الإلكترونية العالمية (Travel eSIM) وخدمة فحص بيانات الأرقام للشركات (HLR Lookup).\n— تفعيل فوري للتطبيقات ومكالمات دولية فائقة الوضوح إلى سوريا وكافة أنحاء العالم.\n— نظام محفظة رقمية متطور يدعم الشحن الفوري والآمن عبر شام كاش (ShamCash) و USDT.\n\nللوصول إلى المنصة وتحميل التطبيق الرسمي:") + "\n" + SHARE_URL
+    val chooserTitle = tr("مشاركة Number One")
+    val imageIntent: Intent? = runCatching {
+        val file = writeAppIcon(ctx)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.shareprovider", file)
+        Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, text)
+            clipData = ClipData.newRawUri("", uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }.getOrNull()
+    val intent = imageIntent ?: Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    val chooser = Intent.createChooser(intent, chooserTitle).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (imageIntent != null) {
+            clipData = imageIntent.clipData
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+    runCatching { ctx.startActivity(chooser) }
+}
+
+private fun writeAppIcon(ctx: Context): File {
+    val size = 512
+    val drawable = ContextCompat.getDrawable(ctx, R.mipmap.ic_launcher)
+        ?: throw IllegalStateException("launcher icon not found")
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    drawable.setBounds(0, 0, size, size)
+    drawable.draw(Canvas(bitmap))
+    val dir = File(ctx.cacheDir, "shared").apply { mkdirs() }
+    val file = File(dir, "number_one_icon.png")
+    val ok = FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    bitmap.recycle()
+    if (!ok || file.length() == 0L) throw IllegalStateException("icon PNG encoding failed")
+    return file
+}
+
+/** "خدمات رجال الأعمال والمسافرين": two entry points into the Bitcall-backed services. */
+@Composable
+private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            tr("خدمات رجال الأعمال والمسافرين"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Black,
+        )
+        GroupedSurface {
+            PrepaidServiceRow(
+                showDivider = true,
+                onClick = { runCatching { onNavigate(AppRoutes.VIRTUAL_CARDS) } }
             )
             ActionRow(
                 tr("شريحة السفر eSIM"),
