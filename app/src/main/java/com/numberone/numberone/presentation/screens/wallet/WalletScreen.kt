@@ -421,6 +421,17 @@ private fun BinanceSection(vm: AppViewModel) {
         )
     }
 
+    // Auto-fetched deposit info card (always visible)
+    if (address != null && liveCfg.binanceNetwork != null) {
+        DepositInfoCard(
+            coin = "USDT",
+            network = liveCfg.binanceNetwork,
+            address = address,
+            networkWarning = liveCfg.networkWarning,
+            minDeposit = liveCfg.minDeposit
+        )
+    }
+
     if (selected != null) {
         PaymentTicket(
             amount = exactUsdt(selected.requestedAmount),
@@ -429,7 +440,9 @@ private fun BinanceSection(vm: AppViewModel) {
             address = address,
             loading = vm.loading,
             onCheck = { if (ActionGuard.allow("checkDeposit")) vm.checkDeposit() },
-            expiresAt = depositExpiry(selected.createdAt)
+            expiresAt = depositExpiry(selected.createdAt),
+            network = liveCfg.binanceNetwork ?: "BEP20 (BSC)",
+            networkWarning = liveCfg.networkWarning
         )
         OutlinedButton(
             onClick = vm::cancelSelectedDeposit,
@@ -504,6 +517,100 @@ private fun depositExpiry(createdAt: String?): String? =
     parseInstantOrNull(createdAt)?.plusSeconds(24L * 3600)?.toString()
 
 @Composable
+private fun DepositInfoCard(
+    coin: String,
+    network: String,
+    address: String,
+    networkWarning: String?,
+    minDeposit: Double?
+) {
+    GlassCard {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        tr("عنوان الإيداع - {0}", coin),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        tr("الشبكة: {0}", network),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                BinanceBrandHeader()
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            // Display the address with copy button
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(NumberOneColors.CardGradient)
+                    .border(1.dp, PanelEdgeBrush, RoundedCornerShape(12.dp))
+                    .padding(16.dp)
+            ) {
+                Text(
+                    address,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        textDirection = TextDirection.Ltr
+                    ),
+                    color = NumberOneColors.Champagne,
+                    modifier = Modifier.weight(1f)
+                )
+                CopyIconButton(
+                    value = address,
+                    contentDescription = tr("نسخ العنوان"),
+                    tint = NumberOneColors.GoldLight
+                )
+            }
+            
+            // QR Code
+            val qrBmp = remember(address) { com.numberone.numberone.core.util.QrCode.generate(address) }
+            if (qrBmp != null) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White
+                    ) {
+                        Image(
+                            bitmap = qrBmp,
+                            contentDescription = "$network QR",
+                            modifier = Modifier.size(160.dp).padding(10.dp)
+                        )
+                    }
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            // Network warning
+            if (networkWarning != null) {
+                WarningStrip(networkWarning)
+            }
+            
+            // Min deposit info
+            minDeposit?.let { min ->
+                Text(
+                    tr("الحد الأدنى للإيداع: {0} {1}", "%.2f".format(min), coin),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun PaymentTicket(
     amount: String,
     netAmount: String,
@@ -511,7 +618,9 @@ private fun PaymentTicket(
     address: String?,
     loading: Boolean,
     onCheck: () -> Unit,
-    expiresAt: String? = null
+    expiresAt: String? = null,
+    network: String = "BEP20 (BSC)",
+    networkWarning: String? = null
 ) {
     GlassCard {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -547,7 +656,7 @@ private fun PaymentTicket(
             TicketRow(label = tr("المبلغ"), value = ltr("$amount USDT"), copyValue = amount)
             TicketRow(label = tr("الرسوم"), value = ltr("0.10 USDT"))
             TicketRow(label = tr("سيُضاف لمحفظتك"), value = ltr(netAmount + " USDT"))
-            TicketRow(label = tr("الشبكة"), value = "BEP20")
+            TicketRow(label = tr("الشبكة"), value = network)
             if (address != null) {
                 TicketRow(label = tr("العنوان"), value = address, copyValue = address, monospace = true)
                 val qrBmp = remember(address) { com.numberone.numberone.core.util.QrCode.generate(address) }
@@ -562,7 +671,7 @@ private fun PaymentTicket(
                         ) {
                             Image(
                                 bitmap = qrBmp,
-                                contentDescription = "BEP20 QR",
+                                contentDescription = "$network QR",
                                 modifier = Modifier.size(160.dp).padding(10.dp)
                             )
                         }
@@ -571,7 +680,7 @@ private fun PaymentTicket(
             }
         }
 
-        WarningStrip(tr("حوّل عبر شبكة BEP20 فقط. أي شبكة أخرى قد تضيع أموالك."))
+        WarningStrip(networkWarning ?: tr("حوّل عبر شبكة BEP20 فقط. أي شبكة أخرى قد تضيع أموالك."))
 
         NOButton(
             text = tr("تحقق من الإيداع"),

@@ -928,8 +928,8 @@ private const val SHARE_URL = "https://vip.numberone-vip.aclclouds.online"
 private fun ShareAppRow(showDivider: Boolean = true) {
     val ctx = LocalContext.current
     ActionRow(
-        tr("مشاركة التطبيق"),
-        tr("شارك Number One مع أصدقائك"),
+        tr("شارك NUMBER ONE"),
+        tr("احصل على أرقام دولية، eSIM، دام كاش وUSDT"),
         Icons.Filled.Share,
         { shareApp(ctx) },
         showDivider = showDivider

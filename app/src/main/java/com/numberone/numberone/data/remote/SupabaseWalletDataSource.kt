@@ -141,26 +141,41 @@ class SupabaseWalletDataSource : WalletDataSource {
     }
 
     /**
-     * loadError is null when the settings loaded. Otherwise it holds only the exception type name
-     * (never account data), so the UI can show a clear message instead of silently hiding the account.
+     * Full deposit configuration from get_payment_config RPC
+     * Includes Binance USDT BEP20 address, network, min_deposit, and warning
      */
     @Serializable data class LiveDepositConfig(
         val usdtAddress: String? = null,
+        val binanceNetwork: String? = null,
+        val minDeposit: Double? = null,
+        val networkWarning: String? = null,
         val shamAccount: String? = null,
         val shamName: String? = null,
         val loadError: String? = null
     )
 
     suspend fun getLiveDepositConfig(): LiveDepositConfig = runCatching {
-        @Serializable data class PayRow(@SerialName("wallet_address") val walletAddress: String? = null, @SerialName("is_enabled") val isEnabled: Boolean = true)
-        @Serializable data class AppRow(@SerialName("binance_bep20_address") val bsc: String? = null, @SerialName("sham_cash_account") val shamAcc: String? = null, @SerialName("sham_cash_name") val shamName: String? = null)
-        // payment_settings stays optional: its failure is ignored, as before.
-        // app_settings is required: its failure now reaches the catch below and is reported to the UI.
-        val payRows = runCatching { rpcJson.decodeFromString<List<PayRow>>(supabase.postgrest.from("payment_settings").select().data) }.getOrDefault(emptyList())
-        val appRows = rpcJson.decodeFromString<List<AppRow>>(supabase.postgrest.from("app_settings").select().data)
-        val app = appRows.firstOrNull()
-        val usdt = payRows.firstOrNull { it.isEnabled }?.walletAddress?.trim()?.takeIf { it.isNotBlank() } ?: app?.bsc?.trim()?.takeIf { it.isNotBlank() }
-        LiveDepositConfig(usdtAddress = usdt, shamAccount = app?.shamAcc?.trim()?.takeIf { it.isNotBlank() }, shamName = app?.shamName?.trim()?.takeIf { it.isNotBlank() })
+        @Serializable data class PaymentConfigResponse(
+            @SerialName("binance_wallet_address") val binanceWalletAddress: String? = null,
+            @SerialName("binance_network") val binanceNetwork: String? = null,
+            @SerialName("min_deposit") val minDeposit: Double? = null,
+            @SerialName("network_warning") val networkWarning: String? = null,
+            @SerialName("sham_cash_account") val shamCashAccount: String? = null,
+            @SerialName("sham_cash_name") val shamCashName: String? = null
+        )
+        
+        // Use get_payment_config RPC which returns all fields including network and min_deposit
+        val result = supabase.postgrest.rpcRaw("get_payment_config")
+        val config = rpcJson.decodeFromString<PaymentConfigResponse>(result)
+        
+        LiveDepositConfig(
+            usdtAddress = config.binanceWalletAddress?.trim()?.takeIf { it.isNotBlank() },
+            binanceNetwork = config.binanceNetwork?.trim()?.takeIf { it.isNotBlank() } ?: "BEP20 (BSC)",
+            minDeposit = config.minDeposit?.coerceAtLeast(0.0),
+            networkWarning = config.networkWarning?.takeIf { it.isNotBlank() } ?: "الشبكة المتاحة للإيداع حالياً: BEP20 (BSC). أي شبكة أخرى ستؤدي لفقدان الأموال.",
+            shamAccount = config.shamCashAccount?.trim()?.takeIf { it.isNotBlank() },
+            shamName = config.shamCashName?.trim()?.takeIf { it.isNotBlank() }
+        )
     }.getOrElse { e ->
         AppLog.warn("Wallet", "deposit settings unavailable: ${e.javaClass.simpleName}", e)
         LiveDepositConfig(loadError = e.javaClass.simpleName)

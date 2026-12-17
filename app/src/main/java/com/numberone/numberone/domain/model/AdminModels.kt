@@ -59,7 +59,9 @@ data class AdminWalletDeposit(
 @Serializable
 data class AppPaymentConfig(
     @SerialName("binance_wallet_address") val binanceWalletAddress: String = "",
-    @SerialName("binance_network") val binanceNetwork: String = "BEP20",
+    @SerialName("binance_network") val binanceNetwork: String = "BEP20 (BSC)",
+    @SerialName("min_deposit") val minDeposit: Double = 10.0,
+    @SerialName("network_warning") val networkWarning: String = "",
     @SerialName("sham_cash_account") val shamCashAccount: String = "",
     @SerialName("sham_cash_name") val shamCashName: String = "",
     @SerialName("syp_usd_rate") val sypUsdRate: Double = 0.0,

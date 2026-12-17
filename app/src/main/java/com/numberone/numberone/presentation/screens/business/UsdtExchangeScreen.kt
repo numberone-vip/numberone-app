@@ -459,10 +459,36 @@ fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Dou
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(tr("حوّل المبلغ التالي بالضبط"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                            CopyRow(tr("العملة"), "USDT", onCopy = null)
                             CopyRow(tr("الشبكة"), t.network, onCopy = null)
                             CopyRow(tr("العنوان"), t.address) { copy(tr("العنوان"), t.address) }
                             CopyRow(tr("المبلغ الدقيق (USDT)"), fmt(t.amountToSend)) { copy(tr("المبلغ"), fmt(t.amountToSend)) }
                             HorizontalDivider()
+                            
+                            // QR Code for the address
+                            val qrBmp = remember(t.address) { 
+                                try { com.numberone.numberone.core.util.QrCode.generate(t.address) } catch (e: Exception) { null }
+                            }
+                            if (qrBmp != null) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(180.dp)
+                                            .background(Color.White, CardShape)
+                                            .padding(10.dp)
+                                    ) {
+                                        Image(
+                                            bitmap = qrBmp,
+                                            contentDescription = "${t.network} QR Code",
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                            }
+                            
                             SummaryLine(tr("سيُضاف إلى رصيدك"), "${fmt(t.creditUsdt)} USDT", emphasized = true)
                             Text(
                                 tr("أرسل هذا المبلغ تماماً وعلى هذه الشبكة فقط. أي مبلغ مختلف أو شبكة أخرى لن يُضاف تلقائياً وقد يضيع. الطلب صالح لمدة") +
