@@ -72,15 +72,15 @@ object ProxyServicesRemote {
 
     suspend fun catalog(): ProxyCatalog {
         val root = call(buildJsonObject { put("action", "catalog") })
-        val countries = root["countries"]!!.jsonArray.map {
+        val countries = root["countries"]?.jsonArray?.map {
             val o = it.jsonObject
             ProxyCountry(o.str("code"), o.str("name"), o.str("flag"))
-        }
-        val prices = root["prices"]!!.jsonArray.map {
+        } ?: emptyList()
+        val prices = root["prices"]?.jsonArray?.map {
             val o = it.jsonObject
             ProxyPrice(o.str("proxy_type"), o.str("country_code"), o.int("period_days"), o.dbl("price_usdt"))
-        }
-        val active = root["active"]!!.jsonArray.map { parseOrder(it.jsonObject) }
+        } ?: emptyList()
+        val active = root["active"]?.jsonArray?.map { parseOrder(it.jsonObject) } ?: emptyList()
         val balance = root["balance_usdt"]?.jsonPrimitive?.doubleOrNull ?: 0.0
         return ProxyCatalog(countries, prices, active, balance)
     }
@@ -95,7 +95,15 @@ object ProxyServicesRemote {
         })
         val ok = root["ok"]?.jsonPrimitive?.boolean ?: false
         return if (ok && root["order"] != null) {
-            ProxyBuyResult.Success(parseOrder(root["order"]!!.jsonObject))
+            val orderObj = root["order"]?.jsonObject
+            if (orderObj != null) {
+                ProxyBuyResult.Success(parseOrder(orderObj))
+            } else {
+                ProxyBuyResult.Failure(
+                    code = root["code"]?.jsonPrimitive?.contentOrNull ?: "UNKNOWN",
+                    message = root["message"]?.jsonPrimitive?.contentOrNull ?: "Invalid order format",
+                )
+            }
         } else {
             ProxyBuyResult.Failure(
                 code = root["code"]?.jsonPrimitive?.contentOrNull ?: "UNKNOWN",
