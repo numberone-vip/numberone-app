@@ -51,6 +51,7 @@ object ErrorMapper {
             "activation not found" in lower -> AppError.NotFound
             "wallet not found" in lower -> AppError.WalletMissing
             "service not found" in lower || "price is unavailable" in lower -> AppError.ServiceUnavailable
+            "order_rejected" in lower -> AppError.OrderRejected
             "receipt file not found" in lower -> AppError.ReceiptMissing
             "payment is not configured" in lower -> AppError.PaymentUnavailable
             "failed (4" in lower -> AppError.ProviderUnavailable

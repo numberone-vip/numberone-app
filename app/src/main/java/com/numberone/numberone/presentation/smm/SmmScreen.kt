@@ -5,58 +5,38 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.ChatBubble
-import androidx.compose.material.icons.filled.EmojiEmotions
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.SmartDisplay
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.numberone.numberone.data.remote.SupabaseClientProvider
-import io.github.jan.supabase.auth.auth
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Locale
-import java.util.UUID
-import kotlinx.coroutines.Dispatchers
+import com.numberone.numberone.data.repository.SmmRepositoryImpl
+import com.numberone.numberone.domain.model.SmmOrder
+import com.numberone.numberone.domain.model.SmmService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import java.util.Locale
 
-private const val BASE = "https://rlxcsnposxvsyhwtmgbz.supabase.co"
-private const val KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD"
 private val Gold = Color(0xFFF59E0B)
 
 private val platforms = listOf(
-    "telegram" to "تيليغرام", "instagram" to "إنستغرام", "tiktok" to "تيك توك",
-    "youtube" to "يوتيوب", "facebook" to "فيسبوك"
+    "telegram" to "تيليغرام",
+    "instagram" to "إنستغرام",
+    "tiktok" to "تيك توك",
+    "youtube" to "يوتيوب",
+    "facebook" to "فيسبوك"
 )
 
 private data class Look(val icon: ImageVector, val color: Color)
@@ -69,7 +49,7 @@ private fun platformLook(key: String) = when (key) {
     else -> Look(Icons.Filled.ThumbUp, Color(0xFF1877F2))
 }
 
-/** اسم الباقة يبدأ بنوع الخدمة، فنختار الأيقونة منه. */
+/** Service icon based on service name */
 private fun kindIcon(name: String): ImageVector = when {
     name.startsWith("متابعين") -> Icons.Filled.PersonAdd
     name.startsWith("أعضاء") -> Icons.Filled.Groups
@@ -83,64 +63,50 @@ private fun kindIcon(name: String): ImageVector = when {
     else -> Icons.Filled.TrendingUp
 }
 
-/** أيقونة النوع بلون المنصة، حتى تتضح المنصة والنوع معاً. */
+/** Icon with platform color background */
 @Composable
 private fun ServiceIcon(name: String) {
     val key = platforms.firstOrNull { it.second in name }?.first ?: ""
     val color = platformLook(key).color
-    Box(Modifier.size(44.dp).clip(CircleShape).background(color.copy(alpha = 0.15f)), contentAlignment = Alignment.Center) {
-        Icon(kindIcon(name), contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(color.copy(alpha = 0.15f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            kindIcon(name),
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(24.dp)
+        )
     }
 }
 
-private data class Service(val id: Long, val name: String, val rate: Double, val min: Int, val max: Int, val platform: String, val refill: Boolean)
-private data class Order(val id: String, val name: String, val qty: Int, val cost: Double, val status: String, val remains: Long?)
-
-private suspend fun call(path: String, body: JSONObject? = null): Pair<Int, String> = withContext(Dispatchers.IO) {
-    val token = SupabaseClientProvider.client.auth.currentAccessTokenOrNull() ?: error("no session")
-    val c = URL(BASE + path).openConnection() as HttpURLConnection
-    try {
-        c.connectTimeout = 15_000
-        c.readTimeout = 45_000
-        c.setRequestProperty("apikey", KEY)
-        c.setRequestProperty("Authorization", "Bearer $token")
-        if (body != null) {
-            c.requestMethod = "POST"
-            c.doOutput = true
-            c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(body.toString().toByteArray()) }
-        }
-        val code = c.responseCode
-        val stream = if (code < 400) c.inputStream else c.errorStream
-        code to (stream?.bufferedReader()?.use { it.readText() } ?: "")
-    } finally {
-        c.disconnect()
-    }
-}
-
-private suspend fun rows(path: String): List<JSONObject> {
-    val (code, text) = call(path)
-    check(code == 200)
-    val a = JSONArray(text)
-    return List(a.length()) { a.getJSONObject(it) }
-}
-
-/** يوحّد الهمزات والتاء المربوطة والأرقام العربية لتسهيل البحث. */
+/** Normalizes Arabic text for search */
 private fun normalize(t: String) = t.trim().lowercase()
     .replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا').replace('ة', 'ه').replace('ى', 'ي')
     .map { if (it in '٠'..'٩') '0' + (it - '٠') else it }.joinToString("")
 
+/** Refill badge component */
 @Composable
 private fun Badge(refill: Boolean) {
     val color = if (refill) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant
-    Surface(shape = RoundedCornerShape(50), color = color.copy(alpha = 0.15f)) {
-        Text(if (refill) "مضمون (تعويض)" else "عادي", Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = color.copy(alpha = 0.15f)
+    ) {
+        Text(
+            if (refill) "مضمون (تعويض)" else "عادي",
+            Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            color = color,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
 private fun money(v: Double) = "$" + String.format(Locale.US, "%.4f", v)
 
+/** Maps order status to user-friendly text */
 private fun statusText(s: String) = when (s) {
     "completed" -> "مكتمل"
     "in_progress" -> "قيد التنفيذ"
@@ -151,9 +117,12 @@ private fun statusText(s: String) = when (s) {
     else -> "قيد المعالجة"
 }
 
+/** Main SMM Screen */
 @Composable
 fun SmmScreen(onBack: () -> Unit) {
+    val repository = remember { SmmRepositoryImpl() }
     var tab by remember { mutableIntStateOf(0) }
+    
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().imePadding()) {
@@ -162,36 +131,35 @@ fun SmmScreen(onBack: () -> Unit) {
                     Tab(tab == 0, onClick = { tab = 0 }, text = { Text("طلب جديد") })
                     Tab(tab == 1, onClick = { tab = 1 }, text = { Text("طلباتي") })
                 }
-                if (tab == 0) NewOrder(onDone = { tab = 1 }) else History()
+                if (tab == 0) NewOrder(repository, onDone = { tab = 1 })
+                else History(repository)
             }
         }
     }
 }
 
+/** New Order Screen */
 @Composable
-private fun NewOrder(onDone: () -> Unit) {
+private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
     var platform by remember { mutableStateOf("telegram") }
-    var services by remember { mutableStateOf<List<Service>?>(null) }
-    var selected by remember { mutableStateOf<Service?>(null) }
+    var services by remember { mutableStateOf<List<SmmService>?>(null) }
+    var selected by remember { mutableStateOf<SmmService?>(null) }
     var query by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     var qtyText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    // يبقى ثابتاً عند إعادة المحاولة لنفس الطلب حتى لا يُخصم مرتين
-    var requestId by remember(selected, link, qtyText) { mutableStateOf(UUID.randomUUID().toString()) }
+    // Remains constant for retry attempts of the same order to avoid double charging
+    var requestId by remember(selected, link, qtyText) { mutableStateOf(repository.newRequestId()) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(reload) {
         services = null
         try {
-            services = rows("/rest/v1/smm_services?select=service_id,name_ar,sell_rate,min_qty,max_qty,platform,refill&order=refill.desc,sell_rate.asc,service_id.asc")
-                .map {
-                    Service(it.getLong("service_id"), it.getString("name_ar"), it.getDouble("sell_rate"), it.getInt("min_qty"),
-                        it.getInt("max_qty"), it.getString("platform"), it.getBoolean("refill"))
-                }
-            message = null
+            val result = repository.getServices()
+            services = result.getOrNull()
+            message = result.exceptionOrNull()?.message
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -201,48 +169,93 @@ private fun NewOrder(onDone: () -> Unit) {
 
     val qty = qtyText.toIntOrNull()
     val s = selected
-    val valid = s != null && qty != null && qty in s.min..s.max && link.trim().length >= 3
+    val valid = s != null && qty != null && qty in s.minQuantity..s.maxQuantity && link.trim().length >= 3
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 platforms.forEach { (key, label) ->
-                    FilterChip(selected = platform == key, enabled = !busy, onClick = { platform = key; selected = null; query = ""; message = null }, label = { Text(label) },
+                    FilterChip(
+                        selected = platform == key,
+                        enabled = !busy,
+                        onClick = { 
+                            platform = key
+                            selected = null
+                            query = ""
+                            message = null
+                        },
+                        label = { Text(label) },
                         leadingIcon = {
                             val look = platformLook(key)
-                            Icon(look.icon, contentDescription = null, tint = look.color, modifier = Modifier.size(18.dp))
-                        })
+                            Icon(
+                                look.icon,
+                                contentDescription = null,
+                                tint = look.color,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    )
                 }
             }
         }
+        
         if (s == null) {
             item {
-                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true,
+                OutlinedTextField(
+                    query,
+                    { query = it },
+                    Modifier.fillMaxWidth(),
+                    singleLine = true,
                     label = { Text("بحث سريع: نوع الخدمة أو المنصة أو الرقم") },
-                    trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("مسح") } })
+                    trailingIcon = { 
+                        if (query.isNotEmpty()) 
+                            TextButton(onClick = { query = "" }) { Text("مسح") }
+                    }
+                )
             }
-            // البحث يشمل كل المنصات، وبدونه تظهر باقات المنصة المختارة
+            // Search includes all platforms; without search, only the selected platform is shown
             val words = normalize(query).split(' ').filter { it.isNotBlank() }
             val list = services?.filter { x ->
                 if (words.isEmpty()) x.platform == platform
                 else normalize(x.name).let { n -> words.all { it in n } }
             }
+            
             if (list == null) {
                 item {
-                    if (message == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
-                    else TextButton(onClick = { message = null; reload++ }) { Text("إعادة المحاولة") }
+                    if (message == null) 
+                        LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
+                    else 
+                        TextButton(onClick = { message = null; reload++ }) { Text("إعادة المحاولة") }
                 }
             } else if (list.isEmpty()) {
-                item { Text(if (words.isEmpty()) "لا توجد باقات لهذه المنصة حالياً" else "لا توجد نتائج، جرّب كلمة أخرى") }
+                item { 
+                    Text(if (words.isEmpty()) "لا توجد باقات لهذه المنصة حالياً" else "لا توجد نتائج، جرّب كلمة أخرى")
+                }
             } else {
-                items(list, key = { it.id }) { x ->
-                    Card(onClick = { selected = x }, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                items(list, key = { it.serviceId }) { x ->
+                    Card(
+                        onClick = { selected = x },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             ServiceIcon(x.name)
                             Column(Modifier.weight(1f)) {
                                 Text(x.name, fontWeight = FontWeight.Bold)
                                 Text("${money(x.rate)} لكل 1000", color = Gold)
-                                Text("الحد ${x.min} إلى ${x.max}", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "الحد ${x.minQuantity} إلى ${x.maxQuantity}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                                 Badge(x.refill)
                             }
                         }
@@ -255,35 +268,73 @@ private fun NewOrder(onDone: () -> Unit) {
                     ServiceIcon(s.name)
                     Text(s.name, fontWeight = FontWeight.Bold)
                     Badge(s.refill)
-                    TextButton(enabled = !busy, onClick = { selected = null }) { Text("تغيير الباقة", color = Gold) }
-                    OutlinedTextField(link, { link = it.trim() }, Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
-                        label = { Text("رابط الحساب أو المنشور") })
-                    OutlinedTextField(qtyText, { v -> qtyText = v.filter(Char::isDigit).take(9) }, Modifier.fillMaxWidth(),
-                        enabled = !busy, singleLine = true, label = { Text("الكمية (${s.min} إلى ${s.max})") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-                    val cost = if (qty == null) 0.0 else kotlin.math.ceil(qty * s.rate * 10 - 1e-6) / 10000
-                    Text("السعر: ${money(cost)}", style = MaterialTheme.typography.titleLarge, color = Gold)
+                    TextButton(enabled = !busy, onClick = { selected = null }) { 
+                        Text("تغيير الباقة", color = Gold)
+                    }
+                    OutlinedTextField(
+                        link,
+                        { link = it.trim() },
+                        Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        singleLine = true,
+                        label = { Text("رابط الحساب أو المنشور") }
+                    )
+                    OutlinedTextField(
+                        qtyText,
+                        { v -> qtyText = v.filter(Char::isDigit).take(9) },
+                        Modifier.fillMaxWidth(),
+                        enabled = !busy,
+                        singleLine = true,
+                        label = { Text("الكمية (${s.minQuantity} إلى ${s.maxQuantity})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                    val cost = if (qty == null) 0.0 else 
+                        kotlin.math.ceil(qty * s.rate * 10 - 1e-6) / 10000
+                    Text(
+                        "السعر: ${money(cost)}",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Gold
+                    )
                     Button(
                         enabled = valid && !busy,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Gold,
+                            contentColor = Color.Black
+                        ),
                         onClick = {
                             busy = true
                             message = null
                             scope.launch {
                                 try {
-                                    val (code, text) = call(
-                                        "/functions/v1/smm-create-order",
-                                        JSONObject().put("service_id", s.id).put("link", link).put("quantity", qty).put("request_id", requestId)
+                                    val result = repository.createOrder(
+                                        serviceId = s.serviceId,
+                                        link = link,
+                                        quantity = qty!!,
+                                        requestId = requestId
                                     )
-                                    if (code == 200) onDone()
-                                    else {
-                                        requestId = UUID.randomUUID().toString().takeIf { code == 400 } ?: requestId
-                                        message = when (runCatching { JSONObject(text).optString("error") }.getOrNull()) {
-                                            "insufficient_balance" -> "رصيدك غير كافٍ، اشحن المحفظة ثم أعد المحاولة"
-                                            "invalid_quantity" -> "الكمية خارج الحدود المسموحة"
-                                            "order_rejected" -> "تعذر تنفيذ الطلب وأُعيد الرصيد، تحقق من الرابط"
-                                            "service_unavailable" -> "هذه الباقة غير متاحة حالياً"
+                                    
+                                    if (result.isSuccess) {
+                                        onDone()
+                                    } else {
+                                        // Only generate new request ID for 400 errors to allow retries
+                                        val error = result.exceptionOrNull()
+                                        val errorMessage = error?.message ?: ""
+                                        requestId = if (errorMessage.contains("400")) {
+                                            repository.newRequestId()
+                                        } else {
+                                            requestId
+                                        }
+                                        
+                                        message = when {
+                                            errorMessage.contains("insufficient_balance") ->
+                                                "رصيدك غير كافٍ، اشحن المحفظة ثم أعد المحاولة"
+                                            errorMessage.contains("invalid_quantity") ->
+                                                "الكمية خارج الحدود المسموحة"
+                                            errorMessage.contains("order_rejected") ->
+                                                "تعذر تنفيذ الطلب وأُعيد الرصيد، تحقق من الرابط"
+                                            errorMessage.contains("service_unavailable") ->
+                                                "هذه الباقة غير متاحة حالياً"
                                             else -> "تعذر إرسال الطلب، راجع تبويب طلباتي"
                                         }
                                     }
@@ -303,30 +354,34 @@ private fun NewOrder(onDone: () -> Unit) {
     }
 }
 
+/** Order History Screen */
 @Composable
-private fun History() {
-    var orders by remember { mutableStateOf<List<Order>?>(null) }
+private fun History(repository: SmmRepositoryImpl) {
+    var orders by remember { mutableStateOf<List<SmmOrder>?>(null) }
     var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
-        while (true) {
-            try {
-                orders = rows("/rest/v1/smm_orders?select=id,service_name,quantity,total_cost,status,remains&order=created_at.desc&limit=100")
-                    .map {
-                        Order(it.getString("id"), it.getString("service_name"), it.getInt("quantity"), it.getDouble("total_cost"),
-                            it.getString("status"), if (it.isNull("remains")) null else it.getLong("remains"))
-                    }
-                failed = false
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed = true
+        scope.launch {
+            while (true) {
+                try {
+                    val result = repository.getOrders(limit = 100)
+                    orders = result.getOrNull()
+                    failed = result.isFailure
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed = true
+                }
+                delay(30_000)
             }
-            delay(30_000)
         }
     }
 
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         if (failed) item { Text("تعذر تحديث السجل، ستُعاد المحاولة تلقائياً") }
         val list = orders
         if (list == null) {
@@ -336,13 +391,19 @@ private fun History() {
         } else {
             items(list, key = { it.id }) { o ->
                 Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ServiceIcon(o.name)
+                    Row(
+                        Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ServiceIcon(o.serviceName)
                         Column(Modifier.weight(1f)) {
-                            Text(o.name, fontWeight = FontWeight.Bold)
-                            Text("الكمية ${o.qty}، السعر ${money(o.cost)}")
+                            Text(o.serviceName, fontWeight = FontWeight.Bold)
+                            Text("الكمية ${o.quantity}، السعر ${money(o.totalCost)}")
                             Text(statusText(o.status), color = Gold)
-                            o.remains?.let { if (o.status == "in_progress") Text("المتبقي $it") }
+                            o.remains?.let { 
+                                if (o.status == "in_progress") Text("المتبقي $it")
+                            }
                         }
                     }
                 }
