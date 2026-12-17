@@ -206,7 +206,7 @@ fun TelnyxAddNumberDialog(onDismiss: () -> Unit, onPurchased: (String) -> Unit) 
                 }
                 if (filter == "US"|| filter == "CA") {
                     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("" to tr("الكل"), "local" to tr("محلي Local"), "toll_free" to tr("رقم موحّد (800/888)")).forEach { (tCode, tLabel) ->
+                        listOf("" to tr("الكل"), "local" to tr("محلي"), "toll_free" to tr("رقم موحّد (800/888)")).forEach { (tCode, tLabel) ->
                             FilterChip(selected = numType == tCode, onClick = { numType = tCode }, label = { Text(tLabel) })
                         }
                     }
@@ -267,7 +267,7 @@ fun TelnyxAdminCard() {
     fun loadAll() { scope.launch { runCatching { TelnyxClient.getOffer() }.onSuccess { en = it.enabled; pr = if (it.monthlyPrice > 0.0) formatAmount(it.monthlyPrice) else "10"; rate = formatAmount(it.voiceRatePerMin); markup = formatAmount(it.markupPercent) }.onFailure { msg = ErrorMapper.toUserMessage(it); err = true }; runCatching { TelnyxClient.adminOverview() }.onSuccess { ov = it } } }
     LaunchedEffect(Unit) { loadAll() }
     NOCard {
-        Text(tr("إدارة أرقام الأعمال السحابية (Number One)"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+        Text(tr("إدارة أرقام الأعمال السحابية"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) { Text(tr("تفعيل البيع للعملاء"), Modifier.weight(1f)); Switch(checked = en, onCheckedChange = { en = it }) }
         OutlinedTextField(value = markup, onValueChange = { markup = normalizeDigits(it).replace('،', '.').replace(',', '.'); msg = null }, label = { Text(tr("نسبة الربح المئوية على أسعار المزود (%)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = rate, onValueChange = { rate = normalizeDigits(it).replace('،', '.').replace(',', '.'); msg = null }, label = { Text(tr("سعر الدقيقة الصوتية (USDT)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
