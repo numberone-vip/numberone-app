@@ -1,5 +1,6 @@
 package com.numberone.numberone.presentation.smm
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -7,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.numberone.numberone.data.remote.SmmDataSource
 import com.numberone.numberone.data.repository.SmmRepositoryImpl
 import com.numberone.numberone.domain.model.SmmOrder
 import com.numberone.numberone.domain.model.SmmService
@@ -88,7 +91,7 @@ private fun normalize(t: String) = t.trim().lowercase()
 
 /** Refill badge component */
 @Composable
-private fun Badge(refill: Boolean) {
+private fun RefillBadge(refill: Boolean) {
     val color = if (refill) Color(0xFF22C55E) else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(
         shape = RoundedCornerShape(50),
@@ -120,9 +123,9 @@ private fun statusText(s: String) = when (s) {
 /** Main SMM Screen */
 @Composable
 fun SmmScreen(onBack: () -> Unit) {
-    val repository = remember { SmmRepositoryImpl() }
+    val repository = remember { SmmRepositoryImpl(SmmDataSource()) }
     var tab by remember { mutableIntStateOf(0) }
-    
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.systemBarsPadding().imePadding()) {
@@ -157,7 +160,7 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
     LaunchedEffect(reload) {
         services = null
         try {
-            val result = repository.getServices()
+            val result = repository.getServices(null)
             services = result.getOrNull()
             message = result.exceptionOrNull()?.message
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -184,7 +187,7 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                     FilterChip(
                         selected = platform == key,
                         enabled = !busy,
-                        onClick = { 
+                        onClick = {
                             platform = key
                             selected = null
                             query = ""
@@ -204,7 +207,7 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                 }
             }
         }
-        
+
         if (s == null) {
             item {
                 OutlinedTextField(
@@ -213,8 +216,8 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                     Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text("بحث سريع: نوع الخدمة أو المنصة أو الرقم") },
-                    trailingIcon = { 
-                        if (query.isNotEmpty()) 
+                    trailingIcon = {
+                        if (query.isNotEmpty())
                             TextButton(onClick = { query = "" }) { Text("مسح") }
                     }
                 )
@@ -225,16 +228,16 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                 if (words.isEmpty()) x.platform == platform
                 else normalize(x.name).let { n -> words.all { it in n } }
             }
-            
+
             if (list == null) {
                 item {
-                    if (message == null) 
+                    if (message == null)
                         LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold)
-                    else 
+                    else
                         TextButton(onClick = { message = null; reload++ }) { Text("إعادة المحاولة") }
                 }
             } else if (list.isEmpty()) {
-                item { 
+                item {
                     Text(if (words.isEmpty()) "لا توجد باقات لهذه المنصة حالياً" else "لا توجد نتائج، جرّب كلمة أخرى")
                 }
             } else {
@@ -256,7 +259,7 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                                     "الحد ${x.minQuantity} إلى ${x.maxQuantity}",
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                Badge(x.refill)
+                                RefillBadge(x.refill)
                             }
                         }
                     }
@@ -267,8 +270,8 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ServiceIcon(s.name)
                     Text(s.name, fontWeight = FontWeight.Bold)
-                    Badge(s.refill)
-                    TextButton(enabled = !busy, onClick = { selected = null }) { 
+                    RefillBadge(s.refill)
+                    TextButton(enabled = !busy, onClick = { selected = null }) {
                         Text("تغيير الباقة", color = Gold)
                     }
                     OutlinedTextField(
@@ -288,8 +291,8 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                         label = { Text("الكمية (${s.minQuantity} إلى ${s.maxQuantity})") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
-                    val cost = if (qty == null) 0.0 else 
-                        kotlin.math.ceil(qty * s.rate * 10 - 1e-6) / 10000
+                    val cost = if (qty == null) 0.0
+                        else kotlin.math.ceil(qty * s.rate * 10 - 1e-6) / 10000
                     Text(
                         "السعر: ${money(cost)}",
                         style = MaterialTheme.typography.titleLarge,
@@ -313,19 +316,18 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                                         quantity = qty!!,
                                         requestId = requestId
                                     )
-                                    
+
                                     if (result.isSuccess) {
                                         onDone()
                                     } else {
                                         // Only generate new request ID for 400 errors to allow retries
-                                        val error = result.exceptionOrNull()
-                                        val errorMessage = error?.message ?: ""
+                                        val errorMessage = result.exceptionOrNull()?.message ?: ""
                                         requestId = if (errorMessage.contains("400")) {
                                             repository.newRequestId()
                                         } else {
                                             requestId
                                         }
-                                        
+
                                         message = when {
                                             errorMessage.contains("insufficient_balance") ->
                                                 "رصيدك غير كافٍ، اشحن المحفظة ثم أعد المحاولة"
@@ -401,7 +403,7 @@ private fun History(repository: SmmRepositoryImpl) {
                             Text(o.serviceName, fontWeight = FontWeight.Bold)
                             Text("الكمية ${o.quantity}، السعر ${money(o.totalCost)}")
                             Text(statusText(o.status), color = Gold)
-                            o.remains?.let { 
+                            o.remains?.let {
                                 if (o.status == "in_progress") Text("المتبقي $it")
                             }
                         }
