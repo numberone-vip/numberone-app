@@ -1,4 +1,5 @@
 package com.numberone.numberone.data.remote
+import io.github.jan.supabase.postgrest.postgrest
 
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.domain.model.SmmOrder
