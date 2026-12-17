@@ -47,7 +47,7 @@ class SupabaseWalletDataSource : WalletDataSource {
         val created = supabase.postgrest.rpcDecode<List<CreateDepositResult>>(
             "wallet_create_deposit_request_v2",
             buildJsonObject { put("p_amount", request.amount) }
-        ).first()
+        ).firstOrNull() ?: throw IllegalStateException("No deposit request created")
         return getMyTopUpRequests(userId).firstOrNull { it.id == created.requestId }
             ?: WalletTopUp(id = created.requestId, requestedAmount = created.amountToSend)
     }
@@ -89,7 +89,8 @@ class SupabaseWalletDataSource : WalletDataSource {
         // create_order has no period parameter in the database, so an annual order would be priced
         // and recorded as monthly. Annual manual orders are refused until the server supports them.
         require(months == 1) { tr("الاشتراك السنوي اليدوي غير متاح حالياً. استخدم الدفع من الرصيد.") }
-        return supabase.postgrest.rpcDecode<List<PaymentOrderCreation>>("create_order", buildJsonObject { put("p_service_id", serviceId) }).single()
+        val list = supabase.postgrest.rpcDecode<List<PaymentOrderCreation>>("create_order", buildJsonObject { put("p_service_id", serviceId) })
+        return list.singleOrNull() ?: throw IllegalStateException("Expected exactly one order to be created")
     }
 
     override suspend fun uploadReceipt(orderId: String, bytes: ByteArray, mimeType: String, extension: String): String {
@@ -119,7 +120,8 @@ class SupabaseWalletDataSource : WalletDataSource {
     override suspend fun purchaseServiceWithWalletMonths(serviceId: String, requestId: String, months: Int): WalletOrderResult {
         // The database prices only monthly and yearly. Any other value would be charged as monthly.
         require(months == 1 || months == 12) { tr("مدة الاشتراك غير مدعومة") }
-        return supabase.postgrest.rpcDecode<List<WalletOrderResult>>("create_wallet_order", buildJsonObject { put("p_service_id", serviceId); put("p_request_id", requestId); if (months >= 12) put("p_period", "yearly") }).single()
+        val list = supabase.postgrest.rpcDecode<List<WalletOrderResult>>("create_wallet_order", buildJsonObject { put("p_service_id", serviceId); put("p_request_id", requestId); if (months >= 12) put("p_period", "yearly") })
+        return list.singleOrNull() ?: throw IllegalStateException("Expected exactly one wallet order to be created")
     }
 
 
