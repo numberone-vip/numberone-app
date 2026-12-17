@@ -1,4 +1,5 @@
 package com.numberone.numberone.data.repository
+import javax.inject.Inject
 
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.error.ErrorMapper
