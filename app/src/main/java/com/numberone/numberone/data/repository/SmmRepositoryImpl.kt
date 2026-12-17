@@ -1,5 +1,4 @@
 package com.numberone.numberone.data.repository
-import javax.inject.Inject
 
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.error.ErrorMapper
@@ -10,14 +9,13 @@ import com.numberone.numberone.domain.model.SmmService
 import com.numberone.numberone.domain.repository.SmmRepository
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
-import javax.inject.Inject
 
 /**
  * Repository implementation for SMM operations.
  * Handles errors and provides a clean Result-based API.
- * The gateway is injected by Hilt (bind SmmGateway to SmmDataSource in a module).
+ * The gateway is passed in through the constructor.
  */
-class SmmRepositoryImpl @Inject constructor(
+class SmmRepositoryImpl(
     private val gateway: SmmGateway,
 ) : SmmRepository {
 
