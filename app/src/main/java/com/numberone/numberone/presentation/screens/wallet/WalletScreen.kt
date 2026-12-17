@@ -425,7 +425,7 @@ private fun BinanceSection(vm: AppViewModel) {
     if (address != null && liveCfg.binanceNetwork != null) {
         DepositInfoCard(
             coin = "USDT",
-            network = liveCfg.binanceNetwork,
+            network = liveCfg.binanceNetwork ?: "",
             address = address,
             networkWarning = liveCfg.networkWarning,
             minDeposit = liveCfg.minDeposit
@@ -529,12 +529,12 @@ private fun DepositInfoCard(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        tr("عنوان الإيداع - {0}", coin),
+                        tr("عنوان الإيداع - {0}").replace("{0}", coin.toString()),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        tr("الشبكة: {0}", network),
+                        tr("الشبكة: {0}").replace("{0}", network.toString()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -600,7 +600,7 @@ private fun DepositInfoCard(
             // Min deposit info
             minDeposit?.let { min ->
                 Text(
-                    tr("الحد الأدنى للإيداع: {0} {1}", "%.2f".format(min), coin),
+                    tr("الحد الأدنى للإيداع: {0} {1}").replace("{0}", "%.2f".format(min.toString()), coin),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
