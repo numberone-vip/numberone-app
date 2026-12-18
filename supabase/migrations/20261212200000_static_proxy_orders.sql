@@ -67,7 +67,7 @@ create policy "static_proxy_orders_select_own"
   to authenticated
   using (auth.uid() = user_id);
 
--- 4) Atomic wallet operations. Assumes public.wallets(user_id uuid pk, balance_usdt numeric).
+-- 4) Atomic wallet operations. Assumes public.wallets(user_id uuid pk, balance numeric).
 create or replace function public.debit_wallet(p_user uuid, p_amount numeric)
 returns numeric
 language plpgsql
@@ -78,10 +78,10 @@ declare
   new_balance numeric;
 begin
   update public.wallets
-     set balance_usdt = balance_usdt - p_amount
+     set balance = balance - p_amount
    where user_id = p_user
-     and balance_usdt >= p_amount
-  returning balance_usdt into new_balance;
+     and balance >= p_amount
+  returning balance into new_balance;
 
   if not found then
     raise exception 'INSUFFICIENT_BALANCE' using errcode = 'P0001';
@@ -100,9 +100,9 @@ declare
   new_balance numeric;
 begin
   update public.wallets
-     set balance_usdt = balance_usdt + p_amount
+     set balance = balance + p_amount
    where user_id = p_user
-  returning balance_usdt into new_balance;
+  returning balance into new_balance;
 
   if not found then
     raise exception 'WALLET_NOT_FOUND' using errcode = 'P0002';

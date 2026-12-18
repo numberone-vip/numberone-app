@@ -126,7 +126,7 @@ Deno.serve(async (req: Request) => {
       .order("created_at", { ascending: false });
     if (listErr) return fail("DB_ERROR", "Could not load your proxies", 500);
 
-    const { data: wallet } = await admin.from("wallets").select("balance_usdt").eq("user_id", userId).maybeSingle();
+    const { data: wallet } = await admin.from("wallets").select("balance").eq("user_id", userId).maybeSingle();
 
     return json({
       ok: true,
@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
       periods: PERIODS,
       prices,
       active: active ?? [],
-      balance_usdt: Number(wallet?.balance_usdt ?? 0),
+      balance_usdt: Number(wallet?.balance ?? 0),
     });
   }
 
