@@ -28,9 +28,14 @@ serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const telnyxApiKey = Deno.env.get("TELNYX_API_KEY") ?? "";
+    const smsPrice = Number(Deno.env.get("TELNYX_SMS_PRICE") ?? "0.05");
 
     if (!telnyxApiKey) {
       return jsonResponse({ error: "TELNYX_API_KEY not configured" }, 500);
+    }
+
+    if (!Number.isFinite(smsPrice) || smsPrice <= 0) {
+      return jsonResponse({ error: "Invalid TELNYX_SMS_PRICE" }, 500);
     }
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -52,9 +57,34 @@ serve(async (req) => {
 
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // TODO: Verify `from` belongs to user.id in your numbers table and debit wallets.balance atomically before sending.
-    void admin;
+    // 1) Verify sender number ownership
+    const { data: ownedNumber, error: numErr } = await admin
+      .from("telnyx_numbers")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("phone_number", from)
+      .maybeSingle();
 
+    if (numErr) {
+      return jsonResponse({ error: "Number ownership check failed" }, 500);
+    }
+    if (!ownedNumber) {
+      return jsonResponse({ error: "Forbidden sender number" }, 403);
+    }
+
+    // 2) Atomic debit from wallets.balance
+    const { data: newBalanceAfterDebit, error: debitErr } = await admin.rpc("debit_wallet", {
+      p_user: user.id,
+      p_amount: smsPrice,
+    });
+
+    if (debitErr) {
+      const msg = debitErr.message || "Debit failed";
+      const status = msg.includes("INSUFFICIENT_BALANCE") ? 402 : 409;
+      return jsonResponse({ error: msg }, status);
+    }
+
+    // 3) Send SMS via Telnyx
     const telnyxRes = await fetch("https://api.telnyx.com/v2/messages", {
       method: "POST",
       headers: {
@@ -65,14 +95,28 @@ serve(async (req) => {
     });
 
     const telnyxData = await telnyxRes.json().catch(() => ({}));
+
     if (!telnyxRes.ok) {
+      // 4) Refund on Telnyx failure
+      await admin.rpc("credit_wallet", {
+        p_user: user.id,
+        p_amount: smsPrice,
+      });
+
       return jsonResponse(
         { error: "Telnyx API error", detail: telnyxData },
         telnyxRes.status >= 400 && telnyxRes.status < 600 ? telnyxRes.status : 502,
       );
     }
 
-    return jsonResponse({ ok: true, data: telnyxData }, 200);
+    return jsonResponse(
+      {
+        ok: true,
+        balance_after: newBalanceAfterDebit,
+        data: telnyxData,
+      },
+      200,
+    );
   } catch (err) {
     return jsonResponse(
       { error: err instanceof Error ? err.message : "Unexpected error" },

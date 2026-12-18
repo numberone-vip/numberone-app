@@ -3,8 +3,15 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "content-type, x-webhook-secret, authorization",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-webhook-secret",
 };
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -12,39 +19,44 @@ serve(async (req) => {
   }
 
   try {
-    const expectedSecret = Deno.env.get("FIVESIM_WEBHOOK_SECRET") ?? "";
-    const urlSecret = new URL(req.url).searchParams.get("token") ?? "";
-    const headerSecret = req.headers.get("x-webhook-secret") ?? "";
+    const webhookSecret =
+      Deno.env.get("FIVE_SIM_WEBHOOK_SECRET") ?? Deno.env.get("CRON_SECRET") ?? "";
+    const providedSecret = req.headers.get("x-webhook-secret") ?? "";
 
-    if (!expectedSecret || (headerSecret !== expectedSecret && urlSecret !== expectedSecret)) {
-      return new Response(JSON.stringify({ error: "Unauthorized webhook" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (!webhookSecret || providedSecret !== webhookSecret) {
+      return jsonResponse({ error: "Forbidden" }, 403);
     }
 
-    const payload = await req.json().catch(() => null);
-    if (!payload || typeof payload !== "object") {
-      return new Response(JSON.stringify({ error: "Invalid JSON payload" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const body = await req.json().catch(() => null);
+    const activationId =
+      typeof body?.activation_id === "string"
+        ? body.activation_id.trim()
+        : typeof body?.id === "string" || typeof body?.id === "number"
+        ? String(body.id).trim()
+        : "";
+    const status = typeof body?.status === "string" ? body.status.trim().toUpperCase() : "";
+    const smsCode = typeof body?.sms_code === "string" ? body.sms_code.trim() : "";
+
+    if (!activationId || !status) {
+      return jsonResponse({ error: "Missing activation_id or status" }, 400);
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const admin = createClient(supabaseUrl, serviceKey);
+
+    // TODO: Persist deduplication key (activation_id, status, sms_code) in an idempotency table
+    // and update virtual number activation state inside a transaction.
     void admin;
 
-    // TODO: Deduplicate by (activation_id, sms_code/status) and update activation state.
-    return new Response(
-      JSON.stringify({ error: "five-sim-push logic pending restoration" }),
-      { status: 501, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    return jsonResponse(
+      { error: "five-sim-push idempotency table pending configuration" },
+      501,
     );
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : "Unexpected error" }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    return jsonResponse(
+      { error: err instanceof Error ? err.message : "Unexpected error" },
+      500,
     );
   }
 });
