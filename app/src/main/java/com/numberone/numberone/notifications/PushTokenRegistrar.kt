@@ -34,7 +34,7 @@ object PushTokenRegistrar {
     suspend fun registerCurrent(context: Context) {
         try {
             if (FirebaseApp.getApps(context).isEmpty()) {
-                AppBlackBox.record("PUSH_REG_ERR", "firebase_not_initialized", "no FirebaseApp instance (google-services.json / init)")
+                if (shouldRecordNotInit(context)) { AppBlackBox.record("PUSH_REG_ERR", "firebase_not_initialized", "no FirebaseApp instance (google-services.json / init)") }
                 return
             }
             val fresh = fetchToken()
@@ -120,6 +120,16 @@ object PushTokenRegistrar {
                 if (continuation.isActive) continuation.resume(null)
             }
         }
+    }
+
+    private fun shouldRecordNotInit(context: android.content.Context): Boolean {
+        val prefs = context.getSharedPreferences("push_registrar_guards", android.content.Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val last = prefs.getLong("last_not_init_ts", 0L)
+        val cooldownMs = 6L * 60L * 60L * 1000L
+        if (now - last < cooldownMs) return false
+        prefs.edit().putLong("last_not_init_ts", now).apply()
+        return true
     }
 }
 
