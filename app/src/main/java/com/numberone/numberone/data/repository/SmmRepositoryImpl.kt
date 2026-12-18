@@ -56,4 +56,16 @@ class SmmRepositoryImpl(
     private companion object {
         const val TAG = "SmmRepository"
     }
+
+    override suspend fun refundOrder(
+        orderId: String,
+        status: String,
+        amount: Double,
+    ): Result<Boolean> = runCatching {
+        gateway.refundOrder(
+            orderId = orderId,
+            status = status,
+            amount = amount,
+        )
+    }
 }
