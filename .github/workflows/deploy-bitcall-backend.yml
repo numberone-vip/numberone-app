@@ -116,3 +116,6 @@ jobs:
           supabase functions deploy --yes notify-admin-telegram
           supabase functions deploy --yes telnyx-order
           supabase functions deploy --yes telnyx-number-features
+          supabase functions deploy --yes verify-binance-deposit
+          supabase functions deploy --yes telnyx-send-sms
+          supabase functions deploy --yes five-sim-push
