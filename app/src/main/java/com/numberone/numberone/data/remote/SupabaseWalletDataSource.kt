@@ -45,8 +45,8 @@ class SupabaseWalletDataSource : WalletDataSource {
     override suspend fun createTopUpRequest(userId: String, request: CreateWalletTopUp): WalletTopUp {
         // v2 returns the unique amount the user must send (e.g. 15.0437), used for automatic matching.
         val created = supabase.postgrest.rpcDecode<List<CreateDepositResult>>(
-            "wallet_create_deposit_request_v2",
-            buildJsonObject { put("p_amount", request.amount) }
+            "wallet_create_deposit_request_v3",
+            buildJsonObject { put("p_amount", request.amount); put("p_network", request.network) }
         ).firstOrNull() ?: throw IllegalStateException("No deposit request created")
         return getMyTopUpRequests(userId).firstOrNull { it.id == created.requestId }
             ?: WalletTopUp(id = created.requestId, requestedAmount = created.amountToSend)
@@ -146,6 +146,7 @@ class SupabaseWalletDataSource : WalletDataSource {
      */
     @Serializable data class LiveDepositConfig(
         val usdtAddress: String? = null,
+        val binanceAddresses: Map<String, String> = emptyMap(),
         val binanceNetwork: String? = null,
         val minDeposit: Double? = null,
         val networkWarning: String? = null,
@@ -157,6 +158,7 @@ class SupabaseWalletDataSource : WalletDataSource {
     suspend fun getLiveDepositConfig(): LiveDepositConfig = runCatching {
         @Serializable data class PaymentConfigResponse(
             @SerialName("binance_wallet_address") val binanceWalletAddress: String? = null,
+            @SerialName("binance_addresses") val binanceAddresses: Map<String, String>? = null,
             @SerialName("binance_network") val binanceNetwork: String? = null,
             @SerialName("min_deposit") val minDeposit: Double? = null,
             @SerialName("network_warning") val networkWarning: String? = null,
@@ -170,6 +172,7 @@ class SupabaseWalletDataSource : WalletDataSource {
         
         LiveDepositConfig(
             usdtAddress = config.binanceWalletAddress?.trim()?.takeIf { it.isNotBlank() },
+                binanceAddresses = config.binanceAddresses?.filterValues { it.isNotBlank() }?.mapValues { it.value.trim() } ?: emptyMap(),
             binanceNetwork = config.binanceNetwork?.trim()?.takeIf { it.isNotBlank() } ?: "BEP20 (BSC)",
             minDeposit = config.minDeposit?.coerceAtLeast(0.0),
             networkWarning = config.networkWarning?.takeIf { it.isNotBlank() } ?: "الشبكة المتاحة للإيداع حالياً: BEP20 (BSC). أي شبكة أخرى ستؤدي لفقدان الأموال.",

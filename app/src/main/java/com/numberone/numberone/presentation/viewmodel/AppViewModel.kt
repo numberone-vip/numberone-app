@@ -226,7 +226,7 @@ class AppViewModel : ViewModel() {
             error = tr("أدخل مبلغاً صحيحاً، بحد أقصى 100000 USDT"); return
         }
         run {
-            val req = AppContainer.walletRepository.createTopUpRequest(com.numberone.numberone.domain.model.CreateWalletTopUp(value)).getOrThrow()
+            val req = AppContainer.walletRepository.createTopUpRequest(com.numberone.numberone.domain.model.CreateWalletTopUp(amount = value, network = depositNetwork)).getOrThrow()
             selectedDeposit = req.id
             deposits = AppContainer.walletRepository.getMyTopUpRequests().getOrThrow()
             message = tr("أرسل المبلغ بالضبط كما يظهر، عبر شبكة BEP20، ثم اضغط «تحقق من الإيداع».")

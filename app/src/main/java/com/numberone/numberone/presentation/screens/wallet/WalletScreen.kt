@@ -374,12 +374,31 @@ private fun BinanceSection(vm: AppViewModel) {
     val selected = vm.deposits.firstOrNull { it.id == vm.selectedDeposit && isFreshOpen(it) }
     var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.SupabaseWalletDataSource.LiveDepositConfig()) }
     LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.SupabaseWalletDataSource().getLiveDepositConfig() }
-    val address = liveCfg.usdtAddress ?: vm.pendingOrder?.walletAddress?.takeIf { it.isNotBlank() }
+    val selectedNet = selected?.network?.takeIf { it.isNotBlank() } ?: vm.depositNetwork
+    val activeAddress = liveCfg.binanceAddresses[selectedNet]?.takeIf { it.isNotBlank() }
+        ?: (if (selectedNet == "BEP20") liveCfg.usdtAddress else null)
+        ?: vm.pendingOrder?.walletAddress?.takeIf { it.isNotBlank() }
+    val networkLabel = when (selectedNet) {
+        "TRC20" -> "TRC20 (TRON)"
+        "ERC20" -> "ERC20 (Ethereum)"
+        "POLYGON" -> "POLYGON"
+        else -> "BEP20 (BSC)"
+    }
 
     GlassCard {
         DepositProgress(current = if (selected == null) 1 else 2)
         SectionTitle(tr("كم تريد إضافته؟"), tr("اختر مبلغاً أو أدخل مبلغاً آخر"))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                listOf("BEP20", "TRC20", "ERC20", "POLYGON").forEach { net ->
+                    ChoicePill(
+                        text = net,
+                        selected = vm.depositNetwork == net,
+                        onClick = { vm.setDepositNetwork(net) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             listOf("10", "25", "50", "100").forEach { preset ->
                 ChoicePill(
                     text = preset,
@@ -422,11 +441,11 @@ private fun BinanceSection(vm: AppViewModel) {
     }
 
     // Auto-fetched deposit info card (always visible)
-    if (address != null && liveCfg.binanceNetwork != null) {
+    if (activeAddress != null) {
         DepositInfoCard(
             coin = "USDT",
-            network = liveCfg.binanceNetwork ?: "",
-            address = address,
+            network = networkLabel,
+            address = activeAddress,
             networkWarning = liveCfg.networkWarning,
             minDeposit = liveCfg.minDeposit
         )
@@ -437,11 +456,11 @@ private fun BinanceSection(vm: AppViewModel) {
             amount = exactUsdt(selected.requestedAmount),
             netAmount = exactUsdt((selected.requestedAmount - DEPOSIT_FEE_USDT).coerceAtLeast(0.0)),
             status = selected.status,
-            address = address,
+            address = activeAddress,
             loading = vm.loading,
             onCheck = { if (ActionGuard.allow("checkDeposit")) vm.checkDeposit() },
             expiresAt = depositExpiry(selected.createdAt),
-            network = liveCfg.binanceNetwork ?: "BEP20 (BSC)",
+            network = networkLabel,
             networkWarning = liveCfg.networkWarning
         )
         OutlinedButton(
