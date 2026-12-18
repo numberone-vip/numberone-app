@@ -14,7 +14,7 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "Missing GEMINI_API_KEY in Secrets" }), { status: 500 });
     }
 
-    const geminiUrl = `https://googleapis.com{apiKey}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
     const res = await fetch(geminiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

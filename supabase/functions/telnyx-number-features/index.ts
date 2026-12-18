@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     if (telnyxKey && numRow?.provider_number_id) {
       const pid = numRow.provider_number_id;
       if (feature === "forwarding") {
-        await fetch(`https://api.https://telnyx.com{pid}/voice`, {
+        await fetch(`https://api.telnyx.com/v2/phone_numbers/${encodeURIComponent(pid)}/voice`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${telnyxKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
           }),
         }).catch(() => {});
       } else if (feature === "cnam") {
-        await fetch(`https://api.https://telnyx.com{pid}/voice`, {
+        await fetch(`https://api.telnyx.com/v2/phone_numbers/${encodeURIComponent(pid)}/voice`, {
           method: "PATCH",
           headers: { Authorization: `Bearer ${telnyxKey}`, "Content-Type": "application/json" },
           body: JSON.stringify({
