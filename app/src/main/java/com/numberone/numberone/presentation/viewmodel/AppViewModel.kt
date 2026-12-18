@@ -220,6 +220,13 @@ class AppViewModel : ViewModel() {
 
     fun loadStore() { runRead { services = AppContainer.walletRepository.getServices().getOrThrow() } }
 
+        var depositNetwork by mutableStateOf("BEP20")
+        private set
+
+    fun setDepositNetwork(value: String) {
+        depositNetwork = value
+    }
+
     fun topUp() {
         val value = amount.trim().toDoubleOrNull()
         if (value == null || !value.isFinite() || value <= 0 || value > 100000) {
