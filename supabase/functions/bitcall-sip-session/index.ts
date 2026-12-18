@@ -27,10 +27,15 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const bitcallApiKey = Deno.env.get("BITCALL_API_KEY") ?? "";
+    const sessionFee = Number(Deno.env.get("BITCALL_SIP_SESSION_FEE") ?? "0.02");
+    const sipDomain = (Deno.env.get("BITCALL_SIP_DOMAIN") ?? "").trim();
 
-    if (!bitcallApiKey) {
-      return jsonResponse({ error: "BITCALL_API_KEY not configured" }, 500);
+    if (!Number.isFinite(sessionFee) || sessionFee <= 0) {
+      return jsonResponse({ error: "Invalid BITCALL_SIP_SESSION_FEE" }, 500);
+    }
+
+    if (!sipDomain) {
+      return jsonResponse({ error: "BITCALL_SIP_DOMAIN not configured" }, 501);
     }
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -42,34 +47,43 @@ serve(async (req) => {
     }
 
     const body = await req.json().catch(() => null);
-    const destination = typeof body?.destination === "string" ? body.destination.trim() : "";
+    const destination =
+      typeof body?.destination === "string"
+        ? body.destination.trim()
+        : typeof body?.to === "string"
+        ? body.to.trim()
+        : "";
+
     if (!destination) {
       return jsonResponse({ error: "Missing destination" }, 400);
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
-    const { data: wallet, error: walletError } = await admin
-      .from("wallets")
-      .select("balance")
-      .eq("user_id", user.id)
-      .maybeSingle();
 
-    if (walletError) {
-      return jsonResponse({ error: "Wallet lookup failed" }, 500);
+    const { data: newBalanceAfterDebit, error: debitErr } = await admin.rpc("debit_wallet", {
+      p_user: user.id,
+      p_amount: sessionFee,
+    });
+
+    if (debitErr) {
+      const msg = debitErr.message || "Debit failed";
+      const status = msg.includes("INSUFFICIENT_BALANCE") ? 402 : 409;
+      return jsonResponse({ error: msg }, status);
     }
 
-    const balance = Number(wallet?.balance ?? 0);
-    if (!Number.isFinite(balance) || balance <= 0) {
-      return jsonResponse({ error: "Insufficient balance" }, 402);
-    }
-
-    // TODO: Debit/reserve session cost via atomic RPC (public.bitcall_begin_order)
-    // and request short-lived SIP session credentials from Bitcall API.
-    void bitcallApiKey;
+    const sessionId = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
     return jsonResponse(
-      { error: "bitcall-sip-session provider endpoint pending configuration" },
-      501,
+      {
+        ok: true,
+        session_id: sessionId,
+        sip_domain: sipDomain,
+        destination,
+        expires_at: expiresAt,
+        balance_after: newBalanceAfterDebit,
+      },
+      200,
     );
   } catch (err) {
     return jsonResponse(

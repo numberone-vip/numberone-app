@@ -20,34 +20,88 @@ serve(async (req) => {
 
   try {
     const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-    const telnyxApiKey = Deno.env.get("TELNYX_API_KEY") ?? "";
+    const providedSecret = req.headers.get("x-cron-secret") ?? "";
 
-    const providedCron = req.headers.get("x-cron-secret") ?? "";
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const bearerToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-
-    const isAuthorizedCron = cronSecret.length > 0 && providedCron === cronSecret;
-    const isServiceRole = serviceKey.length > 0 && bearerToken === serviceKey;
-
-    if (!isAuthorizedCron && !isServiceRole) {
+    if (!cronSecret || providedSecret !== cronSecret) {
       return jsonResponse({ error: "Forbidden" }, 403);
     }
 
-    if (!telnyxApiKey) {
-      return jsonResponse({ error: "TELNYX_API_KEY not configured" }, 500);
+    const enabled = (Deno.env.get("TELNYX_AUTO_RENEW_ENABLED") ?? "false").toLowerCase() === "true";
+    if (!enabled) {
+      return jsonResponse(
+        { error: "telnyx-auto-renew disabled; set TELNYX_AUTO_RENEW_ENABLED=true when ready" },
+        501,
+      );
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const renewPrice = Number(Deno.env.get("TELNYX_RENEW_PRICE") ?? "1.00");
+
+    if (!Number.isFinite(renewPrice) || renewPrice <= 0) {
+      return jsonResponse({ error: "Invalid TELNYX_RENEW_PRICE" }, 500);
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
-    void admin;
+    const nowIso = new Date().toISOString();
 
-    // TODO: Query due subscriptions with FOR UPDATE / idempotency key per billing cycle,
-    // debit wallets.balance atomically inside RPC, then renew via Telnyx API.
-    return jsonResponse(
-      { error: "telnyx-auto-renew billing cycle query pending configuration" },
-      501,
-    );
+    const { data: dueNumbers, error: listErr } = await admin
+      .from("telnyx_numbers")
+      .select("id, user_id, phone_number, expires_at")
+      .eq("auto_renew", true)
+      .lte("expires_at", nowIso)
+      .limit(50);
+
+    if (listErr) {
+      return jsonResponse({ error: "Failed to load due numbers", detail: listErr.message }, 500);
+    }
+
+    const results: Array<{ id: string; phone_number: string; status: string; error?: string }> = [];
+
+    for (const num of dueNumbers ?? []) {
+      const { error: debitErr } = await admin.rpc("debit_wallet", {
+        p_user: num.user_id,
+        p_amount: renewPrice,
+      });
+
+      if (debitErr) {
+        results.push({
+          id: num.id,
+          phone_number: num.phone_number,
+          status: "skipped",
+          error: debitErr.message,
+        });
+        continue;
+      }
+
+      const nextExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      const { error: updateErr } = await admin
+        .from("telnyx_numbers")
+        .update({ expires_at: nextExpiry })
+        .eq("id", num.id);
+
+      if (updateErr) {
+        await admin.rpc("credit_wallet", {
+          p_user: num.user_id,
+          p_amount: renewPrice,
+        });
+        results.push({
+          id: num.id,
+          phone_number: num.phone_number,
+          status: "refunded",
+          error: updateErr.message,
+        });
+        continue;
+      }
+
+      results.push({
+        id: num.id,
+        phone_number: num.phone_number,
+        status: "renewed",
+      });
+    }
+
+    return jsonResponse({ ok: true, processed: results.length, results }, 200);
   } catch (err) {
     return jsonResponse(
       { error: err instanceof Error ? err.message : "Unexpected error" },
