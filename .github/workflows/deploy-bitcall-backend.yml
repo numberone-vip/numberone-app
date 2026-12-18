@@ -105,12 +105,12 @@ jobs:
 
       - name: Deploy bitcall-esim
         if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
-        run: supabase functions deploy --yes bitcall-esim
+        run: supabase functions deploy --yes bitcall-esim --no-verify-jwt
 
       - name: Deploy bitcall-hlr
         if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
         run: |
-          supabase functions deploy --yes bitcall-hlr
+          supabase functions deploy --yes bitcall-hlr --no-verify-jwt
           supabase functions deploy --yes telnyx-search-numbers
           supabase functions deploy --yes fivesim-api
           supabase functions deploy --yes notify-admin-telegram
