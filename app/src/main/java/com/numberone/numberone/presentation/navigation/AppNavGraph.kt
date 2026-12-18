@@ -37,6 +37,7 @@ import com.numberone.numberone.presentation.screens.auth.AccessCodeScreen
 import com.numberone.numberone.presentation.screens.auth.LoginScreen
 import com.numberone.numberone.presentation.screens.auth.SignupScreen
 import com.numberone.numberone.presentation.screens.home.HomeScreen
+import com.numberone.numberone.presentation.smm.SmmScreen
 import com.numberone.numberone.presentation.screens.orders.OrdersScreen
 import com.numberone.numberone.presentation.screens.settings.SettingsScreen
 import com.numberone.numberone.presentation.screens.sms.SmsInboxScreen
@@ -292,6 +293,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
         composable(BusinessRoutes.ADDRESS_GENERATOR) {
             AddressGeneratorScreen(onBack = { navController.popBackStack() })
+        }
+        composable(AppRoutes.SMM) {
+            SmmScreen(onBack = { navController.popBackStack() })
         }
         composable(AppRoutes.ADMIN) {
             if (isAdmin) {
