@@ -393,7 +393,7 @@ private fun BinanceSection(vm: AppViewModel) {
                     ChoicePill(
                         text = net,
                         selected = vm.depositNetwork == net,
-                        onClick = { vm.setDepositNetwork(net) },
+                        onClick = { vm.updateDepositNetwork(net) },
                         modifier = Modifier.weight(1f)
                     )
                 }

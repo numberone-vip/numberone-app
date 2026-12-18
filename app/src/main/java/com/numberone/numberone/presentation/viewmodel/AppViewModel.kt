@@ -223,7 +223,7 @@ class AppViewModel : ViewModel() {
         var depositNetwork by mutableStateOf("BEP20")
         private set
 
-    fun setDepositNetwork(value: String) {
+    fun updateDepositNetwork(value: String) {
         depositNetwork = value
     }
 
