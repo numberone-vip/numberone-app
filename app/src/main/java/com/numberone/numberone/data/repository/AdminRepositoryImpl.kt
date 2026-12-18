@@ -140,6 +140,7 @@ class AdminRepositoryImpl(
             buildJsonObject {
                 put("p_order_id", orderId.trim())
                 put("p_phone_number", phoneNumber.replace(Regex("[\\s\\-()]+"), "").trim())
+                put("p_access_code", kotlinx.serialization.json.JsonNull)
                 put("p_expiry_date", expiryDate.trim())
             }
         )
