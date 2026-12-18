@@ -54,8 +54,7 @@ object SelfHealingEngine {
                 if (tickCount % 2 == 0 && InboundCallFeature.isEnabled() && !outboundActive && !inboundActive) {
                                             runCatching {
                             InboundCallController.start(appContext)
-                            AppBlackBox.record("SELF_HEAL", "sip_auto_reconnected", "Triggered SIP re-registration from watchdog")
-                    }
+                        }
                 }
 
                 // 4. محاولة إعادة مزامنة توكن الإشعارات كل دقيقتين (6 دورات) لضمان وصول FCM
