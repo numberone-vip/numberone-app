@@ -45,13 +45,24 @@ serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const admin = createClient(supabaseUrl, serviceKey);
 
-    // TODO: Persist deduplication key (activation_id, status, sms_code) in an idempotency table
-    // and update virtual number activation state inside a transaction.
-    void admin;
+    const { error: insertErr } = await admin.from("five_sim_push_events").insert({
+      activation_id: activationId,
+      status,
+      sms_code: smsCode,
+      payload: body,
+    });
+
+    if (insertErr) {
+      // Duplicate event (unique violation 23505) -> acknowledge idempotently
+      if (insertErr.code === "23505") {
+        return jsonResponse({ ok: true, status: "duplicate_ignored", activation_id: activationId }, 200);
+      }
+      return jsonResponse({ error: "Failed to record webhook event", detail: insertErr.message }, 500);
+    }
 
     return jsonResponse(
-      { error: "five-sim-push idempotency table pending configuration" },
-      501,
+      { ok: true, status: "recorded", activation_id: activationId },
+      200,
     );
   } catch (err) {
     return jsonResponse(
