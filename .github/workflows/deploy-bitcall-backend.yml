@@ -118,4 +118,4 @@ jobs:
           supabase functions deploy --yes telnyx-number-features
           supabase functions deploy --yes verify-binance-deposit
           supabase functions deploy --yes telnyx-send-sms
-          supabase functions deploy --yes five-sim-push
+          supabase functions deploy --yes five-sim-push --no-verify-jwt
