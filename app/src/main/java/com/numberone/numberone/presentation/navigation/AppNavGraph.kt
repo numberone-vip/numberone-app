@@ -73,19 +73,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     var currentUser by remember { mutableStateOf<UserProfile?>(null) }
     var mfaPending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    fun safeNavigate(route: String) {
-        if (route.isBlank()) return
-        runCatching {
-            val dest = navController.graph.findNode(route)
-            if (dest != null) {
-                navController.navigate(route) { launchSingleTop = true }
-            } else {
-                android.util.Log.w("AppNavGraph", "Ignored unknown route: $route")
-            }
-        }.onFailure { err ->
-            android.util.Log.w("AppNavGraph", "Navigation failed for route: $route", err)
-        }
-    }
 
     LaunchedEffect(Unit) {
         SupabaseClientProvider.client.auth.sessionStatus.collect { status ->
@@ -221,7 +208,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     engagementVm = engagementViewModel,
                     userEmail = currentUser?.email,
                     isAdmin = isAdmin,
-                    onNavigate = { route -> safeNavigate(route) },
+                    onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
                     onLogout = { signOutToLogin() }
                 )
                 Column(
