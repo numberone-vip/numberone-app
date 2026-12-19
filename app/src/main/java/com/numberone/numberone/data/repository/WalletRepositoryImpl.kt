@@ -1,5 +1,6 @@
 package com.numberone.numberone.data.repository
 
+import android.os.SystemClock
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.data.remote.SupabaseWalletDataSource
@@ -7,6 +8,9 @@ import com.numberone.numberone.data.remote.WalletDataSource
 import com.numberone.numberone.domain.model.*
 import com.numberone.numberone.domain.repository.WalletRepository
 import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Client-side validation here is UX only. Every money-moving decision (price, balance,
@@ -19,8 +23,13 @@ class WalletRepositoryImpl(
     private fun currentUserId() = supabase.auth.currentUserOrNull()?.id
         ?: throw IllegalStateException(tr("يرجى تسجيل الدخول أولاً"))
 
+    private val servicesCacheMutex = Mutex()
+    @Volatile private var cachedServices: List<Service>? = null
+    @Volatile private var cachedServicesAtMs: Long = 0L
+
     private companion object {
         const val MAX_TOP_UP = 100000.0
+        const val SERVICES_CACHE_TTL_MS = 5L * 60L * 1000L // 5 minutes
         val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         val TX_HASH_REGEX = Regex("^[0-9a-fA-F]{64}$")
     }
@@ -62,7 +71,33 @@ class WalletRepositoryImpl(
         val hash = if (transactionHash.isBlank()) "" else normalizeTxHash(transactionHash)
         currentUserId(); walletDataSource.verifyDeposit(id, hash)
     }
-    override suspend fun getServices() = runCatching { currentUserId(); walletDataSource.getServices() }
+    override suspend fun getServices() = runCatching {
+        currentUserId()
+        val now = SystemClock.elapsedRealtime()
+        val current = cachedServices
+        if (current != null && (now - cachedServicesAtMs) < SERVICES_CACHE_TTL_MS) {
+            current
+        } else {
+            servicesCacheMutex.withLock {
+                val recheck = cachedServices
+                val recheckNow = SystemClock.elapsedRealtime()
+                if (recheck != null && (recheckNow - cachedServicesAtMs) < SERVICES_CACHE_TTL_MS) {
+                    recheck
+                } else {
+                    try {
+                        walletDataSource.getServices().also { fresh ->
+                            cachedServices = fresh
+                            cachedServicesAtMs = SystemClock.elapsedRealtime()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        recheck ?: throw e
+                    }
+                }
+            }
+        }
+    }
     override suspend fun getMyOrders() = runCatching { walletDataSource.getMyOrders(currentUserId()) }
     override suspend fun createOrder(serviceId: String) = createOrderWithMonths(serviceId, 1)
     override suspend fun createOrderWithMonths(serviceId: String, months: Int) = runCatching {
