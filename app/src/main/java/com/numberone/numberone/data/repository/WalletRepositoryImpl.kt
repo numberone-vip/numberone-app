@@ -1,12 +1,12 @@
 package com.numberone.numberone.data.repository
 
+import android.os.SystemClock
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.data.remote.SupabaseWalletDataSource
 import com.numberone.numberone.data.remote.WalletDataSource
 import com.numberone.numberone.domain.model.*
 import com.numberone.numberone.domain.repository.WalletRepository
-import android.os.SystemClock
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -23,17 +23,13 @@ class WalletRepositoryImpl(
     private fun currentUserId() = supabase.auth.currentUserOrNull()?.id
         ?: throw IllegalStateException(tr("يرجى تسجيل الدخول أولاً"))
 
-    private val topUpsCacheMutex = Mutex()
-    @Volatile private var cachedTopUps: List<WalletTopUpRequest>? = null
-    @Volatile private var cachedTopUpsAtMs: Long = 0L
-
-    private val shamCashCacheMutex = Mutex()
-    @Volatile private var cachedShamCashTopUps: List<ShamCashTopUp>? = null
-    @Volatile private var cachedShamCashTopUpsAtMs: Long = 0L
+    private val servicesCacheMutex = Mutex()
+    @Volatile private var cachedServices: List<Service>? = null
+    @Volatile private var cachedServicesAtMs: Long = 0L
 
     private companion object {
         const val MAX_TOP_UP = 100000.0
-        const val TOP_UPS_CACHE_TTL_MS = 60L * 1000L // 30 seconds
+        const val SERVICES_CACHE_TTL_MS = 5L * 60L * 1000L // 5 minutes
         val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         val TX_HASH_REGEX = Regex("^[0-9a-fA-F]{64}$")
     }
@@ -62,38 +58,9 @@ class WalletRepositoryImpl(
         require(request.amount.isFinite() && request.amount > 0.0 && request.amount <= MAX_TOP_UP) {
             tr("المبلغ يجب أن يكون أكبر من صفر وأقل من 100000 USDT")
         }
-        walletDataSource.createTopUpRequest(currentUserId(), request).also {
-            cachedTopUps = null
-            cachedTopUpsAtMs = 0L
-        }
+        walletDataSource.createTopUpRequest(currentUserId(), request)
     }
-    override suspend fun getMyTopUpRequests() = runCatching {
-        val uid = currentUserId()
-        val now = SystemClock.elapsedRealtime()
-        val current = cachedTopUps
-        if (current != null && (now - cachedTopUpsAtMs) < TOP_UPS_CACHE_TTL_MS) {
-            current
-        } else {
-            topUpsCacheMutex.withLock {
-                val recheck = cachedTopUps
-                val recheckNow = SystemClock.elapsedRealtime()
-                if (recheck != null && (recheckNow - cachedTopUpsAtMs) < TOP_UPS_CACHE_TTL_MS) {
-                    recheck
-                } else {
-                    try {
-                        walletDataSource.getMyTopUpRequests(uid).also { fresh ->
-                            cachedTopUps = fresh
-                            cachedTopUpsAtMs = SystemClock.elapsedRealtime()
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        recheck ?: throw e
-                    }
-                }
-            }
-        }
-    }
+    override suspend fun getMyTopUpRequests() = runCatching { walletDataSource.getMyTopUpRequests(currentUserId()) }
     override suspend fun submitDepositTransaction(requestId: String, transactionHash: String) = runCatching {
         val id = requireUuid(requestId); val hash = normalizeTxHash(transactionHash)
         currentUserId(); walletDataSource.submitDepositTransaction(id, hash)
@@ -104,7 +71,33 @@ class WalletRepositoryImpl(
         val hash = if (transactionHash.isBlank()) "" else normalizeTxHash(transactionHash)
         currentUserId(); walletDataSource.verifyDeposit(id, hash)
     }
-    override suspend fun getServices() = runCatching { currentUserId(); walletDataSource.getServices() }
+    override suspend fun getServices() = runCatching {
+        currentUserId()
+        val now = SystemClock.elapsedRealtime()
+        val current = cachedServices
+        if (current != null && (now - cachedServicesAtMs) < SERVICES_CACHE_TTL_MS) {
+            current
+        } else {
+            servicesCacheMutex.withLock {
+                val recheck = cachedServices
+                val recheckNow = SystemClock.elapsedRealtime()
+                if (recheck != null && (recheckNow - cachedServicesAtMs) < SERVICES_CACHE_TTL_MS) {
+                    recheck
+                } else {
+                    try {
+                        walletDataSource.getServices().also { fresh ->
+                            cachedServices = fresh
+                            cachedServicesAtMs = SystemClock.elapsedRealtime()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        recheck ?: throw e
+                    }
+                }
+            }
+        }
+    }
     override suspend fun getMyOrders() = runCatching { walletDataSource.getMyOrders(currentUserId()) }
     override suspend fun createOrder(serviceId: String) = createOrderWithMonths(serviceId, 1)
     override suspend fun createOrderWithMonths(serviceId: String, months: Int) = runCatching {
@@ -130,41 +123,11 @@ class WalletRepositoryImpl(
         require(paymentMethod == "SHAM_CASH_SYP"|| paymentMethod == "SHAM_CASH_USD") { tr("طريقة الدفع غير مدعومة") }
         val max = if (paymentMethod == "SHAM_CASH_SYP") 1.0e11 else MAX_TOP_UP
         require(paidAmount.isFinite() && paidAmount > 0.0 && paidAmount <= max) { tr("أدخل مبلغاً صحيحاً") }
-        currentUserId()
-        walletDataSource.createShamCashTopUp(paymentMethod, paidAmount).also {
-            cachedShamCashTopUps = null
-            cachedShamCashTopUpsAtMs = 0L
-        }
+        currentUserId(); walletDataSource.createShamCashTopUp(paymentMethod, paidAmount)
     }
     override suspend fun submitShamCashReceipt(requestId: String, bytes: ByteArray, mimeType: String, extension: String) = runCatching {
         val id = requireUuid(requestId); currentUserId()
         walletDataSource.submitShamCashReceipt(id, bytes, mimeType, extension)
     }
-    override suspend fun getMyShamCashTopUps() = runCatching {
-        currentUserId()
-        val now = SystemClock.elapsedRealtime()
-        val current = cachedShamCashTopUps
-        if (current != null && (now - cachedShamCashTopUpsAtMs) < TOP_UPS_CACHE_TTL_MS) {
-            current
-        } else {
-            shamCashCacheMutex.withLock {
-                val recheck = cachedShamCashTopUps
-                val recheckNow = SystemClock.elapsedRealtime()
-                if (recheck != null && (recheckNow - cachedShamCashTopUpsAtMs) < TOP_UPS_CACHE_TTL_MS) {
-                    recheck
-                } else {
-                    try {
-                        walletDataSource.getMyShamCashTopUps().also { fresh ->
-                            cachedShamCashTopUps = fresh
-                            cachedShamCashTopUpsAtMs = SystemClock.elapsedRealtime()
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        recheck ?: throw e
-                    }
-                }
-            }
-        }
-    }
+    override suspend fun getMyShamCashTopUps() = runCatching { currentUserId(); walletDataSource.getMyShamCashTopUps() }
 }
