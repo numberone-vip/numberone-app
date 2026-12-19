@@ -33,7 +33,7 @@ class WalletRepositoryImpl(
 
     private companion object {
         const val MAX_TOP_UP = 100000.0
-        const val TOP_UPS_CACHE_TTL_MS = 30L * 1000L // 30 seconds
+        const val TOP_UPS_CACHE_TTL_MS = 60L * 1000L // 30 seconds
         val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
         val TX_HASH_REGEX = Regex("^[0-9a-fA-F]{64}$")
     }
