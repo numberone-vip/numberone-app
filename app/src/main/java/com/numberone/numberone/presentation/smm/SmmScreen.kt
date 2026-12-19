@@ -361,8 +361,6 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
 private fun History(repository: SmmRepositoryImpl) {
     var orders by remember { mutableStateOf<List<SmmOrder>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var refundingIds by remember { mutableStateOf(setOf<String>()) }
-    var refundMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
