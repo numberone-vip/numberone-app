@@ -164,7 +164,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var trialReason by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val device = com.numberone.numberone.core.util.DeviceId.get(rootCtx)
-        trialReason = runCatching { com.numberone.numberone.data.remote.services.BitcallBilling.trialReason(device) }.getOrDefault("")
+        trialReason = runCatching { BitcallBilling.trialReason(device) }.getOrDefault("")
     }
     var composeRecipient by remember { mutableStateOf<String?>(null) }
 
