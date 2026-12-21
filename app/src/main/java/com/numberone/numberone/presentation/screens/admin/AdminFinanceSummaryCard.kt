@@ -23,7 +23,7 @@ import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.AdminFinanceOverview
-import com.numberone.numberone.data.remote.AdminFinanceRemote
+import com.numberone.numberone.data.remote.wallet.AdminFinanceRemote
 import androidx.compose.runtime.LaunchedEffect
 
 /** Top of the admin overview: the whole financial picture from one server call. */

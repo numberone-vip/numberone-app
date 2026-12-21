@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.UsdtConfig
-import com.numberone.numberone.data.remote.UsdtExchangeRemote
+import com.numberone.numberone.data.remote.wallet.UsdtExchangeRemote
 import com.numberone.numberone.data.remote.UsdtOrder
 import com.numberone.numberone.data.remote.UsdtOverview
 import com.numberone.numberone.data.remote.UsdtResult

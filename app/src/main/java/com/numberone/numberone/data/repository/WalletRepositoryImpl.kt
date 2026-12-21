@@ -4,7 +4,7 @@ import android.os.SystemClock
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.SupabaseClientProvider
 import com.numberone.numberone.data.remote.SupabaseWalletDataSource
-import com.numberone.numberone.data.remote.WalletDataSource
+import com.numberone.numberone.data.remote.wallet.WalletDataSource
 import com.numberone.numberone.domain.model.*
 import com.numberone.numberone.domain.repository.WalletRepository
 import io.github.jan.supabase.auth.auth

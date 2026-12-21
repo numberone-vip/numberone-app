@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.wallet
 
 import com.numberone.numberone.core.localization.tr
 import io.github.jan.supabase.postgrest.from

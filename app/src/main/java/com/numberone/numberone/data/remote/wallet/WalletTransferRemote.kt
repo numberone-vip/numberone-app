@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.wallet
 
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.localization.tr

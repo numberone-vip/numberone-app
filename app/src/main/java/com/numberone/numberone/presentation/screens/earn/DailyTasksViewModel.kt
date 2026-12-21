@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.EarnClaimRow
 import com.numberone.numberone.data.remote.EarnTask
-import com.numberone.numberone.data.remote.EarnTasksRemote
+import com.numberone.numberone.data.remote.wallet.EarnTasksRemote
 import com.numberone.numberone.data.remote.claimsInLast24h
 import com.numberone.numberone.data.remote.earnErrorMessage
 import kotlinx.coroutines.CancellationException

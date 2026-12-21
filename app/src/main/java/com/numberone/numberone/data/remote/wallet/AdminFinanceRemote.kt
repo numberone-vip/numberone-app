@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.wallet
 
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.*
