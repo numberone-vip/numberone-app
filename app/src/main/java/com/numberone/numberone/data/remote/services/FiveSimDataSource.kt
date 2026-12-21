@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.services
 
 import com.numberone.numberone.domain.model.VirtualNumberCatalog
 import com.numberone.numberone.domain.model.VirtualNumberOrder

@@ -4,7 +4,7 @@ import android.os.SystemClock
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.log.AppLog
-import com.numberone.numberone.data.remote.SmmGateway
+import com.numberone.numberone.data.remote.services.SmmGateway
 import com.numberone.numberone.domain.model.SmmOrder
 import com.numberone.numberone.domain.model.SmmService
 import com.numberone.numberone.domain.repository.SmmRepository

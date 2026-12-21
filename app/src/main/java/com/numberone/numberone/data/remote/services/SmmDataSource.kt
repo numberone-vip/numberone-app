@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.services
 import io.github.jan.supabase.auth.auth
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject

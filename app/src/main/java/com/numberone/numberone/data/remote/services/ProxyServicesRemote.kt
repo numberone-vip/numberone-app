@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.services
 
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType

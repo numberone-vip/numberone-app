@@ -65,7 +65,7 @@ import com.numberone.numberone.data.remote.ProxyBuyResult
 import com.numberone.numberone.data.remote.ProxyCatalog
 import com.numberone.numberone.data.remote.ProxyCountry
 import com.numberone.numberone.data.remote.ProxyOrder
-import com.numberone.numberone.data.remote.ProxyServicesRemote
+import com.numberone.numberone.data.remote.services.ProxyServicesRemote
 import java.util.Locale
 import kotlinx.coroutines.launch
 
