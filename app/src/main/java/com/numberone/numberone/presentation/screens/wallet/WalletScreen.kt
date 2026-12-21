@@ -372,8 +372,8 @@ private fun BinanceSection(vm: AppViewModel) {
         return true
     }
     val selected = vm.deposits.firstOrNull { it.id == vm.selectedDeposit && isFreshOpen(it) }
-    var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.SupabaseWalletDataSource.LiveDepositConfig()) }
-    LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.SupabaseWalletDataSource().getLiveDepositConfig() }
+    var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource.LiveDepositConfig()) }
+    LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource().getLiveDepositConfig() }
     val selectedNet = selected?.network?.takeIf { it.isNotBlank() } ?: vm.depositNetwork
     val activeAddress = liveCfg.binanceAddresses[selectedNet]?.takeIf { it.isNotBlank() }
         ?: (if (selectedNet == "BEP20") liveCfg.usdtAddress else null)
@@ -799,8 +799,8 @@ private fun ShamSection(
     onConfirmReceipt: () -> Unit,
     onRemoveReceipt: () -> Unit
 ) {
-    var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.SupabaseWalletDataSource.LiveDepositConfig()) }
-    LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.SupabaseWalletDataSource().getLiveDepositConfig() }
+    var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource.LiveDepositConfig()) }
+    LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource().getLiveDepositConfig() }
     val awaitingReceipt = vm.shamTopUps.filter { isOpenStatus(it.status) && it.receiptPath == null }
     val active = awaitingReceipt.firstOrNull { it.id == vm.shamSelected }
 
@@ -938,8 +938,8 @@ private fun ActiveShamRequest(
             )
         }
         Column {
-            var shamCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.SupabaseWalletDataSource.LiveDepositConfig()) }
-            LaunchedEffect(Unit) { shamCfg = com.numberone.numberone.data.remote.SupabaseWalletDataSource().getLiveDepositConfig() }
+            var shamCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource.LiveDepositConfig()) }
+            LaunchedEffect(Unit) { shamCfg = com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource().getLiveDepositConfig() }
             val sName = shamCfg.shamName ?: PaymentConfig.SHAM_CASH_ACCOUNT_NAME
             val sAcc = shamCfg.shamAccount ?: PaymentConfig.SHAM_CASH_ACCOUNT
             if (sName.isNotBlank()) { TicketRow(label = tr("اسم صاحب الحساب"), value = sName, copyValue = sName) }
