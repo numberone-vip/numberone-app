@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 
 import com.numberone.numberone.data.remote.wallet.ReferralStats
 class EngagementViewModel : ViewModel() {
-    var referralStats by mutableStateOf<com.numberone.numberone.data.remote.ReferralStats?>(null)
+    var referralStats by mutableStateOf<ReferralStats?>(null)
         private set
     fun loadReferralStats() { viewModelScope.launch { referralStats = repo.getReferralStats().getOrNull() } }
     private val repo = AppContainer.engagementRepository
