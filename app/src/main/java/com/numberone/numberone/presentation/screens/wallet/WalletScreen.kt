@@ -113,6 +113,11 @@ import com.numberone.numberone.domain.model.isOpenStatus
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.core.components.rememberReceiptBitmap
 
+private const val TX_ALL = 0
+private const val TX_IN = 1
+private const val TX_OUT = 2
+
+
 private const val TX_PREVIEW_COUNT = 8
 private val BinanceGold = BinanceYellow
 

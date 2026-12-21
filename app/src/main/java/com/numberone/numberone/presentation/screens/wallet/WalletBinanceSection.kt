@@ -112,6 +112,7 @@ import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.core.components.rememberReceiptBitmap
 
 internal fun exactUsdt(value: Double): String =
+    String.format(java.util.Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
 
 @Composable
 internal fun BinanceSection(vm: AppViewModel) {
