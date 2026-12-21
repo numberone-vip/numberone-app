@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.formatAmount
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.AppFees
+import com.numberone.numberone.data.remote.wallet.AppFees
 import com.numberone.numberone.data.remote.wallet.AppPricingRemote
 import com.numberone.numberone.core.util.MoneyFormat
 import com.numberone.numberone.data.remote.wallet.WalletTransferRemote

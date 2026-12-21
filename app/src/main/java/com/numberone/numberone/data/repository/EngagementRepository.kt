@@ -4,7 +4,7 @@ import com.numberone.numberone.data.remote.*
 import com.numberone.numberone.domain.model.*
 import io.github.jan.supabase.auth.auth
 
-import com.numberone.numberone.data.remote.ReferralStats
+import com.numberone.numberone.data.remote.wallet.ReferralStats
 import com.numberone.numberone.data.remote.wallet.ReferralStatsRemote
 
 class EngagementRepository(private val source: SupabaseEngagementDataSource = SupabaseEngagementDataSource()) {

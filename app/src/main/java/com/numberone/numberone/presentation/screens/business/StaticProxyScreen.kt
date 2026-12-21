@@ -61,10 +61,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.ProxyBuyResult
-import com.numberone.numberone.data.remote.ProxyCatalog
-import com.numberone.numberone.data.remote.ProxyCountry
-import com.numberone.numberone.data.remote.ProxyOrder
+import com.numberone.numberone.data.remote.services.ProxyBuyResult
+import com.numberone.numberone.data.remote.services.ProxyCatalog
+import com.numberone.numberone.data.remote.services.ProxyCountry
+import com.numberone.numberone.data.remote.services.ProxyOrder
 import com.numberone.numberone.data.remote.services.ProxyServicesRemote
 import java.util.Locale
 import kotlinx.coroutines.launch

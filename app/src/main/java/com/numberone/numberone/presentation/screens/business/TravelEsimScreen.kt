@@ -67,12 +67,12 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.BitcallServiceException
+import com.numberone.numberone.data.remote.calls.BitcallServiceException
 import com.numberone.numberone.data.remote.calls.BitcallServicesRemote
-import com.numberone.numberone.data.remote.EsimOrderResponse
-import com.numberone.numberone.data.remote.EsimPlan
-import com.numberone.numberone.data.remote.bitcallErrorDebug
-import com.numberone.numberone.data.remote.bitcallErrorMessage
+import com.numberone.numberone.data.remote.calls.EsimOrderResponse
+import com.numberone.numberone.data.remote.calls.EsimPlan
+import com.numberone.numberone.data.remote.calls.bitcallErrorDebug
+import com.numberone.numberone.data.remote.calls.bitcallErrorMessage
 import java.util.Locale
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope

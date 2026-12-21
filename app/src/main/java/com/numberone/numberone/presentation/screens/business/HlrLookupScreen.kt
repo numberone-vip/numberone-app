@@ -36,10 +36,10 @@ import com.numberone.numberone.core.components.GroupedSurface
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.calls.BitcallServicesRemote
-import com.numberone.numberone.data.remote.HlrResult
-import com.numberone.numberone.data.remote.BitcallServiceException
-import com.numberone.numberone.data.remote.bitcallErrorDebug
-import com.numberone.numberone.data.remote.bitcallErrorMessage
+import com.numberone.numberone.data.remote.calls.HlrResult
+import com.numberone.numberone.data.remote.calls.BitcallServiceException
+import com.numberone.numberone.data.remote.calls.bitcallErrorDebug
+import com.numberone.numberone.data.remote.calls.bitcallErrorMessage
 import kotlinx.coroutines.launch
 import java.util.Locale
 

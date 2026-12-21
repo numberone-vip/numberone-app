@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.EarnTask
+import com.numberone.numberone.data.remote.wallet.EarnTask
 
 /** Platform metadata used for filter chips and task badges. */
 object EarnPlatforms {

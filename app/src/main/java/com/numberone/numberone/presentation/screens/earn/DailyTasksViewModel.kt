@@ -3,11 +3,11 @@ package com.numberone.numberone.presentation.screens.earn
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.EarnClaimRow
-import com.numberone.numberone.data.remote.EarnTask
+import com.numberone.numberone.data.remote.wallet.EarnClaimRow
+import com.numberone.numberone.data.remote.wallet.EarnTask
 import com.numberone.numberone.data.remote.wallet.EarnTasksRemote
-import com.numberone.numberone.data.remote.claimsInLast24h
-import com.numberone.numberone.data.remote.earnErrorMessage
+import com.numberone.numberone.data.remote.wallet.claimsInLast24h
+import com.numberone.numberone.data.remote.wallet.earnErrorMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

@@ -53,12 +53,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.UsdtConfig
+import com.numberone.numberone.data.remote.wallet.UsdtConfig
 import com.numberone.numberone.data.remote.wallet.UsdtExchangeRemote
-import com.numberone.numberone.data.remote.UsdtOrder
-import com.numberone.numberone.data.remote.UsdtOverview
-import com.numberone.numberone.data.remote.UsdtResult
-import com.numberone.numberone.data.remote.UsdtSellTicket
+import com.numberone.numberone.data.remote.wallet.UsdtOrder
+import com.numberone.numberone.data.remote.wallet.UsdtOverview
+import com.numberone.numberone.data.remote.wallet.UsdtResult
+import com.numberone.numberone.data.remote.wallet.UsdtSellTicket
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.util.Locale

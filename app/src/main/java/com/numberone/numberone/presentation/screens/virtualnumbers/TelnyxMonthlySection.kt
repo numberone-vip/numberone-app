@@ -69,7 +69,7 @@ import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.TelnyxAvailableNumber
-import com.numberone.numberone.data.remote.TelnyxClient
+import com.numberone.numberone.data.remote.calls.TelnyxClient
 import com.numberone.numberone.data.remote.TelnyxUserActivity
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
