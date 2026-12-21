@@ -269,7 +269,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             return@LaunchedEffect
         }
         quoteLoading = true
-        (if (rentMode) repository.rentQuote(country.countryCode, rentHours) else repository.quote(country.countryCode, service!!.code))
+        repository.quote(country.countryCode, service!!.code)
             .onSuccess { quote = it }
             .onFailure { quiet(it) }
         quoteLoading = false
@@ -537,7 +537,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                                     action = {
                                         val requestId = pendingRequestId
                                             ?: UUID.randomUUID().toString().also { pendingRequestId = it }
-                                        if (rentMode) repository.purchaseRent(country.countryCode, rentHours, requestId) else repository.purchase(country.countryCode, service.code, operator.name, requestId)
+                                        repository.purchase(country.countryCode, service.code, operator.name, requestId)
                                     },
                                     successMessage = tr("تم شراء الرقم وخصم المبلغ من المحفظة"),
                                     afterSuccess = { pendingRequestId = null }
