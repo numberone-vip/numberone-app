@@ -127,6 +127,8 @@ import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.data.repository.WelcomeGift
 import com.numberone.numberone.data.repository.WelcomeGiftRepository
 import com.numberone.numberone.data.remote.supabase.rpcDecode
+import com.numberone.numberone.presentation.screens.calls.CallsTab
+import com.numberone.numberone.presentation.screens.calls.MessagesTab
 private const val TAB_HOME = 0
 private const val TAB_CALLS = 1
 private const val TAB_MESSAGES = 2
