@@ -137,45 +137,8 @@ private val PanelEdgeBrush: Brush = Brush.linearGradient(
 )
 
 /** Gold-tinted rounded panel: the amount, the active request, the selected deposit. */
-@Composable
-private fun GoldPanel(
-    modifier: Modifier = Modifier,
-    highlighted: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(18.dp)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(if (highlighted) GoldTintBrush else NumberOneColors.CardGradient)
-            .border(1.dp, if (highlighted) GoldEdgeBrush else PanelEdgeBrush, shape)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(vertical = 18.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        content = content
-    )
-}
 
 /** Card-gradient panel with a gold edge, used for upload areas and previews. */
-@Composable
-private fun RoyalPanel(
-    modifier: Modifier = Modifier,
-    radius: androidx.compose.ui.unit.Dp = 18.dp,
-    content: @Composable () -> Unit
-) {
-    val shape = RoundedCornerShape(radius)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(NumberOneColors.CardGradient)
-            .border(1.dp, PanelEdgeBrush, shape),
-        contentAlignment = Alignment.Center
-    ) { content() }
-}
 
 // ---------------------------------------------------------------------------
 // Screen
@@ -1241,17 +1204,6 @@ private fun shamMethodLabel(method: String): String = when (method) {
 
 
 /** Soft section surface for wallet content: no border, no per-section box stacking. */
-@Composable
-private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        content = content
-    )
-}
 
 /**
  * Ignores repeated taps on the same action within [windowMs], so a double tap or a slow
