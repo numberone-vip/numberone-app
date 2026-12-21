@@ -75,6 +75,7 @@ import com.numberone.numberone.data.repository.SipCredentialsRepository
 import com.numberone.numberone.data.remote.calls.BitcallBilling
 import com.numberone.numberone.data.remote.calls.BILLING_TAG
 import com.numberone.numberone.data.remote.calls.formatTimer
+import com.numberone.numberone.data.remote.calls.loadDeviceContacts
 /** The unified line shown to the other party. Mirrors app_settings.welcome_outbound_line. */
 private const val UNIFIED_LINE_NUMBER = "+13058880100"
 

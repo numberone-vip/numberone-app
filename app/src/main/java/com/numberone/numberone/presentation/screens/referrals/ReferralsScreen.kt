@@ -35,6 +35,7 @@ import com.numberone.numberone.core.error.AppLocale
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.presentation.viewmodel.EngagementViewModel
 
+import com.numberone.numberone.data.remote.wallet.ReferralStats
 fun buildReferralShareMessage(code: String): String =
     if (!java.util.Locale.getDefault().language.equals("en", ignoreCase = true)) buildReferralShareMessageAr(code) else buildReferralShareMessageEn(code)
 

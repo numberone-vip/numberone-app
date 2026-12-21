@@ -75,6 +75,7 @@ import com.numberone.numberone.data.remote.calls.PhoneContactItem
 import com.numberone.numberone.data.remote.calls.TelnyxOffer
 import com.numberone.numberone.data.remote.calls.TelnyxUserActivity
 import com.numberone.numberone.data.remote.calls.TelnyxClient
+import com.numberone.numberone.data.remote.calls.loadDeviceContacts
 // ---------------------------------------------------------------------------
 // Messages: phone-style chat threads.
 // List of conversations grouped by number → tap → full bubble chat with a reply bar.

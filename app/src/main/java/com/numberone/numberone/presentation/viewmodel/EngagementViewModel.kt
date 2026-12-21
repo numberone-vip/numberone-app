@@ -9,6 +9,7 @@ import com.numberone.numberone.domain.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+import com.numberone.numberone.data.remote.wallet.ReferralStats
 class EngagementViewModel : ViewModel() {
     var referralStats by mutableStateOf<com.numberone.numberone.data.remote.ReferralStats?>(null)
         private set

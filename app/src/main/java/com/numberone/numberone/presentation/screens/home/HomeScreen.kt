@@ -126,6 +126,7 @@ import com.numberone.numberone.data.remote.calls.TelnyxUserActivity
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.data.repository.WelcomeGift
 import com.numberone.numberone.data.repository.WelcomeGiftRepository
+import com.numberone.numberone.data.remote.supabase.rpcDecode
 private const val TAB_HOME = 0
 private const val TAB_CALLS = 1
 private const val TAB_MESSAGES = 2
@@ -589,10 +590,6 @@ private fun FullWidthActionCard(title: String, subtitle: String, icon: ImageVect
     }
 }
 
-/** Service-list row for prepaid cards, with a small gold "جديد" badge. */
-@Composable
-/** Luxury bank-card entry point: black-gold gradient, gold rim, chip, NFC icon, and one gold action. */
-@Composable
 // One-time setup prompt (dialog)
 
 private enum class SetupItemKind { NOTIFICATIONS, MICROPHONE, BATTERY }

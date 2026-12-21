@@ -287,6 +287,7 @@ internal fun DepositProgress(current: Int) {
 }
 
 internal fun depositExpiry(createdAt: String?): String? =
+    parseInstantOrNull(createdAt)?.plusSeconds(24L * 3600)?.toString()
 
 @Composable
 internal fun DepositRow(deposit: WalletTopUp, selected: Boolean, onSelect: () -> Unit) {
