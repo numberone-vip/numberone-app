@@ -84,6 +84,7 @@ private fun androidx.navigation.NavController.safeNavigate(
     }
 }
 
+@Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     val navCtx = androidx.compose.ui.platform.LocalContext.current
     val sessionPrefs = remember(navCtx) { navCtx.getSharedPreferences("auth_session_hint", android.content.Context.MODE_PRIVATE) }
