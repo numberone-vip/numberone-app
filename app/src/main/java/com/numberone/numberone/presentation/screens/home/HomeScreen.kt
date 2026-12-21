@@ -159,7 +159,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var selectedCaller by rememberSaveable { mutableStateOf("") }
     var initialCallerSelected by rememberSaveable { mutableStateOf(false) }
     var addNumberOpen by remember { mutableStateOf(false) }
-    var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.services.WelcomeGift?>(null) }
+    var welcomeGift by remember { mutableStateOf<WelcomeGift?>(null) }
     val rootCtx = LocalContext.current
     var trialReason by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
@@ -257,7 +257,7 @@ private fun MainBottomBar(pagerState: PagerState, onSelect: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: com.numberone.numberone.data.remote.services.WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
+private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
