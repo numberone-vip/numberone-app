@@ -65,7 +65,6 @@ import com.numberone.numberone.notifications.PushTokenRegistrar
 import com.numberone.numberone.data.remote.supabase.SupabaseAuthDataSource
 import com.numberone.numberone.presentation.screens.auth.MfaChallengeDialog
 
-@Composable
 private fun androidx.navigation.NavController.safeNavigate(
     route: String,
     builder: (androidx.navigation.NavOptionsBuilder.() -> Unit)? = null
