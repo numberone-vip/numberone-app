@@ -48,7 +48,7 @@ import com.numberone.numberone.presentation.util.needsAdminAction
 import com.numberone.numberone.presentation.util.txidConflict
 import com.numberone.numberone.presentation.util.waitingForCustomer
 import com.numberone.numberone.presentation.viewmodel.AdminViewModel
-import com.numberone.numberone.data.remote.SupportDataSource
+import com.numberone.numberone.data.remote.support.SupportDataSource
 import kotlinx.coroutines.delay
 
 internal const val TAB_OVERVIEW = 0

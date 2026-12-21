@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.support
 
 import android.content.Context
 import android.util.Base64

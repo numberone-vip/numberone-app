@@ -28,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
-import com.numberone.numberone.data.remote.SupportDataSource
+import com.numberone.numberone.data.remote.support.SupportDataSource
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier

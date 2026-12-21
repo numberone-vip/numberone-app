@@ -9,7 +9,7 @@ import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.security.BiometricAuthManager
 import com.numberone.numberone.di.AppContainer
 import com.numberone.numberone.data.remote.AiChatMessage
-import com.numberone.numberone.data.remote.LoginAiHelperService
+import com.numberone.numberone.data.remote.support.LoginAiHelperService
 import com.numberone.numberone.domain.repository.UserRepository
 import com.numberone.numberone.notifications.PushTokenRegistrar
 import kotlinx.coroutines.launch

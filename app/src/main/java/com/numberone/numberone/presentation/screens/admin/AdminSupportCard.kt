@@ -41,7 +41,7 @@ import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.components.dangerColor
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.SupportDataSource
+import com.numberone.numberone.data.remote.support.SupportDataSource
 import com.numberone.numberone.data.remote.SupportMessageDto
 import com.numberone.numberone.data.remote.SupportThreadDto
 import com.numberone.numberone.presentation.screens.support.ChatComposer

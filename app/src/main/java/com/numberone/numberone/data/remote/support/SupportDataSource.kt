@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.support
 
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from

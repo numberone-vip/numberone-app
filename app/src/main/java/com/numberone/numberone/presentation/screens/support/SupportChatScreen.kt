@@ -40,7 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.SupportDataSource
+import com.numberone.numberone.data.remote.support.SupportDataSource
 import com.numberone.numberone.data.remote.SupportMessageDto
 import com.numberone.numberone.data.remote.SupportSessionExpiredException
 import kotlinx.coroutines.CancellationException

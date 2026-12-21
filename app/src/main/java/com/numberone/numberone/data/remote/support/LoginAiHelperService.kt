@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.support
 
 import com.numberone.numberone.BuildConfig
 import kotlinx.coroutines.Dispatchers

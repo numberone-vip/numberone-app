@@ -14,7 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.GuestChatBubble
-import com.numberone.numberone.data.remote.GuestSupportChatService
+import com.numberone.numberone.data.remote.support.GuestSupportChatService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
