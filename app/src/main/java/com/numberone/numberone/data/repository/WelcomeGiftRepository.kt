@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.repository
 
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.Json
