@@ -148,12 +148,12 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var selectedCaller by rememberSaveable { mutableStateOf("") }
     var initialCallerSelected by rememberSaveable { mutableStateOf(false) }
     var addNumberOpen by remember { mutableStateOf(false) }
-    var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.WelcomeGift?>(null) }
+    var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.services.WelcomeGift?>(null) }
     val rootCtx = LocalContext.current
     var trialReason by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val device = com.numberone.numberone.core.util.DeviceId.get(rootCtx)
-        trialReason = runCatching { com.numberone.numberone.data.remote.BitcallBilling.trialReason(device) }.getOrDefault("")
+        trialReason = runCatching { com.numberone.numberone.data.remote.services.BitcallBilling.trialReason(device) }.getOrDefault("")
     }
     var composeRecipient by remember { mutableStateOf<String?>(null) }
 
@@ -174,7 +174,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
         }
     }
     LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); refreshTelnyx() }
-    LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.remote.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
+    LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.repository.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.collect { savedTab = it } }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.drop(1).collect { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
     fun goTo(page: Int) { scope.launch { pagerState.animateScrollToPage(page) } }
@@ -246,7 +246,7 @@ private fun MainBottomBar(pagerState: PagerState, onSelect: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: com.numberone.numberone.data.remote.WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
+private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: com.numberone.numberone.data.remote.services.WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
@@ -310,7 +310,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             var remainingSec by remember { mutableStateOf(0L) }
             LaunchedEffect(Unit) {
                 runCatching {
-                    val client = com.numberone.numberone.data.remote.SupabaseClientProvider.client
+                    val client = com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client
                     val rawEl = client.postgrest.rpc("get_my_welcome_promo").decodeAs<kotlinx.serialization.json.JsonElement>()
                     val res = when (rawEl) {
                         is kotlinx.serialization.json.JsonObject -> rawEl
@@ -899,7 +899,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
     var cnamPrice by remember { mutableStateOf(0.60) }
     LaunchedEffect(numberId) {
         runCatching {
-            val rows = com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest["app_pricing_config"]
+            val rows = com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.postgrest["app_pricing_config"]
                 .select {
                     filter {
                         isIn("key", listOf(
@@ -935,7 +935,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
         scope.launch {
             busy = true; statusMsg = null
             try {
-                com.numberone.numberone.data.remote.SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
+                com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
                         put("number_id", numberId); put("feature", feature); put("enabled", enabled)
@@ -994,7 +994,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                                 scope.launch {
                                     busy = true; statusMsg = null
                                     try {
-                                        com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest.rpc(
+                                        com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.postgrest.rpc(
                                             "user_extend_telnyx_number",
                                             buildJsonObject { put("p_number_id", numberId); put("p_months", m) }
                                         )

@@ -179,7 +179,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var rentMode by remember { mutableStateOf(lockedSection != NumbersSection.INSTANT) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
 
-    var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
+    var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.calls.TelnyxAvailableNumber?>(null) }
     var telnyxBuyingBusy by remember { mutableStateOf(false) }
     val telnyxClip = androidx.compose.ui.platform.LocalClipboardManager.current
     var rentHours by remember { mutableStateOf(720) }

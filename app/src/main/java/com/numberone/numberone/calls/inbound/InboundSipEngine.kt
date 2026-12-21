@@ -46,7 +46,7 @@ import kotlin.random.Random
 /**
  * Inbound SIP engine: one TLS registration per owned number, then answers incoming INVITEs.
  *
- * Independent from [com.numberone.numberone.data.remote.BitcallSipEngine]; the outbound
+ * Independent from [com.numberone.numberone.data.remote.calls.BitcallSipEngine]; the outbound
  * engine is not touched. Only runs when [InboundCallFeature.isEnabled] is true.
  *
  * Protocol behaviour:
