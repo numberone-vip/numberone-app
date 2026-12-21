@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.remote.support
 
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest

@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.remote.wallet
 
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+
 import com.numberone.numberone.core.localization.tr
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest

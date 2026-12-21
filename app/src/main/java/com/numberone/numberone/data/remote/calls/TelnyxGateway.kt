@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.remote.calls
 
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+
 import kotlinx.coroutines.coroutineScope
 
 import kotlinx.coroutines.async

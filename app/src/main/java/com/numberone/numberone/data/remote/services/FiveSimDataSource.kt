@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.remote.services
 
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+
 import com.numberone.numberone.domain.model.VirtualNumberCatalog
 import com.numberone.numberone.domain.model.VirtualNumberOrder
 import com.numberone.numberone.domain.model.VirtualNumberQuote
