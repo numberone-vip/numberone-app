@@ -63,7 +63,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.request.setBody

@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
 import java.util.UUID
 
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.domain.model.SmmOrder
 import com.numberone.numberone.domain.model.SmmService
 import io.github.jan.supabase.postgrest.postgrest

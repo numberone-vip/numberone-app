@@ -53,7 +53,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import com.numberone.numberone.core.util.QrCode
-import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.data.remote.supabase.SupabaseAuthDataSource
 import com.numberone.numberone.data.remote.TotpEnrollment
 import com.numberone.numberone.data.remote.TotpFactor
 import com.numberone.numberone.core.error.UserFacingException

@@ -62,7 +62,7 @@ import com.numberone.numberone.R
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.core.components.warningColor
 import com.numberone.numberone.core.util.SupportContacts
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.launch
 import com.numberone.numberone.presentation.screens.support.GuestSupportDialog

@@ -5,7 +5,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.numberone.numberone.core.diagnostics.AppBlackBox
 import com.numberone.numberone.core.log.AppLog
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException

@@ -1,6 +1,6 @@
 package com.numberone.numberone.calls.inbound
 
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.data.remote.rpcDecode
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName

@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.supabase
 
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.log.AppLog

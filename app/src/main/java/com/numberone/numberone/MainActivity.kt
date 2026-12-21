@@ -25,7 +25,7 @@ import com.numberone.numberone.core.localization.AppLanguage
 import com.numberone.numberone.core.localization.AppStrings
 import com.numberone.numberone.core.theme.NumberOneTheme
 import com.numberone.numberone.core.util.PendingDial
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.di.AppContainer
 import io.github.jan.supabase.auth.handleDeeplinks
 import com.numberone.numberone.notifications.AppAlertMonitor

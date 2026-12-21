@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 
 import androidx.compose.runtime.collectAsState
 import com.numberone.numberone.core.session.SessionEvents
@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 import com.numberone.numberone.calls.inbound.InboundCallController
 import com.numberone.numberone.calls.inbound.InboundCallHost
 import com.numberone.numberone.notifications.PushTokenRegistrar
-import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.data.remote.supabase.SupabaseAuthDataSource
 import com.numberone.numberone.presentation.screens.auth.MfaChallengeDialog
 
 @Composable

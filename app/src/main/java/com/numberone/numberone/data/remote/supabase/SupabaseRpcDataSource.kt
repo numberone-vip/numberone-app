@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.supabase
 
 import com.numberone.numberone.domain.model.SmsMessage
 import com.numberone.numberone.domain.model.Subscription

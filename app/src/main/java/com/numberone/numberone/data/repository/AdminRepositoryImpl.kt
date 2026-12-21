@@ -6,9 +6,9 @@ import com.numberone.numberone.core.error.AppError
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.AdminRpc
+import com.numberone.numberone.data.remote.supabase.AdminRpc
 import com.numberone.numberone.data.remote.SupabaseAdminRpc
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.data.remote.rpcJson
 import com.numberone.numberone.data.remote.rpcRaw
 import com.numberone.numberone.domain.model.*
