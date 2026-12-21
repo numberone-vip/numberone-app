@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.calls
 
 import androidx.compose.ui.graphics.Color
 

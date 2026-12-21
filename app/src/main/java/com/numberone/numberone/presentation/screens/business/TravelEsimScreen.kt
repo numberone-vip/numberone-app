@@ -68,7 +68,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.numberone.numberone.core.components.NOScaffold
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.BitcallServiceException
-import com.numberone.numberone.data.remote.BitcallServicesRemote
+import com.numberone.numberone.data.remote.calls.BitcallServicesRemote
 import com.numberone.numberone.data.remote.EsimOrderResponse
 import com.numberone.numberone.data.remote.EsimPlan
 import com.numberone.numberone.data.remote.bitcallErrorDebug

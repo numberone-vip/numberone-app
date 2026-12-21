@@ -29,7 +29,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.BitcallBilling
+import com.numberone.numberone.data.remote.calls.BitcallBilling
 import com.numberone.numberone.data.repository.EngagementRepository
 import com.numberone.numberone.presentation.screens.referrals.buildReferralShareMessage
 import kotlinx.coroutines.launch

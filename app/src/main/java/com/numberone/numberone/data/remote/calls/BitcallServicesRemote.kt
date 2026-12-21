@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.calls
 
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body

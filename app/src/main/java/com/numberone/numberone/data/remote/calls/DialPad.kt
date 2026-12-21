@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.calls
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

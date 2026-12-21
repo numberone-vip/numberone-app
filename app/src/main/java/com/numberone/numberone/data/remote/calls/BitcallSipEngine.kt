@@ -1,4 +1,4 @@
-package com.numberone.numberone.data.remote
+package com.numberone.numberone.data.remote.calls
 
 import com.numberone.numberone.calls.audio.RtpJitterBuffer
 import com.numberone.numberone.core.diagnostics.AppBlackBox
