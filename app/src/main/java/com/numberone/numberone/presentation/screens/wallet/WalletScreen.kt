@@ -127,17 +127,17 @@ private val BinanceGold = BinanceYellow
 // ---------------------------------------------------------------------------
 
 /** Soft gold wash over the card gradient, used for the figure a customer must act on. */
-private val GoldTintBrush: Brush = Brush.linearGradient(
+internal val GoldTintBrush: Brush = Brush.linearGradient(
     listOf(NumberOneColors.GoldMid.copy(alpha = 0.18f), NumberOneColors.Onyx)
 )
 
 /** Gold hairline for active and highlighted panels. */
-private val GoldEdgeBrush: Brush = Brush.linearGradient(
+internal val GoldEdgeBrush: Brush = Brush.linearGradient(
     listOf(NumberOneColors.GoldLight.copy(alpha = 0.55f), NumberOneColors.GoldDeep.copy(alpha = 0.35f))
 )
 
 /** Subtle hairline for ordinary panels. */
-private val PanelEdgeBrush: Brush = Brush.linearGradient(
+internal val PanelEdgeBrush: Brush = Brush.linearGradient(
     listOf(NumberOneColors.GoldDeep.copy(alpha = 0.30f), NumberOneColors.DarkBorder)
 )
 

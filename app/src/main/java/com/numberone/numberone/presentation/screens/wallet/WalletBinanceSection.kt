@@ -111,6 +111,9 @@ import com.numberone.numberone.domain.model.isOpenStatus
 import com.numberone.numberone.presentation.viewmodel.AppViewModel
 import com.numberone.numberone.core.components.rememberReceiptBitmap
 
+private const val DEPOSIT_FEE_USDT = 0.10
+
+
 internal fun exactUsdt(value: Double): String =
     String.format(java.util.Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
 
