@@ -319,15 +319,12 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
 // ---------------------------------------------------------------------------
 
 /** Unique deposit amounts carry 4 decimals (e.g. 15.0437); formatAmount would round them. */
-private const val DEPOSIT_FEE_USDT = 0.10
 
-    String.format(java.util.Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
 
 
 /** Three-segment progress bar: amount, transfer, verification. Active segments glow in gold. */
 
 /** The unique amount is valid for 24 hours from the moment the request was created (backend rule). */
-    parseInstantOrNull(createdAt)?.plusSeconds(24L * 3600)?.toString()
 
 
 
@@ -352,9 +349,6 @@ private const val DEPOSIT_FEE_USDT = 0.10
 // ---------------------------------------------------------------------------
 
 
-private const val TX_ALL = 0
-private const val TX_IN = 1
-private const val TX_OUT = 2
 
 
 

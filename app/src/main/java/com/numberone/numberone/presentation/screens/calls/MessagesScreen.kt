@@ -71,6 +71,9 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
+import com.numberone.numberone.data.remote.calls.PhoneContactItem
+import com.numberone.numberone.data.remote.calls.TelnyxOffer
+import com.numberone.numberone.data.remote.calls.TelnyxUserActivity
 // ---------------------------------------------------------------------------
 // Messages: phone-style chat threads.
 // List of conversations grouped by number → tap → full bubble chat with a reply bar.
