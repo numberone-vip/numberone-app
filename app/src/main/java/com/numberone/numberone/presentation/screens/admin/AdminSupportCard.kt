@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -152,11 +154,14 @@ fun AdminSupportCard() {
             error?.let { Text(it, color = dangerColor(), style = MaterialTheme.typography.bodySmall) }
 
             // Scrollable bubble timeline with a fixed height inside the card.
-            Column(
-                modifier = Modifier.fillMaxWidth().height(380.dp).verticalScroll(scrollState).padding(vertical = 6.dp),
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().height(380.dp).padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                chatEntries(messages).forEach { entry ->
+                items(
+                    items = chatEntries(messages),
+                    key = { entry -> entry.hashCode() }
+                ) { entry ->
                     ChatEntryView(entry) { it.sender_role == "admin" }
                 }
             }

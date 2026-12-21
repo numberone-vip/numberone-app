@@ -1,6 +1,8 @@
 package com.numberone.numberone.presentation.screens.support
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -42,17 +44,28 @@ fun GuestSupportDialog(initialEmail: String, onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(tr("بريدك الإلكتروني")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().height(200.dp)) {
-                    Column(modifier = Modifier.fillMaxSize().verticalScroll(scroll).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (bubbles.isEmpty()) Text(tr("اكتب رسالتك لفريق الدعم وسيصلك الرد هنا مباشرة."), style = MaterialTheme.typography.bodySmall)
-                        bubbles.forEach { b ->
+                    if (bubbles.isEmpty()) {
+                        Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                            Text(tr("اكتب رسالتك لفريق الدعم وسيصلك الرد هنا مباشرة."), style = MaterialTheme.typography.bodySmall)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(
+                                items = bubbles,
+                                key = { b -> b.hashCode() }
+                            ) { b ->
                             val isAdmin = b.sender == "admin"
                             Box(modifier = Modifier.fillMaxWidth(), contentAlignment = if (isAdmin) Alignment.CenterStart else Alignment.CenterEnd) {
-                                Surface(color = if (isAdmin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
-                                    Column(modifier = Modifier.padding(8.dp)) {
-                                        Text(if (isAdmin) tr("فريق الدعم") else tr("أنت"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                        Text(b.text, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                }
+                            Surface(color = if (isAdmin) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                            Column(modifier = Modifier.padding(8.dp)) {
+                            Text(if (isAdmin) tr("فريق الدعم") else tr("أنت"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                            Text(b.text, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
                             }
                         }
                     }
