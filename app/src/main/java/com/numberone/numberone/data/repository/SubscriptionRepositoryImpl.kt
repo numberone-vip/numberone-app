@@ -1,6 +1,6 @@
 package com.numberone.numberone.data.repository
 
-import com.numberone.numberone.data.remote.SupabaseRpcDataSource
+import com.numberone.numberone.data.remote.supabase.SupabaseRpcDataSource
 import com.numberone.numberone.domain.model.SmsMessage
 import com.numberone.numberone.domain.model.Subscription
 import com.numberone.numberone.domain.repository.SubscriptionRepository

@@ -177,8 +177,8 @@ private fun PendingPaymentCard(
             emphasized = true
         )
         CopyRow(label = tr("الشبكة"), value = order.network)
-        var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.SupabaseWalletDataSource.LiveDepositConfig()) }
-        LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.SupabaseWalletDataSource().getLiveDepositConfig() }
+        var liveCfg by remember { mutableStateOf(com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource.LiveDepositConfig()) }
+        LaunchedEffect(Unit) { liveCfg = com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource().getLiveDepositConfig() }
         val destWallet = order.walletAddress.ifBlank { liveCfg.usdtAddress.orEmpty() }
         CopyRow(label = tr("عنوان التحويل"), value = destWallet, monospace = true)
         CopyRow(label = tr("رقم الطلب"), value = order.orderId, monospace = true)

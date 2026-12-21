@@ -27,7 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.error.UserFacingException
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.data.remote.supabase.SupabaseAuthDataSource
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 

@@ -2,7 +2,7 @@ package com.numberone.numberone.data.repository
 
 import com.numberone.numberone.core.error.AppError
 import com.numberone.numberone.core.error.AppException
-import com.numberone.numberone.data.remote.AdminRpc
+import com.numberone.numberone.data.remote.supabase.AdminRpc
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals

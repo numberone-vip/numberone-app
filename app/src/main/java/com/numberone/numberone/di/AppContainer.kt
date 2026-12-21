@@ -2,7 +2,11 @@ package com.numberone.numberone.di
 
 import android.content.Context
 import com.numberone.numberone.data.local.AppPreferences
-import com.numberone.numberone.data.remote.*
+import com.numberone.numberone.data.remote.calls.*
+import com.numberone.numberone.data.remote.services.*
+import com.numberone.numberone.data.remote.supabase.*
+import com.numberone.numberone.data.remote.support.*
+import com.numberone.numberone.data.remote.wallet.*
 import com.numberone.numberone.data.repository.*
 import com.numberone.numberone.domain.repository.*
 

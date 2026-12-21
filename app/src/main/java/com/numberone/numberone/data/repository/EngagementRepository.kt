@@ -1,11 +1,15 @@
 package com.numberone.numberone.data.repository
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.*
+import com.numberone.numberone.data.remote.calls.*
+import com.numberone.numberone.data.remote.services.*
+import com.numberone.numberone.data.remote.supabase.*
+import com.numberone.numberone.data.remote.support.*
+import com.numberone.numberone.data.remote.wallet.*
 import com.numberone.numberone.domain.model.*
 import io.github.jan.supabase.auth.auth
 
-import com.numberone.numberone.data.remote.ReferralStats
-import com.numberone.numberone.data.remote.ReferralStatsRemote
+import com.numberone.numberone.data.remote.wallet.ReferralStats
+import com.numberone.numberone.data.remote.wallet.ReferralStatsRemote
 
 class EngagementRepository(private val source: SupabaseEngagementDataSource = SupabaseEngagementDataSource()) {
     private fun requireAuth() { check(SupabaseClientProvider.client.auth.currentUserOrNull() != null) { tr("يرجى تسجيل الدخول أولاً") } }

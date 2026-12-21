@@ -48,7 +48,7 @@ import com.numberone.numberone.presentation.util.needsAdminAction
 import com.numberone.numberone.presentation.util.txidConflict
 import com.numberone.numberone.presentation.util.waitingForCustomer
 import com.numberone.numberone.presentation.viewmodel.AdminViewModel
-import com.numberone.numberone.data.remote.SupportDataSource
+import com.numberone.numberone.data.remote.support.SupportDataSource
 import kotlinx.coroutines.delay
 
 internal const val TAB_OVERVIEW = 0
@@ -179,7 +179,7 @@ fun AdminScreen(onBack: () -> Unit) {
                         onReject = { rejectSham = it }
                     )
                     TAB_SERVICES -> {
-                        item(key = "admin-telnyx-card") { com.numberone.numberone.data.remote.TelnyxAdminCard() }
+                        item(key = "admin-telnyx-card") { com.numberone.numberone.data.remote.calls.TelnyxAdminCard() }
                         serviceItems(
                             vm = vm,
                             onAdd = { serviceEditor = null; serviceEditorOpen = true },

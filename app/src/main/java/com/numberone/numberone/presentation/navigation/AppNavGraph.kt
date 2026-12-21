@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 
 import androidx.compose.runtime.collectAsState
 import com.numberone.numberone.core.session.SessionEvents
@@ -62,8 +62,26 @@ import kotlinx.coroutines.launch
 import com.numberone.numberone.calls.inbound.InboundCallController
 import com.numberone.numberone.calls.inbound.InboundCallHost
 import com.numberone.numberone.notifications.PushTokenRegistrar
-import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.data.remote.supabase.SupabaseAuthDataSource
 import com.numberone.numberone.presentation.screens.auth.MfaChallengeDialog
+
+private fun androidx.navigation.NavController.safeNavigate(
+    route: String,
+    builder: (androidx.navigation.NavOptionsBuilder.() -> Unit)? = null
+) {
+    if (route.isBlank()) return
+    val currentRoute = currentBackStackEntry?.destination?.route
+    if (currentRoute == route) return
+    runCatching {
+        if (builder != null) {
+            navigate(route, builder)
+        } else {
+            navigate(route) { launchSingleTop = true }
+        }
+    }.onFailure {
+        android.util.Log.w("AppNavGraph", "safeNavigate blocked for route=$route: ${it.message}")
+    }
+}
 
 @Composable
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
@@ -208,7 +226,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     engagementVm = engagementViewModel,
                     userEmail = currentUser?.email,
                     isAdmin = isAdmin,
-                    onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
+                    onNavigate = { route -> navController.safeNavigate(route) { launchSingleTop = true } },
                     onLogout = { signOutToLogin() }
                 )
                 Column(

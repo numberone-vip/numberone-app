@@ -1,7 +1,7 @@
 package com.numberone.numberone.data.repository
 
-import com.numberone.numberone.data.remote.SupabaseClientProvider
-import com.numberone.numberone.data.remote.rpcJson
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.rpcJson
 import com.numberone.numberone.domain.model.PurchaseRequest
 import com.numberone.numberone.domain.repository.PurchaseRepository
 import io.github.jan.supabase.auth.auth

@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.numberone.numberone.data.remote.SmmDataSource
+import com.numberone.numberone.data.remote.services.SmmDataSource
 import com.numberone.numberone.data.repository.SmmRepositoryImpl
 import com.numberone.numberone.domain.model.SmmOrder
 import com.numberone.numberone.domain.model.SmmService

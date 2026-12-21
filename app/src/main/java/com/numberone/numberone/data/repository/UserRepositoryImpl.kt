@@ -1,7 +1,7 @@
 
 package com.numberone.numberone.data.repository
 
-import com.numberone.numberone.data.remote.SupabaseAuthDataSource
+import com.numberone.numberone.data.remote.supabase.SupabaseAuthDataSource
 import com.numberone.numberone.domain.model.UserProfile
 import com.numberone.numberone.domain.repository.UserRepository
 

@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.WelcomeGift
+import com.numberone.numberone.data.repository.WelcomeGift
 
 /**
  * Display only. Groups digits for readability: +1 212 555 0100 (NANP), +44 20 7946 0958 style otherwise.

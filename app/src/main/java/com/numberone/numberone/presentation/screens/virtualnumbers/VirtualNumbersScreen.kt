@@ -63,7 +63,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import com.numberone.numberone.data.remote.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.request.setBody
@@ -179,7 +179,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
     var rentMode by remember { mutableStateOf(lockedSection != NumbersSection.INSTANT) }
     val telnyxState = rememberTelnyxMonthlyState(active = rentMode)
 
-    var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.TelnyxAvailableNumber?>(null) }
+    var telnyxBuyingNum by remember { mutableStateOf<com.numberone.numberone.data.remote.calls.TelnyxAvailableNumber?>(null) }
     var telnyxBuyingBusy by remember { mutableStateOf(false) }
     val telnyxClip = androidx.compose.ui.platform.LocalClipboardManager.current
     var rentHours by remember { mutableStateOf(720) }

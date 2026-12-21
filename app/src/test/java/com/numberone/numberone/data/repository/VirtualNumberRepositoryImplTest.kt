@@ -3,7 +3,7 @@ package com.numberone.numberone.data.repository
 import com.numberone.numberone.core.error.AppError
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.error.ErrorMapper
-import com.numberone.numberone.data.remote.FiveSimGateway
+import com.numberone.numberone.data.remote.services.FiveSimGateway
 import com.numberone.numberone.domain.model.VirtualNumberCatalog
 import com.numberone.numberone.domain.model.VirtualNumberOrder
 import com.numberone.numberone.domain.model.VirtualNumberQuote

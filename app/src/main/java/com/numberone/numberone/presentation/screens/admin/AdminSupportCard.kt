@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -39,9 +41,9 @@ import com.numberone.numberone.core.components.SectionTitle
 import com.numberone.numberone.core.components.dangerColor
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.theme.NumberOneColors
-import com.numberone.numberone.data.remote.SupportDataSource
-import com.numberone.numberone.data.remote.SupportMessageDto
-import com.numberone.numberone.data.remote.SupportThreadDto
+import com.numberone.numberone.data.remote.support.SupportDataSource
+import com.numberone.numberone.data.remote.support.SupportMessageDto
+import com.numberone.numberone.data.remote.support.SupportThreadDto
 import com.numberone.numberone.presentation.screens.support.ChatComposer
 import com.numberone.numberone.presentation.screens.support.ChatEntryView
 import com.numberone.numberone.presentation.screens.support.PresenceLine
@@ -152,11 +154,14 @@ fun AdminSupportCard() {
             error?.let { Text(it, color = dangerColor(), style = MaterialTheme.typography.bodySmall) }
 
             // Scrollable bubble timeline with a fixed height inside the card.
-            Column(
-                modifier = Modifier.fillMaxWidth().height(380.dp).verticalScroll(scrollState).padding(vertical = 6.dp),
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().height(380.dp).padding(vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                chatEntries(messages).forEach { entry ->
+                items(
+                    items = chatEntries(messages),
+                    key = { entry -> entry.hashCode() }
+                ) { entry ->
                     ChatEntryView(entry) { it.sender_role == "admin" }
                 }
             }

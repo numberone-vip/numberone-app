@@ -37,6 +37,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,6 +118,17 @@ import com.numberone.numberone.R
 import java.io.File
 import java.io.FileOutputStream
 
+import com.numberone.numberone.data.remote.calls.BitcallBilling
+import com.numberone.numberone.data.remote.calls.TelnyxAddNumberDialog
+import com.numberone.numberone.data.remote.calls.TelnyxClient
+import com.numberone.numberone.data.remote.calls.TelnyxOffer
+import com.numberone.numberone.data.remote.calls.TelnyxUserActivity
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+import com.numberone.numberone.data.repository.WelcomeGift
+import com.numberone.numberone.data.repository.WelcomeGiftRepository
+import com.numberone.numberone.data.remote.supabase.rpcDecode
+import com.numberone.numberone.presentation.screens.calls.CallsTab
+import com.numberone.numberone.presentation.screens.calls.MessagesTab
 private const val TAB_HOME = 0
 private const val TAB_CALLS = 1
 private const val TAB_MESSAGES = 2
@@ -146,12 +159,12 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
     var selectedCaller by rememberSaveable { mutableStateOf("") }
     var initialCallerSelected by rememberSaveable { mutableStateOf(false) }
     var addNumberOpen by remember { mutableStateOf(false) }
-    var welcomeGift by remember { mutableStateOf<com.numberone.numberone.data.remote.WelcomeGift?>(null) }
+    var welcomeGift by remember { mutableStateOf<WelcomeGift?>(null) }
     val rootCtx = LocalContext.current
     var trialReason by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         val device = com.numberone.numberone.core.util.DeviceId.get(rootCtx)
-        trialReason = runCatching { com.numberone.numberone.data.remote.BitcallBilling.trialReason(device) }.getOrDefault("")
+        trialReason = runCatching { BitcallBilling.trialReason(device) }.getOrDefault("")
     }
     var composeRecipient by remember { mutableStateOf<String?>(null) }
 
@@ -172,7 +185,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
         }
     }
     LaunchedEffect(Unit) { PushTokenRegistrar.registerCurrent(context); vm.loadDashboard(); engagementVm?.refreshUnreadCount(); refreshTelnyx() }
-    LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.remote.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
+    LaunchedEffect(Unit) { welcomeGift = runCatching { com.numberone.numberone.data.repository.WelcomeGiftRepository.getOrClaim() }.getOrNull() }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.collect { savedTab = it } }
     LaunchedEffect(pagerState) { snapshotFlow { pagerState.settledPage }.drop(1).collect { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
     fun goTo(page: Int) { scope.launch { pagerState.animateScrollToPage(page) } }
@@ -244,7 +257,7 @@ private fun MainBottomBar(pagerState: PagerState, onSelect: (Int) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: com.numberone.numberone.data.remote.WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
+private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffer?, selectedCaller: String, unreadNotifications: Int, welcomeGift: WelcomeGift?, trialReason: String?, onTrialUnlocked: () -> Unit, onOpenAddNumber: () -> Unit, onSelectCaller: (String) -> Unit, onNavigate: (String) -> Unit, onOpenHistory: () -> Unit, onRefresh: () -> Unit) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
@@ -308,7 +321,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             var remainingSec by remember { mutableStateOf(0L) }
             LaunchedEffect(Unit) {
                 runCatching {
-                    val client = com.numberone.numberone.data.remote.SupabaseClientProvider.client
+                    val client = com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client
                     val rawEl = client.postgrest.rpc("get_my_welcome_promo").decodeAs<kotlinx.serialization.json.JsonElement>()
                     val res = when (rawEl) {
                         is kotlinx.serialization.json.JsonObject -> rawEl
@@ -405,7 +418,6 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
                 Text(tr("أرقامي النشطة"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(onClick = { VirtualNumbersLaunch.openMonthly(); onOpenAddNumber() }) { Text(tr("إضافة رقم"), fontWeight = FontWeight.Bold) }
             }
-            PrepaidBankCard(onBrowse = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) })
         if (myNums.isEmpty()) NOCard { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text(tr("احصل على رقم دولي من أكثر من 180 دولة، واستمتع بإمكانية تفعيل أكثر من 1350 تطبيقًا حول العالم، بما فيها تيليجرام وفيسبوك، بسهولة عبر خدمات NUMBER ONE."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Button(onClick = { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, shape = RoundedCornerShape(12.dp)) { Text(tr("شراء رقم دولي الآن"), fontWeight = FontWeight.Bold) } } }
             else GroupedSurface {
                 val hasLowBal = (offer?.walletBalance ?: 0.0) < 1.50
@@ -580,152 +592,6 @@ private fun FullWidthActionCard(title: String, subtitle: String, icon: ImageVect
     }
 }
 
-/** Service-list row for prepaid cards, with a small gold "جديد" badge. */
-@Composable
-private fun PrepaidServiceRow(onClick: () -> Unit, showDivider: Boolean) {
-    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
-    val interaction = remember { MutableInteractionSource() }
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Box(
-                modifier = Modifier.size(44.dp).clip(CircleShape).background(gold),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.CreditCard, contentDescription = null, tint = Color(0xFF0F172A), modifier = Modifier.size(22.dp))
-            }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        tr("بطاقات الدفع المشحونة"),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Black,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid)))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(tr("جديد"), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Black, color = Color(0xFF0F172A))
-                    }
-                }
-                Text(
-                    tr("بطاقات دولية مشحونة وجاهزة لمدفوعاتك واشتراكاتك فوراً"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = NumberOneColors.GoldMid,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        if (showDivider) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 74.dp)
-                    .height(0.5.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant)
-            )
-        }
-    }
-}
-
-/** Luxury bank-card entry point: black-gold gradient, gold rim, chip, NFC icon, and one gold action. */
-@Composable
-private fun PrepaidBankCard(onBrowse: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    val gold = Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep))
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(210.dp)
-            .shadow(14.dp, shape, ambientColor = NumberOneColors.GoldMid, spotColor = NumberOneColors.GoldMid)
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0F172A), Color(0xFF1E293B), Color(0xFF0F172A))))
-            .border(1.5.dp, gold, shape)
-    ) {
-        // Gloss sheen across the top third gives the card its 3D look.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(90.dp)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)))
-        )
-        Column(
-            modifier = Modifier.fillMaxSize().padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "NUMBER ONE",
-                    color = NumberOneColors.GoldMid,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                Icon(Icons.Filled.Contactless, contentDescription = null, tint = NumberOneColors.GoldLight, modifier = Modifier.size(26.dp))
-            }
-            // EMV chip
-            Box(
-                modifier = Modifier
-                    .size(width = 46.dp, height = 34.dp)
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFDE68A), Color(0xFFB45309))))
-            )
-            Column {
-                Text(
-                    tr("بطاقات الدفع المشحونة الفورية"),
-                    color = Color.White,
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    tr("اختر فئتك وادفع عالمياً في ثوانٍ"),
-                    color = NumberOneColors.GoldLight,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onBrowse,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NumberOneColors.GoldMid,
-                        contentColor = Color(0xFF0F172A)
-                    )
-                ) {
-                    Text(tr("استعرض البطاقات واطلب الآن") + " ➔", fontWeight = FontWeight.Black)
-                }
-                Text(
-                    "INSTANT CARD",
-                    color = NumberOneColors.GoldLight,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.sp
-                )
-            }
-        }
-    }
-}
-
 // One-time setup prompt (dialog)
 
 private enum class SetupItemKind { NOTIFICATIONS, MICROPHONE, BATTERY }
@@ -857,20 +723,32 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
 
     if (txDialogOpen) AlertDialog(
         onDismissRequest = { txDialogOpen = false }, title = { Text(tr("سجل المعاملات والفواتير"), fontWeight = FontWeight.Black) },
-        text = { Column(modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        text = { 
             val txs = activity?.transactions.orEmpty()
-            if (txs.isEmpty()) Text(tr("لا توجد معاملات مسجلة بعد."), style = MaterialTheme.typography.bodySmall)
-            txs.forEach { t ->
-                val title = when (t.referenceType) { "telnyx_voice"-> tr("مكالمة صوتية دولية"); "telnyx_sms"-> tr("رسالة SMS صادرة"); "telnyx_purchase"-> tr("شراء رقم سحابي"); else -> t.description.ifBlank { tr("معاملة مالية") } }
-                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (txs.isEmpty()) {
+                Text(tr("لا توجد معاملات مسجلة بعد."), style = MaterialTheme.typography.bodySmall)
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        items = txs,
+                        key = { "${it.createdAt}_${it.referenceType}_${it.amount}_${it.direction}" }
+                    ) { t ->
+                        val title = when (t.referenceType) { "telnyx_voice"-> tr("مكالمة صوتية دولية"); "telnyx_sms"-> tr("رسالة SMS صادرة"); "telnyx_purchase"-> tr("شراء رقم سحابي"); else -> t.description.ifBlank { tr("معاملة مالية") } }
+                        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f)); Text(ltr("${if (t.direction == "debit") "-" else "+"}${formatAmount(t.amount)} USDT"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Black, color = if (t.direction == "debit") dangerColor() else successColor()) }
                         if (t.description.isNotBlank()) Text(t.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(ltr(t.createdAt.take(16).replace("T", " ")), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        }
                     }
                 }
             }
-        } }, confirmButton = { TextButton(onClick = { txDialogOpen = false }) { Text(tr("إغلاق")) } }
+        },
+        confirmButton = { TextButton(onClick = { txDialogOpen = false }) { Text(tr("إغلاق")) } }
     )
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -990,10 +868,6 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
             fontWeight = FontWeight.Black,
         )
         GroupedSurface {
-            PrepaidServiceRow(
-                showDivider = true,
-                onClick = { runCatching { onNavigate(AppRoutes.VIRTUAL_NUMBERS) } }
-            )
             ActionRow(
                 tr("شريحة السفر eSIM"),
                 tr("باقات إنترنت حسب الدولة، تُدفع بـ USDT"),
@@ -1033,7 +907,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
     var cnamPrice by remember { mutableStateOf(0.60) }
     LaunchedEffect(numberId) {
         runCatching {
-            val rows = com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest["app_pricing_config"]
+            val rows = com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.postgrest["app_pricing_config"]
                 .select {
                     filter {
                         isIn("key", listOf(
@@ -1069,7 +943,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
         scope.launch {
             busy = true; statusMsg = null
             try {
-                com.numberone.numberone.data.remote.SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
+                com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
                         put("number_id", numberId); put("feature", feature); put("enabled", enabled)
@@ -1128,7 +1002,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                                 scope.launch {
                                     busy = true; statusMsg = null
                                     try {
-                                        com.numberone.numberone.data.remote.SupabaseClientProvider.client.postgrest.rpc(
+                                        com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.postgrest.rpc(
                                             "user_extend_telnyx_number",
                                             buildJsonObject { put("p_number_id", numberId); put("p_months", m) }
                                         )
