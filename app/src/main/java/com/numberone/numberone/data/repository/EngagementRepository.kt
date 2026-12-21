@@ -1,6 +1,10 @@
 package com.numberone.numberone.data.repository
 import com.numberone.numberone.core.localization.tr
-import com.numberone.numberone.data.remote.*
+import com.numberone.numberone.data.remote.calls.*
+import com.numberone.numberone.data.remote.services.*
+import com.numberone.numberone.data.remote.supabase.*
+import com.numberone.numberone.data.remote.support.*
+import com.numberone.numberone.data.remote.wallet.*
 import com.numberone.numberone.domain.model.*
 import io.github.jan.supabase.auth.auth
 

@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.repository
 
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+
 import io.github.jan.supabase.functions.functions
 import io.ktor.client.call.body
 import kotlinx.serialization.Serializable
