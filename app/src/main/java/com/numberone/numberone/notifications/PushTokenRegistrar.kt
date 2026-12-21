@@ -33,14 +33,24 @@ object PushTokenRegistrar {
 
     suspend fun registerCurrent(context: Context) {
         try {
-            if (FirebaseApp.getApps(context).isEmpty()) {
-                if (shouldRecordNotInit(context)) { AppBlackBox.record("PUSH_REG_ERR", "firebase_not_initialized", "no FirebaseApp instance (google-services.json / init)") }
+            val appContext = context.applicationContext
+            if (FirebaseApp.getApps(appContext).isEmpty()) {
+                if (shouldRecordNotInit(appContext)) {
+                    AppBlackBox.record(
+                        "PUSH_REG_ERR",
+                        "firebase_not_initialized",
+                        "no FirebaseApp instance (google-services.json / init)"
+                    )
+                }
                 return
             }
             val fresh = fetchToken()
-            if (fresh == null) AppBlackBox.record("PUSH_REG_ERR", "token_unavailable", "FirebaseMessaging token null or timed out")
-            fresh?.let { savePending(context, it) }
-            uploadPending(context)
+            if (fresh == null) {
+                AppLog.warn("Push", "FirebaseMessaging token null or timed out")
+            } else {
+                savePending(appContext, fresh)
+            }
+            uploadPending(appContext)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -51,8 +61,9 @@ object PushTokenRegistrar {
 
     /** Called on FCM token refresh: keep the token locally, upload it if a session exists. */
     suspend fun onTokenRefreshed(context: Context, token: String) {
-        savePending(context, token)
-        uploadPending(context)
+        val appContext = context.applicationContext
+        savePending(appContext, token)
+        uploadPending(appContext)
     }
 
     private fun prefs(context: Context) =
@@ -76,7 +87,7 @@ object PushTokenRegistrar {
         }
         AppContainer.virtualNumberRepository.registerDeviceToken(token)
             .onSuccess {
-                AppBlackBox.record("PUSH_REG_OK", "uploaded", "token_registered")
+                AppLog.warn("Push", "token_registered")
                 // Clear only if no newer token was saved while uploading.
                 if (prefs(context).getString(KEY_PENDING_TOKEN, null) == token) {
                     prefs(context).edit().remove(KEY_PENDING_TOKEN).apply()
@@ -86,7 +97,11 @@ object PushTokenRegistrar {
                 AppLog.warn("Push", "device token registration failed", it)
                 // Temporary network trouble is retried automatically; report only persistent failures.
                 if (!isTransientNetworkError(it)) {
-                    AppBlackBox.record("PUSH_REG_ERR", "upload_failed", AppLog.sanitize(it.message) ?: it.javaClass.simpleName)
+                    AppBlackBox.record(
+                        "PUSH_REG_ERR",
+                        "upload_failed",
+                        AppLog.sanitize(it.message) ?: it.javaClass.simpleName
+                    )
                 }
             }
     }
@@ -122,8 +137,8 @@ object PushTokenRegistrar {
         }
     }
 
-    private fun shouldRecordNotInit(context: android.content.Context): Boolean {
-        val prefs = context.getSharedPreferences("push_registrar_guards", android.content.Context.MODE_PRIVATE)
+    private fun shouldRecordNotInit(context: Context): Boolean {
+        val prefs = context.getSharedPreferences("push_registrar_guards", Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
         val last = prefs.getLong("last_not_init_ts", 0L)
         val cooldownMs = 6L * 60L * 60L * 1000L
@@ -132,4 +147,3 @@ object PushTokenRegistrar {
         return true
     }
 }
-

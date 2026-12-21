@@ -24,16 +24,30 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 object AppBlackBox {
     private const val QUEUE_FILE = "blackbox_pending_logs.json"
+    private const val TMP_QUEUE_FILE = "blackbox_pending_logs.tmp"
     private const val MAX_QUEUE_SIZE = 100
     private const val DEDUP_WINDOW_MS = 15_000L
-
     private const val SUPABASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co"
     private const val SUPABASE_KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD"
+
+    private val BLOCKED_CATEGORIES = setOf(
+        "PUSH_REG_OK",
+        "INBOUND_SIP",
+        "INBOUND_BOOT",
+        "INBOUND_NET"
+    )
+
+    private val COOLDOWN_MS = mapOf(
+        "SELF_HEAL:audio_mode_reset" to 30 * 60_000L,
+        "SELF_HEAL:sip_auto_reconnected" to 30 * 60_000L,
+        "PUSH_REG_ERR:firebase_not_initialized" to 15 * 60_000L
+    )
 
     @Volatile
     private var appContext: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val recentErrors = ConcurrentHashMap<String, Long>()
+    private val suppressedCounts = ConcurrentHashMap<String, Int>()
     private val fileLock = Any()
 
     // Only one flush runs at a time, and at most one flush waits behind it.
@@ -46,24 +60,39 @@ object AppBlackBox {
     }
 
     fun record(category: String, rawTitle: String, rawDetail: String? = null) {
-        val title = AppLog.redact(rawTitle).orEmpty()
+        val cat = category.trim().uppercase()
+        if (cat in BLOCKED_CATEGORIES) return
+
+        val title = AppLog.redact(rawTitle).orEmpty().trim()
         val detail = AppLog.redact(rawDetail)
-        Log.d("BB_$category", "$title | ${detail.orEmpty()}")
+        Log.d("BB_$cat", "$title | ${detail.orEmpty()}")
         val ctx = appContext ?: return
 
-        val key = "$category:$title"
+        val dedupKey = "$cat:$title"
         val now = System.currentTimeMillis()
-        val lastTime = recentErrors[key]
-        if (lastTime != null && (now - lastTime) < DEDUP_WINDOW_MS) return
-        recentErrors[key] = now
+
+        val cooldown = COOLDOWN_MS[dedupKey] ?: DEDUP_WINDOW_MS
+        val lastTime = recentErrors[dedupKey]
+        if (lastTime != null && (now - lastTime) < cooldown) {
+            suppressedCounts.merge(dedupKey, 1, Int::plus)
+            return
+        }
+
+        val suppressed = suppressedCounts.remove(dedupKey) ?: 0
+        recentErrors[dedupKey] = now
+
+        val deviceSummary = "${Build.MANUFACTURER} ${Build.MODEL}|API=${Build.VERSION.SDK_INT}".take(120)
+        val suffix = if (suppressed > 0) "\n[suppressed_repeats=$suppressed]" else ""
 
         val entry = JSONObject().apply {
             put("id", UUID.randomUUID().toString())
-            put("category", category)
+            put("category", cat.take(40))
             put("error_title", title.take(250))
+            put("device_info", deviceSummary)
             put("error_detail", buildString {
                 if (!detail.isNullOrBlank()) append(detail).append("\n")
-                append("Device: ${Build.MANUFACTURER} ${Build.MODEL} (API ${Build.VERSION.SDK_INT})")
+                append("Device: $deviceSummary")
+                append(suffix)
             }.take(2000))
             put("created_at", Instant.now().toString())
         }
@@ -76,10 +105,12 @@ object AppBlackBox {
         val ctx = appContext ?: return
         runCatching {
             val stackTrace = AppLog.redact(Log.getStackTraceString(throwable)).orEmpty()
+            val deviceSummary = "${Build.MANUFACTURER} ${Build.MODEL}|API=${Build.VERSION.SDK_INT}".take(120)
             val entry = JSONObject().apply {
                 put("id", UUID.randomUUID().toString())
                 put("category", "FATAL_CRASH")
                 put("error_title", "${throwable.javaClass.simpleName}: ${throwable.message}".take(250))
+                put("device_info", deviceSummary)
                 put("error_detail", "Thread: ${thread.name}\n$stackTrace".take(3500))
                 put("created_at", Instant.now().toString())
             }
@@ -87,16 +118,26 @@ object AppBlackBox {
         }
     }
 
+    private fun writeQueueAtomic(ctx: Context, content: String) {
+        val target = File(ctx.filesDir, QUEUE_FILE)
+        val tmp = File(ctx.filesDir, TMP_QUEUE_FILE)
+        tmp.writeText(content, Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
+
     private fun enqueueLocally(ctx: Context, entry: JSONObject) {
         synchronized(fileLock) {
             runCatching {
                 val file = File(ctx.filesDir, QUEUE_FILE)
-                val array = if (file.exists()) JSONArray(file.readText()) else JSONArray()
+                val array = if (file.exists()) JSONArray(file.readText(Charsets.UTF_8)) else JSONArray()
                 array.put(entry)
                 val trimmed = JSONArray()
                 val start = (array.length() - MAX_QUEUE_SIZE).coerceAtLeast(0)
                 for (i in start until array.length()) trimmed.put(array.get(i))
-                file.writeText(trimmed.toString())
+                writeQueueAtomic(ctx, trimmed.toString())
             }
         }
     }
@@ -120,7 +161,7 @@ object AppBlackBox {
         val file = File(ctx.filesDir, QUEUE_FILE)
         val snapshot: JSONArray = synchronized(fileLock) {
             if (!file.exists()) return
-            runCatching { JSONArray(file.readText()) }.getOrNull() ?: return
+            runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrNull() ?: return
         }
         if (snapshot.length() == 0) return
 
@@ -137,21 +178,20 @@ object AppBlackBox {
             ids.add(e.optString("id"))
         }
         if (changed) {
-            synchronized(fileLock) { file.writeText(snapshot.toString()) }
+            synchronized(fileLock) { writeQueueAtomic(ctx, snapshot.toString()) }
         }
 
         if (!sendToSupabase(snapshot.toString())) return
-
         // Remove only the entries that were sent. Entries queued while the request was in
         // flight stay in the file and go out in the next flush.
         synchronized(fileLock) {
-            val current = runCatching { JSONArray(file.readText()) }.getOrNull() ?: return
+            val current = runCatching { JSONArray(file.readText(Charsets.UTF_8)) }.getOrNull() ?: return
             val remaining = JSONArray()
             for (i in 0 until current.length()) {
                 val e = current.optJSONObject(i) ?: continue
                 if (!ids.contains(e.optString("id"))) remaining.put(e)
             }
-            if (remaining.length() == 0) file.delete() else file.writeText(remaining.toString())
+            if (remaining.length() == 0) file.delete() else writeQueueAtomic(ctx, remaining.toString())
         }
     }
 

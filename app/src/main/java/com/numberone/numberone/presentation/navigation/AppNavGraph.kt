@@ -66,6 +66,24 @@ import com.numberone.numberone.data.remote.SupabaseAuthDataSource
 import com.numberone.numberone.presentation.screens.auth.MfaChallengeDialog
 
 @Composable
+private fun androidx.navigation.NavController.safeNavigate(
+    route: String,
+    builder: (androidx.navigation.NavOptionsBuilder.() -> Unit)? = null
+) {
+    if (route.isBlank()) return
+    val currentRoute = currentBackStackEntry?.destination?.route
+    if (currentRoute == route) return
+    runCatching {
+        if (builder != null) {
+            navigate(route, builder)
+        } else {
+            navigate(route) { launchSingleTop = true }
+        }
+    }.onFailure {
+        android.util.Log.w("AppNavGraph", "safeNavigate blocked for route=$route: ${it.message}")
+    }
+}
+
 fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     val navCtx = androidx.compose.ui.platform.LocalContext.current
     val sessionPrefs = remember(navCtx) { navCtx.getSharedPreferences("auth_session_hint", android.content.Context.MODE_PRIVATE) }
@@ -208,7 +226,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     engagementVm = engagementViewModel,
                     userEmail = currentUser?.email,
                     isAdmin = isAdmin,
-                    onNavigate = { route -> navController.navigate(route) { launchSingleTop = true } },
+                    onNavigate = { route -> navController.safeNavigate(route) { launchSingleTop = true } },
                     onLogout = { signOutToLogin() }
                 )
                 Column(
