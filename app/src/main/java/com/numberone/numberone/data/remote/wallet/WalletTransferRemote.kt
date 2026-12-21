@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.remote.wallet
 
+import com.numberone.numberone.data.remote.supabase.rpcRaw
+
 import com.numberone.numberone.core.error.ErrorMapper
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.util.MoneyFormat
