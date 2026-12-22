@@ -195,7 +195,7 @@ internal fun DepositInfoCard(
             // Min deposit info
             minDeposit?.let { min ->
                 Text(
-                    tr("الحد الأدنى للإيداع: {0} {1}").replace("{0}", "%.2f".format(min.toString())).replace("{1}", coin),
+                    tr("الحد الأدنى للإيداع: {0} {1}").replace("{0}", "%.2f".format(java.util.Locale.US, (min as? Number)?.toDouble() ?: min.toString().toDoubleOrNull() ?: 0.0)).replace("{1}", coin),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
