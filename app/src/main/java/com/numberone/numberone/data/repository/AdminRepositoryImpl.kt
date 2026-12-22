@@ -202,11 +202,14 @@ class AdminRepositoryImpl(
 
     override suspend fun setUserBan(userId: String, ban: Boolean): Result<Unit> = runCatching {
         require(userId.isNotBlank()) { tr("معرّف العميل غير صالح") }
-        val res = SupabaseClientProvider.client.functions.invoke(
-            function = "admin-ban-user",
-            body = buildJsonObject { put("user_id", userId); put("ban", ban) }
+        rpc.rpcRaw(
+            "admin_set_customer_ban",
+            buildJsonObject {
+                put("p_user_id", userId.trim())
+                put("p_banned", ban)
+                put("p_reason", "")
+            }
         )
-        require(res.status.isSuccess()) { tr("تعذّر تحديث حالة الحساب") }
         Unit
     }
 
