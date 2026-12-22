@@ -106,3 +106,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main && git reset --soft origin/main && git add -f docs/NumberOne.apk docs/version.json && git commit -m "chore: publish updated NumberOne.apk [skip ci]" && git push
+
+      - name: Deploy APK to Germany VPS
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "docs/NumberOne.apk,docs/version.json"
+          target: "/var/www/numberone"
+          strip_components: 1
