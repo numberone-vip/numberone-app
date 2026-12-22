@@ -195,7 +195,7 @@ internal fun DepositInfoCard(
             // Min deposit info
             minDeposit?.let { min ->
                 Text(
-                    tr("الحد الأدنى للإيداع: {0} {1}").replace("{0}", "%.2f".format(min.toString())).replace("{1}", coin),
+                    tr("الحد الأدنى للإيداع: {0} {1}").replace("{0}", formatMinDeposit(min)).replace("{1}", coin),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
@@ -385,4 +385,9 @@ internal fun shamMethodLabel(method: String): String = when (method) {
     "SHAM_CASH_SYP" -> tr("شام كاش • ليرة سورية")
     "SHAM_CASH_USD" -> tr("شام كاش • دولار أمريكي")
     else -> tr("شام كاش")
+}
+
+internal fun formatMinDeposit(min: Any?): String {
+    val value = (min as? Number)?.toDouble() ?: min?.toString()?.toDoubleOrNull() ?: 0.0
+    return String.format(java.util.Locale.US, "%.2f", value)
 }
