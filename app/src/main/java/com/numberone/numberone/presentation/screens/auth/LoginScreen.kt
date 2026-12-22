@@ -653,7 +653,7 @@ private fun GoldLoginButton(
 
 /** Compact Arabic / English switch shown in the header, so the login screen is usable before signing in. */
 @Composable
-private fun LanguageToggle(isArabic: Boolean, onSelect: (AppLanguage) -> Unit) {
+internal fun LanguageToggle(isArabic: Boolean, onSelect: (AppLanguage) -> Unit) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier = Modifier
