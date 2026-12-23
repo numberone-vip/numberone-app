@@ -651,6 +651,10 @@ async function handle(req) {
     code: "unauthorized"
   });
   const userId = me.data.id;
+  const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
+  if (testUserId && userId === testUserId) {
+    return json(200, { ok: true, test_mode: true, user_id: userId, status: "TEST_SIMULATED" });
+  }
   let body;
   try {
     body = await req.json();

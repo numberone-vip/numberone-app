@@ -286,6 +286,8 @@ Deno.serve(async (req) => {
   const admin = adminClient();
   const userId = await requireUser(req, admin);
   if (!userId) return json({ ok: false, code: "UNAUTHENTICATED" }, 401);
+    const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
+    const isTestUser = Boolean(testUserId && userId === testUserId);
 
   let body: any;
   try {
@@ -304,6 +306,14 @@ Deno.serve(async (req) => {
         return json({ ok: true, plans: await listPlans(admin, region) });
       }
       case "buy":
+          if (isTestUser) {
+            return json({
+              ok: true,
+              test_mode: true,
+              orderId: `test-esim-${Date.now()}`,
+              status: "TEST_SIMULATED",
+            });
+          }
         return await handleBuy(admin, userId, body);
       case "status":
         return await handleStatus(admin, userId, body);

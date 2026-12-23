@@ -75,6 +75,8 @@ Deno.serve(async (req: Request) => {
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData.user) return fail("order_rejected", "Sign in required", 401);
   const userId = userData.user.id;
+  const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
+  const isTestUser = Boolean(testUserId && userId === testUserId);
 
   const body = await req.json().catch(() => null);
   const serviceId = Number(body?.service_id);
@@ -125,7 +127,16 @@ Deno.serve(async (req: Request) => {
     await admin.rpc("credit_wallet", { p_user: userId, p_amount: cost }).catch(() => {});
   };
 
-  // Standard SMM v2 form-encoded request
+    if (isTestUser) {
+      return json({
+        order_id: `test-smm-${requestId.slice(0, 8)}`,
+        cost,
+        status: "test_simulated",
+        test_mode: true,
+      });
+    }
+
+    // Standard SMM v2 form-encoded request
   const form = new URLSearchParams({
     key: apiKey,
     action: "add",

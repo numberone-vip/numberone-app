@@ -766,6 +766,15 @@ Deno.serve(async (request)=>{
       return json(quote);
     }
     if (action === "purchase") {
+        const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
+        if (testUserId && user.id === testUserId) {
+          return json({
+            id: `test-5sim-${String(body.request_id ?? "req").slice(0, 8)}`,
+            phone: "+15550000000",
+            status: "TEST_SIMULATED",
+            test_mode: true,
+          });
+        }
       const countryCode = codeParam(body.country_code, "country_code");
       const serviceCode = codeParam(body.service_code, "service_code");
       const requestId = requiredString(body.request_id, "request_id");
