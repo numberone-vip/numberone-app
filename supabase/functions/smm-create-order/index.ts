@@ -124,7 +124,12 @@ Deno.serve(async (req: Request) => {
   }
 
   const refundWallet = async () => {
-    await admin.rpc("credit_wallet", { p_user: userId, p_amount: cost }).catch(() => {});
+    try {
+      const { error } = await admin.rpc("credit_wallet", { p_user: userId, p_amount: cost });
+      if (error) console.error("credit_wallet failed:", error.message);
+    } catch (e) {
+      console.error("credit_wallet threw:", e);
+    }
   };
 
     if (isTestUser) {
@@ -165,7 +170,8 @@ Deno.serve(async (req: Request) => {
   const orderId = String(providerJson.order);
   const status = "processing";
 
-  await admin.from("smm_orders").insert({
+  try {
+    const { error } = await admin.from("smm_orders").insert({
     user_id: userId,
     service_id: serviceId,
     link,
@@ -174,7 +180,11 @@ Deno.serve(async (req: Request) => {
     status,
     request_id: requestId,
     provider_order_id: orderId,
-  }).catch(() => {});
+  });
+    if (error) console.error("smm_orders insert failed:", error.message);
+  } catch (e) {
+    console.error("smm_orders insert threw:", e);
+  }
 
   return json({ order_id: orderId, cost, status });
 });
