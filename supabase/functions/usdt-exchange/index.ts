@@ -77,14 +77,17 @@ serve(async (req) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
+    const syncSecret = req.headers.get("x-sync-secret") ?? "";
+    const expectedSyncSecret = Deno.env.get("PROXY_SYNC_SECRET") ?? "";
+    const isSyncAuthorized = Boolean(expectedSyncSecret) && syncSecret === expectedSyncSecret;
     const authHeader = req.headers.get("Authorization") ?? "";
-    if (!authHeader) return fail("UNAUTHORIZED");
+    if (!authHeader && !isSyncAuthorized) return fail("UNAUTHORIZED");
 
     // Client scoped to the caller JWT (for auth + user-scoped RPCs)
     const userClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
+    const { data: userData, error: userErr } = isSyncAuthorized ? { data: { user: null }, error: null } : await userClient.auth.getUser();
     if (userErr || !userData?.user) return fail("UNAUTHORIZED");
     const userId = userData.user.id;
 
