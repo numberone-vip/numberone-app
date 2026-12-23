@@ -255,7 +255,14 @@ begin
 
   -- Telnyx calls: only when a provider cost per minute is configured.
   if cfg.telnyx_call_cost_per_min_usd is not null then
-    call_rate := (public.app_price_bulk('telnyx_call', array[cfg.telnyx_call_cost_per_min_usd]))[1];
+    call_rate := (
+      public.app_price_bulk(
+        'telnyx_call'::text,
+        array[cfg.telnyx_call_cost_per_min_usd]::numeric[],
+        null::text,
+        null::text
+      )
+    )[1];
     update public.telnyx_config set
       voice_rate_per_min = call_rate,
       updated_at = now()
