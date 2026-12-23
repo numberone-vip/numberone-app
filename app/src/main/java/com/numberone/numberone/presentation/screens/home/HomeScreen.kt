@@ -792,7 +792,6 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
         ActionRow(tr("الدعم الفني"), tr("تواصل مع فريق الدعم والمساعدة"), Icons.Filled.SupportAgent, { onNavigate(AppRoutes.SUPPORT) })
         ActionRow(tr("الإعدادات"), tr("اللغة، المظهر، والأمان"), Icons.Filled.Settings, { onNavigate(AppRoutes.SETTINGS) })
         if (adminConfirmed) ActionRow(tr("لوحة الإدارة"), tr("إدارة نسب الربح والطلبات والإيداعات"), Icons.Filled.AdminPanelSettings, { onNavigate(AppRoutes.ADMIN) }, highlighted = true)
-                ActionRow(tr("خدمات السوشيال ميديا"), tr("تصفح الباقات والطلبات النشطة"), Icons.Filled.Public, { onNavigate(AppRoutes.SMM) })
 ActionRow(tr("ادعُ صديقاً واربح"), tr("احصل على 10% مكافأة على أول إيداع لصديقك"), Icons.Filled.CardGiftcard, { onNavigate(AppRoutes.REFERRALS) })
         ShareAppRow(showDivider = false)
         }
@@ -801,14 +800,14 @@ ActionRow(tr("ادعُ صديقاً واربح"), tr("احصل على 10% مكا
 }
 
 /** Official Number One website linked from the share message. TODO: replace with the official site URL. */
-private const val SHARE_URL = "https://vip.numberone-vip.aclclouds.online"
+private const val SHARE_URL = "https://numberone-app.duckdns.org"
 
 @Composable
 private fun ShareAppRow(showDivider: Boolean = true) {
     val ctx = LocalContext.current
     ActionRow(
         tr("شارك NUMBER ONE"),
-        tr("احصل على أرقام دولية، eSIM، دام كاش وUSDT"),
+        tr("احصل على أرقام دولية، eSIM، شام كاش وUSDT"),
         Icons.Filled.Share,
         { shareApp(ctx) },
         showDivider = showDivider
@@ -894,6 +893,13 @@ private fun BusinessServicesSection(onNavigate: (String) -> Unit) {
                         Icons.Filled.LocationOn,
                         { onNavigate(BusinessRoutes.ADDRESS_GENERATOR) },
                         showDivider = false,
+            )
+            ActionRow(
+                tr("خدمات السوشيال ميديا"),
+                tr("تصفح الباقات والطلبات النشطة"),
+                Icons.Filled.Public,
+                { onNavigate(AppRoutes.SMM) },
+                showDivider = true,
             )
         }
     }
