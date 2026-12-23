@@ -88,7 +88,7 @@ serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
     const { data: userData, error: userErr } = isSyncAuthorized ? { data: { user: null }, error: null } : await userClient.auth.getUser();
-    if (userErr || !userData?.user) return fail("UNAUTHORIZED");
+    if (!isSyncAuthorized && (userErr || !userData?.user)) return fail("UNAUTHORIZED");
     const userId = userData.user.id;
 
     // Service-role client for privileged usdt_* RPCs
