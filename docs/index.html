@@ -1,433 +1,612 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Number One | هويتك الرقمية الخاصة</title>
-  <meta name="description" content="Number One: امتلك رقماً دولياً خاصاً، واحمِ رقمك الشخصي، واتصل بالخطوط الأرضية وشبكات الجوال بجودة صوت واضحة.">
-  <meta name="theme-color" content="#05070f">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #05070f;
-      --bg-2: #0a1020;
-      --night: #0f1a33;
-      --night-2: #16264a;
-      --gold: #d4af5a;
-      --gold-2: #f3d98b;
-      --text: #f4f1ea;
-      --muted: #a9b3c8;
-      --line: rgba(212, 175, 90, 0.22);
-      --radius: 18px;
-      --font: "Cairo", "Tajawal", "Segoe UI", Tahoma, sans-serif;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
-    body {
-      font-family: var(--font);
-      background:
-        radial-gradient(1200px 600px at 85% -10%, rgba(22, 38, 74, 0.9), transparent 60%),
-        radial-gradient(900px 500px at -10% 30%, rgba(212, 175, 90, 0.08), transparent 60%),
-        linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
-      color: var(--text);
-      line-height: 1.8;
-      min-height: 100vh;
-      overflow-x: hidden;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-    a { color: inherit; text-decoration: none; }
-    .wrap { width: min(1100px, 92%); margin: 0 auto; }
-
-    /* Header */
-    header {
-      position: sticky; top: 0; z-index: 50;
-      backdrop-filter: blur(12px);
-      background: rgba(5, 7, 15, 0.72);
-      border-bottom: 1px solid var(--line);
-    }
-    .nav { display: flex; align-items: center; justify-content: space-between; height: 68px; gap: 12px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; letter-spacing: .3px; }
-    .logo {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, var(--gold-2), var(--gold));
-      color: #0a0f1f; display: grid; place-items: center; font-weight: 900; font-size: 18px;
-      box-shadow: 0 6px 20px rgba(212, 175, 90, .25);
-    }
-    .nav-links { display: flex; gap: 18px; color: var(--muted); font-size: 15px; }
-    .nav-links a:hover { color: var(--gold-2); }
-    @media (max-width: 640px) { .nav-links { display: none; } }
-
-    /* Hero */
-    .hero { padding: 72px 0 56px; text-align: center; position: relative; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 16px; border-radius: 999px;
-      border: 1px solid var(--line); color: var(--gold-2);
-      background: rgba(212, 175, 90, 0.06); font-size: 14px; font-weight: 600;
-    }
-    h1 {
-      font-size: clamp(34px, 6vw, 60px); font-weight: 900; line-height: 1.25;
-      margin: 22px 0 16px;
-    }
-    h1 .gold {
-      background: linear-gradient(90deg, var(--gold-2), var(--gold));
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .lead { color: var(--muted); font-size: clamp(16px, 2.2vw, 19px); max-width: 720px; margin: 0 auto 32px; }
-
-    .cta-row { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-      padding: 16px 34px; border-radius: 14px; font-weight: 800; font-size: 18px;
-      border: 0; cursor: pointer; font-family: var(--font);
-      transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
-    }
-    .btn-gold {
-      color: #0a0f1f;
-      background: linear-gradient(135deg, var(--gold-2) 0%, var(--gold) 100%);
-      box-shadow: 0 14px 40px rgba(212, 175, 90, .28);
-    }
-    .btn-gold:hover { transform: translateY(-2px); box-shadow: 0 18px 50px rgba(212, 175, 90, .38); }
-    .btn-ghost {
-      color: var(--text); background: rgba(255, 255, 255, .04);
-      border: 1px solid var(--line);
-    }
-    .btn-ghost:hover { background: rgba(255, 255, 255, .08); }
-    .security {
-      display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
-      color: var(--muted); font-size: 14px;
-    }
-    .trust {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 18px;
-      margin-top: 22px; color: var(--muted); font-size: 14px;
-    }
-    .trust span::before { content: "✦ "; color: var(--gold); }
-
-    /* Sections */
-    section { padding: 64px 0; }
-    .eyebrow { color: var(--gold); font-weight: 700; font-size: 14px; letter-spacing: .5px; }
-    h2 { font-size: clamp(26px, 4vw, 38px); font-weight: 900; margin: 8px 0 14px; line-height: 1.3; }
-    .sub { color: var(--muted); max-width: 680px; }
-
-    .grid { display: grid; gap: 18px; margin-top: 36px; grid-template-columns: repeat(3, 1fr); }
-    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
-    .card {
-      background: linear-gradient(160deg, rgba(22, 38, 74, .55), rgba(10, 16, 32, .8));
-      border: 1px solid var(--line); border-radius: var(--radius);
-      padding: 26px; position: relative; overflow: hidden;
-    }
-    .card .ico {
-      width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center;
-      background: rgba(212, 175, 90, .12); color: var(--gold-2); font-size: 22px; margin-bottom: 14px;
-    }
-    .card h3 { font-size: 19px; font-weight: 800; margin-bottom: 6px; }
-    .card p { color: var(--muted); font-size: 15px; }
-
-    /* Steps */
-    .steps { display: grid; gap: 18px; margin-top: 36px; grid-template-columns: repeat(3, 1fr); }
-    @media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
-    .step {
-      border: 1px solid var(--line); border-radius: var(--radius); padding: 28px;
-      background: rgba(255, 255, 255, .02); position: relative;
-    }
-    .step-num {
-      font-size: 44px; font-weight: 900; line-height: 1;
-      background: linear-gradient(135deg, var(--gold-2), var(--gold));
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .step h3 { font-size: 19px; margin: 12px 0 6px; font-weight: 800; }
-    .step p { color: var(--muted); font-size: 15px; }
-
-    /* Invite code box */
-    .invite {
-      margin-top: 40px; border-radius: 22px; padding: 34px 26px; text-align: center;
-      background:
-        linear-gradient(135deg, rgba(212, 175, 90, .12), rgba(22, 38, 74, .6)),
-        var(--night);
-      border: 1px solid var(--line);
-    }
-    .invite p { color: var(--muted); margin-bottom: 16px; }
-    .code-box {
-      display: inline-flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: center;
-      padding: 12px 12px 12px 22px; border-radius: 16px;
-      background: rgba(5, 7, 15, .7); border: 1px dashed var(--gold);
-    }
-    .code {
-      font-size: clamp(22px, 4vw, 30px); font-weight: 900; letter-spacing: 4px;
-      color: var(--gold-2); direction: ltr; font-family: "Courier New", monospace;
-    }
-    .copy-btn {
-      padding: 12px 22px; border-radius: 12px; border: 0; cursor: pointer;
-      font-family: var(--font); font-weight: 800; font-size: 15px;
-      color: #0a0f1f; background: linear-gradient(135deg, var(--gold-2), var(--gold));
-    }
-    .copy-btn:active { transform: scale(.97); }
-
-    /* FAQ */
-    .faq { margin-top: 32px; display: grid; gap: 12px; max-width: 820px; }
-    details {
-      border: 1px solid var(--line); border-radius: 14px;
-      background: rgba(255, 255, 255, .02); padding: 4px 20px;
-    }
-    summary {
-      cursor: pointer; list-style: none; padding: 16px 0; font-weight: 700; font-size: 17px;
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-    }
-    summary::-webkit-details-marker { display: none; }
-    summary::after { content: "+"; color: var(--gold); font-size: 24px; font-weight: 400; }
-    details[open] summary::after { content: "−"; }
-    details p { color: var(--muted); padding: 0 0 18px; font-size: 15px; }
-
-    /* Final CTA + footer */
-    .final { text-align: center; }
-    .final .btn-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 26px; }
-    footer {
-      border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted);
-      font-size: 14px; text-align: center;
-    }
-    footer .links { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
-    footer .links a:hover { color: var(--gold-2); }
-
-    /* Toast */
-    .toast {
-      position: fixed; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); left: 50%;
-      transform: translate(-50%, 140%); transition: transform .35s ease;
-      background: var(--night-2); color: var(--text); border: 1px solid var(--gold);
-      padding: 14px 22px; border-radius: 14px; font-weight: 700; z-index: 100;
-      box-shadow: 0 12px 40px rgba(0, 0, 0, .5); max-width: 92%;
-    }
-    .toast.show { transform: translate(-50%, 0); }
-
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      * { transition: none !important; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="description" content="Number One: الرئيسية، الرصيد، أرقامك الدائمة، وخدمات رجال الأعمال والمسافرين">
+<meta name="theme-color" content="#050608">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Number One">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Number One · الرئيسية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css">
+<style>
+.addr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(229,198,135,.12)}
+.addr-val{flex:1;min-width:0;overflow-wrap:anywhere}
+.addr-val small{display:block;font-size:11.5px}
+.addr-cp{flex:0 0 auto;min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid var(--line-strong);background:transparent;color:var(--gold);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.addr-cp:active{transform:scale(.97)}
+.addr-all{margin-top:6px}
+.lk-input{width:100%;min-height:50px;margin-top:8px;border-radius:999px;background:#0D1017;color:#F4F1EA;border:1px solid rgba(229,198,135,.3);padding:10px 16px;font:inherit;direction:ltr;text-align:left}
+.lk-price{font-size:12.5px;color:var(--muted);margin:10px 2px 14px;line-height:1.6}
+.lk-alert{margin-top:12px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.6}
+.lk-alert.err{background:rgba(242,139,130,.1);color:var(--err);border:1px solid rgba(242,139,130,.3)}
+.lk-alert.info{background:rgba(229,198,135,.08);color:var(--gold-hi);border:1px solid var(--line)}
+.lk-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(229,198,135,.12);font-size:14px}
+.lk-row:last-child{border-bottom:0}
+.lk-row>span{color:var(--muted)}
+.lk-row>b{font-weight:700;text-align:left;overflow-wrap:anywhere}
+</style>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="NUMBER ONE" />
+  <meta property="og:url" content="https://numberone-app.duckdns.org" />
+  <meta property="og:title" content="Number One | أرقام دولية، eSIM، شام كاش و USDT" />
+  <meta property="og:description" content="أرقام دولية وتفعيل فوري، شرائح eSIM للسفر، محفظة رقمية وتحويل USDT، وخدمات السوشيال ميديا في مكان واحد." />
+  <meta property="og:image" content="https://numberone-app.duckdns.org/assets/og-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Number One | أرقام دولية، eSIM، شام كاش و USDT" />
+  <meta name="twitter:description" content="أرقام دولية وتفعيل فوري، شرائح eSIM للسفر، محفظة رقمية وتحويل USDT، وخدمات السوشيال ميديا في مكان واحد." />
+  <meta name="twitter:image" content="https://numberone-app.duckdns.org/assets/og-preview.png" />
 </head>
-<body>
+<body class="page-home">
 
-  <header>
-    <div class="wrap nav">
-      <div class="brand">
-        <div class="logo">N</div>
-        <span>Number One</span>
-      </div>
-      <nav class="nav-links">
-        <a href="#features">المزايا</a>
-        <a href="#start">ابدأ الآن</a>
-        <a href="#faq">الأسئلة الشائعة</a>
-      </nav>
+<main class="wrap page-main home">
+
+  <!-- 1 · Header -->
+  <header class="h-top">
+    <div class="h-brand-block">
+      <div class="h-brand">NUMBER ONE</div>
+      <div class="h-status"><span class="h-status-dot" aria-hidden="true"></span>الشبكة متصلة</div>
+    </div>
+    <div class="h-icons">
+      <button type="button" class="h-iconbtn" id="btnBell" aria-label="الإشعارات">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+        <span class="h-badge" id="bellBadge" hidden>0</span>
+      </button>
+      <button type="button" class="h-iconbtn" id="btnQuickLogout" aria-label="تسجيل الخروج">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/></svg>
+      </button>
     </div>
   </header>
 
-  <main>
-    <!-- Hero -->
-    <div class="hero">
-      <div class="wrap">
-        <span class="badge">🔒 هويتك الرقمية الخاصة</span>
-        <h1>امتلك <span class="gold">رقمك الدولي</span><br>وابقَ خلف الستار</h1>
-        <p class="lead">
-          خط دولي خاص بك يمنحك هوية رقمية راقية، ويحمي رقمك الشخصي عند التواصل مع المعلنين والعملاء والشركات،
-          ويتيح لك الاتصال بالخطوط الأرضية وشبكات الجوال داخل سوريا وخارجها بجودة صوت واضحة واتصال مستقر.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-gold" href="./NumberOne.apk" download>
-            ⬇ تحميل التطبيق الآن
-          </a>
-<div style="margin: 14px auto; max-width: 420px; text-align: center; direction: rtl; font-family: sans-serif;">
-  <a href="https://cdn.jsdelivr.net/gh/numberone-vip/numberone-app@main/docs/NumberOne.apk"
-     style="display: block; background: linear-gradient(135deg, #D4AF37, #AA8020); color: #0B0B0D; font-weight: bold; text-decoration: none; padding: 13px 18px; border-radius: 12px; font-size: 15px; box-shadow: 0 4px 15px rgba(212,175,55,0.3);">
-    ⚡ سيرفر تحميل فائق السرعة لسوريا (CDN)
-  </a>
-  <div style="color: #aaa; font-size: 12px; margin-top: 6px;">موصى به في حال بطء التحميل من الرابط الأساسي</div>
+  <!-- 2 · Primary number -->
+  <section class="h-numcard" aria-labelledby="primaryTitle">
+    <button type="button" class="h-copy" id="btnCopyPrimary" aria-label="نسخ الرقم" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+    </button>
+    <div class="h-numtext">
+      <span class="h-numlabel" id="primaryTitle">رقمك الدائم الأساسي</span>
+      <span class="h-numval" id="primaryNumber">+1 305 888 0100</span>
+    </div>
+  </section>
+
+  <!-- 3 · Balance card -->
+  <section class="h-balcard" aria-labelledby="balLabel">
+    <div class="h-bal-top">
+      <span class="h-bal-id">ID: <span id="accId">—</span></span>
+      <span class="h-bal-label" id="balLabel">الرصيد المتاح</span>
+    </div>
+    <div class="h-bal-amount" aria-live="polite"><span id="dashBal">—</span> <span class="h-bal-cur" id="dashCur">USDT</span></div>
+    <a class="h-pill" href="wallet.html#panel-deposit">شحن سريع</a>
+  </section>
+
+  <!-- 3b · Android app & install -->
+  <div class="no-dl">
+    <a class="no-apk" data-apk hidden href="#" rel="noopener">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+      <span>تحميل تطبيق Android (APK)</span>
+    </a>
+    <button type="button" class="no-install" data-install hidden>تثبيت على الشاشة الرئيسية</button>
+  </div>
+
+  <!-- 4 · Quick actions (right to left) -->
+  <nav class="h-quick" aria-label="إجراءات سريعة">
+    <a class="h-q" href="numbers.html#dedicated">
+      <span class="h-qcircle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+      <span class="h-qlabel">أرقام دولية دائمة</span>
+    </a>
+    <a class="h-q" href="temp-numbers.html">
+      <span class="h-qcircle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></span>
+      <span class="h-qlabel">أرقام دولية مؤقتة</span>
+    </a>
+    <a class="h-q" href="wallet.html">
+      <span class="h-qcircle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.5h2"/></svg></span>
+      <span class="h-qlabel">شحن الرصيد</span>
+    </a>
+    <a class="h-q" href="wallet.html#history">
+      <span class="h-qcircle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>
+      <span class="h-qlabel">السجل</span>
+    </a>
+  </nav>
+
+  <!-- 5 · Business & travelers services -->
+  <h2 class="h-sectitle">خدمات رجال الأعمال والمسافرين</h2>
+  <section class="menu-list" aria-label="خدمات رجال الأعمال والمسافرين">
+    <a class="menu-row" href="connectivity.html#esim">
+      <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M10 7h4M10 11h1M13 11h1M10 15h1M13 15h1"/></svg></span>
+      <span class="txt"><b>شريحة السفر eSIM</b><small>باقات إنترنت حسب الدولة، تُدفع بـ USDT</small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </a>
+    <button type="button" class="menu-row menu-btn" id="btnLookup">
+      <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M4 12h7M4 17h5"/><circle cx="17" cy="15" r="3.5"/><path d="M19.5 17.5L21 19"/></svg></span>
+      <span class="txt"><b>فحص الأرقام للشركات</b><small>حالة الرقم والشبكة والتجوال لأي رقم دولي</small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <a class="menu-row" href="connectivity.html#proxies">
+      <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/></svg></span>
+      <span class="txt"><b>بروكسيات ثابتة (Static Proxy)</b><small>عناوين IP سكنية ثابتة ومخصصة (HTTP &amp; SOCKS5)</small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </a>
+    <button type="button" class="menu-row menu-btn" id="btnAddress">
+      <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+      <span class="txt"><b>مولّد العناوين الدولية (مجاناً)</b><small>عنوان ورمز بريدي مطابق لدولة الرقم أو البروكسي</small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <a class="menu-row" href="exchange.html">
+      <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg></span>
+      <span class="txt"><b>بيع وشراء USDT</b><small>اشترِ USDT إلى محفظتك أو بعها مقابل رصيد التطبيق</small></span>
+      <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    </a>
+        <a class="menu-row" href="smm.html">
+          <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></span>
+          <span class="txt"><b>خدمات السوشيال ميديا (SMM)</b><small>زيادة متابعين وتفاعل ومشاهدات لجميع المنصات</small></span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </a>
+        <button type="button" class="menu-row share-row" onclick="shareNumberOneApp()">
+          <span class="ico-circle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"/></svg></span>
+          <span class="txt"><b>شارك Number One 🎁</b><small>ادعُ أصدقاءك واربحوا معاً مكافآت الإحالة</small></span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+        </button>
+  </section>
+
+  <!-- 6 · Active numbers -->
+  <div class="h-sechead">
+    <h2 class="h-sectitle">أرقامي النشطة</h2>
+    <a class="h-addnum" href="numbers.html#dedicated">+ إضافة رقم</a>
+  </div>
+  <section class="h-numlist" id="numList" aria-live="polite">
+    <p class="h-empty" id="numEmpty" hidden>لا يوجد رقم نشط بعد. <a href="numbers.html#dedicated">اطلب رقمك الآن</a></p>
+  </section>
+
+</main>
+
+<!-- Notifications sheet -->
+<div id="notifSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="notifTitle">
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 id="notifTitle">الإشعارات</h3>
+      <button type="button" class="sheet-close" data-close="notifSheet" aria-label="إغلاق">×</button>
+    </div>
+    <div id="notifBody" class="h-notif-body"><p class="muted">جارٍ التحميل…</p></div>
+  </div>
 </div>
 
-<div style="margin: 18px auto; max-width: 420px; background: rgba(212, 175, 55, 0.12); border: 1px solid rgba(212, 175, 55, 0.45); border-radius: 14px; padding: 14px 16px; text-align: right; direction: rtl; font-family: sans-serif; color: #f5f5f5; font-size: 13.5px; line-height: 1.7;">
-  <div style="color: #D4AF37; font-weight: bold; margin-bottom: 6px;">💡 طريقة التثبيت السريع (لجميع هواتف أندرويد):</div>
-  <div>1️⃣ بعد تنزيل الملف، اضغط عليه لبدء التثبيت.</div>
-  <div>2️⃣ إذا ظهرت رسالة حماية Google Play، اضغط على <strong style="color:#D4AF37;">«مزيد من التفاصيل» (More details)</strong>.</div>
-  <div>3️⃣ اضغط على <strong style="color:#D4AF37;">«التثبيت على أي حال» (Install anyway)</strong> وسيعمل التطبيق فوراً.</div>
+<!-- International address generator -->
+<div id="addrSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="addrTitle">
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 id="addrTitle">مولّد العناوين الدولية</h3>
+      <button type="button" class="sheet-close" data-close="addrSheet" aria-label="إغلاق">×</button>
+    </div>
+    <label class="h-field-label" for="addrCountry">الدولة</label>
+    <select id="addrCountry" class="h-select"></select>
+    <button type="button" class="btn block" id="btnAddrGen" style="margin-top:14px">توليد عنوان</button>
+    <div id="addrOut" class="h-addr-out" hidden></div>
+  </div>
 </div>
 
-          <div class="security">
-            <span>🛡️ نسخة رسمية</span>
-            <span>•</span>
-            <span>🔄 محدّثة باستمرار</span>
-          </div>
-        </div>
-        <div class="trust">
-          <span>حماية رقمك الشخصي</span>
-          <span>جودة صوت واضحة</span>
-          <span>اتصال بالأرضي والجوال</span>
-        </div>
-      </div>
+<!-- Number lookup (HLR) -->
+<div id="lookupSheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lookupTitle">
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <h3 id="lookupTitle">فحص الأرقام للشركات</h3>
+      <button type="button" class="sheet-close" data-close="lookupSheet" aria-label="إغلاق">×</button>
     </div>
+    <p class="muted" style="font-size:13px">أدخل أي رقم بصيغته الدولية (مثل +13055550100) لمعرفة حالته وشبكته وصلاحيته.</p>
+    <label class="h-field-label" for="lkNumber">الرقم الدولي</label>
+    <input id="lkNumber" class="lk-input" type="tel" inputmode="tel" dir="ltr" autocomplete="off" placeholder="+13055550100">
+    <p class="lk-price" id="lkPrice">جارٍ تحميل السعر…</p>
+    <button type="button" class="btn block" id="btnLkRun" disabled>فحص الرقم</button>
+    <div id="lkAlert" class="lk-alert" role="alert" hidden></div>
+    <div id="lkOut" class="h-addr-out" hidden></div>
+  </div>
+</div>
 
-    <!-- Features -->
-    <section id="features">
-      <div class="wrap">
-        <div class="eyebrow">لماذا Number One؟</div>
-        <h2>خصوصية تليق بك، وقوة تثق بها</h2>
-        <p class="sub">صُمم التطبيق ليمنحك استقلالية أكبر في التواصل، مع إبقاء رقمك الشخصي بعيداً عن الطرف الآخر.</p>
-        <div class="grid">
-          <div class="card">
-            <div class="ico">🛡️</div>
-            <h3>رقمك الشخصي محمي</h3>
-            <p>تواصل مع المعلنين والعملاء والشركات برقم مخصص، واحتفظ بخصوصية رقمك الحقيقي.</p>
-          </div>
-          <div class="card">
-            <div class="ico">🌍</div>
-            <h3>خط دولي بهوية راقية</h3>
-            <p>اختر رقماً دولياً يعكس مكانتك، ويمنح حضورك الرقمي طابعاً احترافياً متميزاً.</p>
-          </div>
-          <div class="card">
-            <div class="ico">🎙️</div>
-            <h3>صوت واضح واتصال مستقر</h3>
-            <p>اتصال بالخطوط الأرضية وشبكات الجوال داخل سوريا وخارجها بجودة صوت واضحة.</p>
-          </div>
-        </div>
-      </div>
-    </section>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="assets/app.js" defer></script>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var NO = window.NO;
+  if (!NO) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var SERVICE_NUMBER = "+13058880100";
+  var SHEET_IDS = ["notifSheet", "addrSheet", "lookupSheet"];
 
-    <!-- Steps -->
-    <section id="start">
-      <div class="wrap">
-        <div class="eyebrow">ابدأ في ثلاث خطوات</div>
-        <h2>من التحميل إلى أول مكالمة</h2>
-        <div class="steps">
-          <div class="step">
-            <div class="step-num">01</div>
-            <h3>حمّل التطبيق</h3>
-            <p>اضغط زر التحميل أعلاه، وثبّت ملف التطبيق على هاتفك.</p>
-          </div>
-          <div class="step">
-            <div class="step-num">02</div>
-            <h3>أنشئ حسابك</h3>
-            <p>سجّل حسابك واستخدم كود الدعوة الرسمي <strong>NUMBERONE</strong> عند التسجيل، ويتم تفعيل حسابك فوراً.</p>
-          </div>
-          <div class="step">
-            <div class="step-num">03</div>
-            <h3>اختر رقمك الدولي</h3>
-            <p>اختر الرقم الذي يناسب هويتك، وابدأ التواصل بخصوصية عالية.</p>
-          </div>
-        </div>
+  // Calling-code → flag (longest prefixes first). +1 is shared by North America; shown as US.
+  var FLAGS = [
+    ["971","🇦🇪"],["966","🇸🇦"],["963","🇸🇾"],["962","🇯🇴"],["964","🇮🇶"],["961","🇱🇧"],["974","🇶🇦"],
+    ["965","🇰🇼"],["968","🇴🇲"],["973","🇧🇭"],["972","🇮🇱"],["970","🇵🇸"],["90","🇹🇷"],["44","🇬🇧"],
+    ["49","🇩🇪"],["33","🇫🇷"],["39","🇮🇹"],["34","🇪🇸"],["31","🇳🇱"],["20","🇪🇬"],["60","🇲🇾"],
+    ["62","🇮🇩"],["91","🇮🇳"],["92","🇵🇰"],["1","🇺🇸"]
+  ];
+  function flagFor(phone) {
+    var d = String(phone || "").replace(/\D/g, "");
+    for (var i = 0; i < FLAGS.length; i++) if (d.indexOf(FLAGS[i][0]) === 0) return FLAGS[i][1];
+    return "🌐";
+  }
+  function formatPhone(phone) {
+    var p = String(phone || "").replace(/[^\d+]/g, "");
+    if (!p) return "—";
+    var d = p.replace(/\D/g, "");
+    if (p.indexOf("+1") === 0 && d.length === 11) return "+1 " + d.slice(1, 4) + " " + d.slice(4, 7) + " " + d.slice(7);
+    return "+" + d.replace(/(\d{3})(?=\d)/g, "$1 ");
+  }
+  function dateOnly(ts) {
+    if (!ts) return "—";
+    var t = new Date(ts);
+    if (isNaN(t)) return "—";
+    return t.toISOString().slice(0, 10);
+  }
+  function copyText(text, btn, msg) {
+    var done = function () { NO.toast(msg || "تم نسخ الرقم", true); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { NO.toast("تعذّر النسخ", false); });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { NO.toast("تعذّر النسخ", false); }
+      ta.remove();
+    }
+  }
 
-        <!-- Invite code -->
-        <div class="invite">
-          <p>كود الدعوة الرسمي</p>
-          <div class="code-box">
-            <span class="code" id="inviteCode">NUMBERONE</span>
-            <button class="copy-btn" id="copyBtn" type="button">نسخ الكود</button>
-          </div>
-        </div>
-      </div>
-    </section>
+  // ---------- Account ID (short, from the user id) ----------
+  function paintAccount() {
+    var s = NO.session;
+    $("accId").textContent = s && s.user ? String(s.user.id).slice(0, 8) : "—";
+  }
 
-    <!-- FAQ -->
-    <section id="faq">
-      <div class="wrap">
-        <div class="eyebrow">الأسئلة الشائعة</div>
-        <h2>كل ما تحتاج معرفته قبل البدء</h2>
-        <div class="faq">
-          <details>
-            <summary>هل يعمل التطبيق عبر الإنترنت العادي في سوريا؟</summary>
-            <p>نعم، يعمل التطبيق عبر الإنترنت، سواء من خلال شبكة Wi-Fi أو بيانات الهاتف المتاحة لديك.</p>
-          </details>
-          <details>
-            <summary>هل يحمي رقمي الشخصي؟</summary>
-            <p>نعم، تتواصل من خلال رقمك الدولي الخاص، فلا يظهر رقمك الشخصي للطرف الآخر عند استخدام هذا الرقم.</p>
-          </details>
-          <details>
-            <summary>كيف أشحن رصيدي؟</summary>
-            <p>يمكنك شحن رصيد محفظتك بسهولة وأمان عبر تحويلات USDT الرقمية أو عبر شام كاش (Sham Cash) مع تفعيل فوري للرصيد داخل التطبيق.</p>
-          </details>
-          <details>
-            <summary>هل كود الدعوة مطلوب؟</summary>
-            <p>أدخل كود الدعوة الرسمي <strong>NUMBERONE</strong> عند إنشاء حسابك.</p>
-          </details>
-          <details>
-            <summary>هل التطبيق محدّث؟</summary>
-            <p>نعم، نعمل باستمرار على تحسين الأداء وإضافة المزايا. تابع قناة التحديثات الرسمية لتعرف كل جديد.</p>
-          </details>
-        </div>
-      </div>
-    </section>
+  // ---------- Live balance (wallet_get_my_summary via the shared engine) ----------
+  function paintBalance(row) {
+    var n = Number(row && row.balance);
+    $("dashBal").textContent = isFinite(n) ? n.toFixed(2) : "0.00";
+    if (row && row.currency) $("dashCur").textContent = row.currency;
+  }
+  document.addEventListener("no:balance", function (e) { paintBalance(e.detail); });
 
-    <!-- Final CTA -->
-    <section class="final">
-      <div class="wrap">
-        <h2>ابدأ هويتك الرقمية الخاصة</h2>
-        <p class="sub" style="margin: 0 auto;">حمّل التطبيق الآن، واحصل على رقمك الدولي الخاص.</p>
-        <div class="btn-row">
-          <a class="btn btn-gold" href="./NumberOne.apk" download>⬇ تحميل التطبيق</a>
-          <a class="btn btn-ghost" href="https://t.me" target="_blank" rel="noopener noreferrer">📣 قناة التحديثات</a>
-          <a class="btn btn-ghost" href="https://t.me/NumbersStore_Sy" target="_blank" rel="noopener noreferrer">💬 الدعم الفني</a>
-        </div>
-      </div>
-    </section>
-  </main>
+  // ---------- Active numbers (get_my_telnyx_numbers) ----------
+  var numbers = [];
+  function renderNumbers() {
+    var active = numbers.filter(function (n) { return n.status === "active"; });
+    var primary = active[0];
+    // The top card always shows the fixed service number; customer numbers appear in the list below.
+    $("btnCopyPrimary").disabled = false;
+    $("btnCopyPrimary").onclick = function () { copyText(SERVICE_NUMBER, this); };
 
-  <footer>
-    <div class="wrap">
-      <div class="links">
-        <a href="https://t.me" target="_blank" rel="noopener noreferrer">قناة التحديثات الرسمية</a>
-        <a href="https://t.me/NumbersStore_Sy" target="_blank" rel="noopener noreferrer">خدمة العملاء والدعم الفني</a>
-        <a href="#faq">الأسئلة الشائعة</a>
-      </div>
-      <p>© <span id="year"></span> Number One. جميع الحقوق محفوظة.</p>
-    </div>
-  </footer>
+    var list = $("numList");
+    list.querySelectorAll(".h-numrow").forEach(function (el) { el.remove(); });
+    $("numEmpty").hidden = active.length > 0;
+    active.forEach(function (n) {
+      var row = document.createElement("div");
+      row.className = "h-numrow";
+      row.innerHTML =
+        '<span class="h-flag" aria-hidden="true">' + flagFor(n.phone_number) + '</span>' +
+        '<div class="h-numinfo">' +
+          '<div class="h-numline"><b class="h-ltr">' + NO.esc(formatPhone(n.phone_number)) + '</b>' +
+          '<a class="h-caller" href="calls.html#caller-id">Caller ID</a></div>' +
+          '<small>يتجدد في ' + NO.esc(dateOnly(n.expires_at)) + '</small>' +
+        '</div>' +
+        '<button type="button" class="h-iconbtn sm" aria-label="نسخ الرقم"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>' +
+        '<a class="h-iconbtn sm" href="numbers.html#dedicated" aria-label="إعدادات الرقم"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></a>';
+      row.querySelector("button").addEventListener("click", function () { copyText(n.phone_number, this); });
+      list.appendChild(row);
+    });
+  }
+  function loadNumbers() {
+    NO.rpc("get_my_telnyx_numbers").then(function (rows) {
+      numbers = rows || [];
+      renderNumbers();
+    }).catch(function () {});
+  }
 
-  <div class="toast" id="toast" role="status" aria-live="polite">تم نسخ كود الدعوة ✓</div>
-
-  <script>
-    (function () {
-      var CODE = "NUMBERONE";
-      var btn = document.getElementById("copyBtn");
-      var toast = document.getElementById("toast");
-      var timer = null;
-
-      function showToast(msg) {
-        toast.textContent = msg;
-        toast.classList.add("show");
-        clearTimeout(timer);
-        timer = setTimeout(function () { toast.classList.remove("show"); }, 2200);
-      }
-
-      function fallbackCopy(text) {
-        var ta = document.createElement("textarea");
-        ta.value = text;
-        ta.setAttribute("readonly", "");
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        var ok = false;
-        try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
-        document.body.removeChild(ta);
-        return ok;
-      }
-
-      btn.addEventListener("click", function () {
-        var done = function (ok) {
-          showToast(ok ? "تم نسخ كود الدعوة ✓" : "تعذّر النسخ، انسخه يدوياً: " + CODE);
-          if (ok) {
-            btn.textContent = "تم النسخ ✓";
-            setTimeout(function () { btn.textContent = "نسخ الكود"; }, 1800);
-          }
-        };
-        if (navigator.clipboard && window.isSecureContext) {
-          navigator.clipboard.writeText(CODE).then(function () { done(true); }, function () { done(fallbackCopy(CODE)); });
-        } else {
-          done(fallbackCopy(CODE));
-        }
+  // ---------- Notifications: unread badge + sheet ----------
+  function loadUnread() {
+    NO.rpc("count_my_unread_notifications").then(function (n) {
+      var b = $("bellBadge");
+      var c = Number(n) || 0;
+      b.textContent = c > 99 ? "99+" : String(c);
+      b.hidden = c === 0;
+    }).catch(function () {});
+  }
+  function openNotifications() {
+    $("notifSheet").hidden = false;
+    var body = $("notifBody");
+    body.innerHTML = '<p class="muted">جارٍ التحميل…</p>';
+    NO.rpc("get_my_notifications", { p_limit: 30 }).then(function (rows) {
+      if (!rows || !rows.length) { body.innerHTML = '<p class="muted">لا توجد إشعارات بعد.</p>'; return; }
+      body.innerHTML = "";
+      rows.forEach(function (r) {
+        var d = document.createElement("div");
+        d.className = "h-notif" + (r.read_at ? "" : " unread");
+        d.innerHTML = "<b></b><p></p><small></small>";
+        d.querySelector("b").textContent = r.title || "";
+        d.querySelector("p").textContent = r.body || "";
+        d.querySelector("small").textContent = dateOnly(r.created_at);
+        body.appendChild(d);
       });
+      return NO.rpc("mark_all_my_notifications_read").then(function () { loadUnread(); });
+    }).catch(function () {
+      body.innerHTML = '<p class="muted">تعذّر تحميل الإشعارات، أعد المحاولة.</p>';
+    });
+  }
+  $("btnBell").addEventListener("click", openNotifications);
 
-      document.getElementById("year").textContent = new Date().getFullYear();
-    })();
-  </script>
+  // ---------- Logout ----------
+  $("btnQuickLogout").addEventListener("click", function (e) { NO.logout(e); });
+
+  // ---------- Address generator (postal formats per country; phones from reserved/fictional ranges) ----------
+  var LETTERS = "ABCEGHJKLMNPRSTVXY"; // Canadian postal letters (no D F I O Q U W Z)
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function digits(n) { var o = ""; for (var i = 0; i < n; i++) o += Math.floor(Math.random() * 10); return o; }
+  function letter(src) { return src.charAt(Math.floor(Math.random() * src.length)); }
+  var AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  var COUNTRIES = {
+    US: { name: "الولايات المتحدة", flag: "🇺🇸",
+      cities: [["New York","NY"],["Austin","TX"],["Denver","CO"],["Miami","FL"],["Seattle","WA"]],
+      postal: function () { return digits(5); },
+      phone: function () { return "+1 555 01" + digits(2); } },
+    CA: { name: "كندا", flag: "🇨🇦",
+      cities: [["Toronto","ON"],["Vancouver","BC"],["Calgary","AB"],["Montréal","QC"]],
+      postal: function () { return letter(LETTERS) + digits(1) + letter(LETTERS) + " " + digits(1) + letter(LETTERS) + digits(1); },
+      phone: function () { return "+1 555 01" + digits(2); } },
+    GB: { name: "بريطانيا", flag: "🇬🇧",
+      cities: [["London",""],["Manchester",""],["Birmingham",""],["Leeds",""]],
+      postal: function () { return letter(AZ) + digits(1) + " " + digits(1) + letter(AZ) + letter(AZ); },
+      phone: function () { return "+44 7700 9" + digits(5); } },
+    AU: { name: "أستراليا", flag: "🇦🇺",
+      cities: [["Sydney","NSW"],["Melbourne","VIC"],["Brisbane","QLD"],["Perth","WA"]],
+      postal: function () { return digits(4); },
+      phone: function () { return "+61 400 00" + digits(3); } },
+    DE: { name: "ألمانيا", flag: "🇩🇪",
+      cities: [["Berlin",""],["München",""],["Hamburg",""],["Frankfurt am Main",""]],
+      postal: function () { return digits(5); },
+      phone: function () { return "+49 30 1234" + digits(4); } }
+  };
+  var STREETS = ["Main Street","Oak Avenue","Maple Road","Park Lane","Cedar Drive","Market Street","High Street","Station Road","Hauptstraße","Bahnhofstraße","Gartenweg","Lindenallee"];
+  function generateAddress(code) {
+    var c = COUNTRIES[code];
+    var city = pick(c.cities);
+    var street = pick(STREETS);
+    return {
+      street: (1 + Math.floor(Math.random() * 199)) + " " + street,
+      city: city[0] + (city[1] ? ", " + city[1] : ""),
+      postal: c.postal(),
+      phone: c.phone()
+    };
+  }
+  var sel = $("addrCountry");
+  (function fillCountries() {
+    Object.keys(COUNTRIES).forEach(function (k) {
+      var o = document.createElement("option");
+      o.value = k; o.textContent = COUNTRIES[k].flag + " " + COUNTRIES[k].name + " (" + k + ")";
+      sel.appendChild(o);
+    });
+  })();
+  $("btnAddress").addEventListener("click", function () { $("addrSheet").hidden = false; });
+  var EN_NAME = { US: "United States", CA: "Canada", GB: "United Kingdom", AU: "Australia", DE: "Germany" };
+  function addrRow(label, value, msg, ltr) {
+    return '<div class="addr-row"><div class="addr-val"><small class="muted">' + NO.esc(label) + '</small>' +
+      '<div' + (ltr ? ' class="h-ltr"' : "") + '>' + NO.esc(value) + '</div></div>' +
+      '<button type="button" class="addr-cp" data-copy="' + NO.esc(value) + '" data-msg="' + NO.esc(msg) + '">نسخ</button></div>';
+  }
+  $("btnAddrGen").addEventListener("click", function () {
+    var code = sel.value;
+    var a = generateAddress(code);
+    var full = [a.street, a.city, a.postal, EN_NAME[code] || code].join("\n");
+    var out = $("addrOut");
+    out.hidden = false;
+    out.innerHTML =
+      addrRow("الشارع", a.street, "تم نسخ الشارع") +
+      addrRow("المدينة", a.city, "تم نسخ المدينة") +
+      addrRow("الرمز البريدي (ZIP / Postal)", a.postal, "تم نسخ الرمز البريدي", true) +
+      addrRow("هاتف تجريبي", a.phone, "تم نسخ الهاتف", true) +
+      '<p class="h-addr-note">عناوين وأرقام منسّقة للعرض والاختبار فقط، وليست عناوين أو أرقام مرتبطة بأشخاص حقيقيين.</p>' +
+      '<button type="button" class="btn sm block addr-all" data-copy="' + NO.esc(full) + '" data-msg="تم نسخ العنوان بالكامل">نسخ العنوان بالكامل</button>';
+  });
+  $("addrOut").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-copy]") : null;
+    if (b) copyText(b.getAttribute("data-copy"), b, b.getAttribute("data-msg"));
+  });
+
+  // Sheets close
+  document.querySelectorAll("[data-close]").forEach(function (b) {
+    b.addEventListener("click", function () { $(b.dataset.close).hidden = true; });
+  });
+  SHEET_IDS.forEach(function (id) {
+    $(id).addEventListener("click", function (e) { if (e.target === this) this.hidden = true; });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") SHEET_IDS.forEach(function (id) { $(id).hidden = true; });
+  });
+
+  // ---------- Number lookup (HLR via edge function bitcall-hlr; charges the wallet, refunds on definite failure) ----------
+  var CC_NAMES = [["971","الإمارات"],["966","السعودية"],["963","سوريا"],["962","الأردن"],["964","العراق"],["961","لبنان"],["974","قطر"],["965","الكويت"],["968","عُمان"],["973","البحرين"],["972","إسرائيل"],["970","فلسطين"],["90","تركيا"],["44","بريطانيا"],["49","ألمانيا"],["33","فرنسا"],["39","إيطاليا"],["34","إسبانيا"],["31","هولندا"],["20","مصر"],["60","ماليزيا"],["62","إندونيسيا"],["91","الهند"],["92","باكستان"],["61","أستراليا"],["1","أمريكا الشمالية (+1)"]];
+  var LK_ERR = {
+    INVALID_NUMBER: "الرقم غير صحيح. استخدم الصيغة الدولية، مثل +13055550100",
+    VALIDATION_ERROR: "بيانات الطلب غير صالحة، أعد المحاولة",
+    UNAUTHENTICATED: "انتهت جلستك، أعد تسجيل الدخول",
+    INSUFFICIENT_BALANCE: "رصيدك غير كافٍ لتنفيذ الفحص",
+    LOOKUP_FAILED: "تعذّر فحص هذا الرقم، وتم استرداد المبلغ إن خُصم",
+    PROVIDER_FUNDS: "الخدمة غير متاحة مؤقتاً، حاول لاحقاً"
+  };
+  var lkPrice = null, lkNumber = null, lkKey = null, lkBusy = false, lkPending = false;
+  function lkNormalize(raw) {
+    var v = String(raw || "").replace(/[\s\-().]/g, "");
+    if (v.indexOf("00") === 0) v = v.slice(2);
+    if (v.charAt(0) === "+") v = v.slice(1);
+    return /^[1-9]\d{5,14}$/.test(v) ? v : null;
+  }
+  function lkCountry(d) {
+    for (var i = 0; i < CC_NAMES.length; i++) if (d.indexOf(CC_NAMES[i][0]) === 0) return CC_NAMES[i][1];
+    return "غير معروفة";
+  }
+  function lkUuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = Math.random() * 16 | 0;
+      return (c === "x" ? r : (r & 3 | 8)).toString(16);
+    });
+  }
+  function lkAlert(msg, kind) {
+    var a = $("lkAlert");
+    if (!msg) { a.hidden = true; a.textContent = ""; return; }
+    a.hidden = false;
+    a.className = "lk-alert " + kind;
+    a.textContent = msg;
+  }
+  function lkSetPriceText(p) {
+    $("lkPrice").textContent = "سعر الفحص: " + p.toFixed(2) + " USDT. يُخصم عند بدء الفحص، ويُسترد تلقائياً إن تعذّر.";
+  }
+  function lkLoadPrice() {
+    NO.fn("bitcall-hlr", { action: "config" }).then(function (j) {
+      var p = Number(j && j.priceUsdt);
+      if (!isFinite(p)) throw new Error("no price");
+      lkPrice = p;
+      lkSetPriceText(p);
+      $("btnLkRun").disabled = false;
+    }).catch(function () {
+      lkPrice = null;
+      $("lkPrice").textContent = "تعذّر تحميل السعر حالياً، حاول لاحقاً.";
+      $("btnLkRun").disabled = true;
+    });
+  }
+  function lkRender(number, r) {
+    var statusText = { active: "فعّال (متصل)", inactive: "غير متصل", unknown: "غير معروف" }[r.status] || "غير معروف";
+    function yn(v) { return v === true ? "نعم" : v === false ? "لا" : "—"; }
+    var rows = [
+      ["الرقم", formatPhone(number)],
+      ["الحالة", statusText],
+      ["الدولة (حسب بادئة الرقم)", lkCountry(number)],
+      ["الشبكة / الناقل", r.network || "—"],
+      ["منقول (Ported)", yn(r.ported)],
+      ["تجوال (Roaming)", yn(r.roaming)],
+      ["MCC / MNC", r.mccmnc || "—"]
+    ];
+    var out = $("lkOut");
+    out.hidden = false;
+    out.innerHTML = rows.map(function (x) {
+      return '<div class="lk-row"><span>' + NO.esc(x[0]) + '</span><b class="h-ltr">' + NO.esc(x[1]) + '</b></div>';
+    }).join("");
+  }
+  function lkFinish(label) {
+    NO.setBusy($("btnLkRun"), false);
+    $("btnLkRun").textContent = lkPending ? "تحقق مرة أخرى" : "فحص الرقم";
+    lkBusy = false;
+  }
+  function lkHandle(num, j) {
+    var code = j && j.code;
+    if (j && j.ok) {
+      if (j.status === "completed") {
+        lkPending = false;
+        lkAlert("تم الفحص بنجاح.", "info");
+        lkRender(num, j.result || {});
+        return;
+      }
+      if (j.status === "pending_verification") {
+        lkPending = true;
+        lkAlert("الفحص قيد المعالجة لدى المزوّد. اضغط «تحقق مرة أخرى» بعد دقيقة، ولن يُنشأ فحص جديد لهذا الرقم.", "info");
+        return;
+      }
+    }
+    lkPending = false;
+    if (code === "PRICE_CHANGED") {
+      var np = Number(j && j.newPriceUsdt);
+      if (isFinite(np)) { lkPrice = np; lkSetPriceText(np); }
+      lkKey = lkUuid();
+      lkAlert("تغيّر سعر الفحص. راجع السعر الجديد ثم اضغط «فحص الرقم» مرة أخرى.", "err");
+      return;
+    }
+    if (code === "LOOKUP_FAILED") {
+      lkKey = lkUuid();
+      var msg = j && j.status === "refund_pending"
+        ? "تعذّر فحص هذا الرقم، والاسترداد قيد المراجعة من فريق الدعم."
+        : LK_ERR.LOOKUP_FAILED;
+      lkAlert(msg, "err");
+      return;
+    }
+    lkAlert(LK_ERR[code] || "الخدمة غير متوفرة حالياً، حاول لاحقاً", "err");
+  }
+  function lkRun() {
+    if (lkBusy) return;
+    lkAlert("", "");
+    var num = lkNormalize($("lkNumber").value);
+    if (!num) { lkAlert(LK_ERR.INVALID_NUMBER, "err"); return; }
+    if (lkPrice == null) { lkAlert("جارٍ تحميل السعر، أعد المحاولة بعد لحظة.", "err"); return; }
+    if (num !== lkNumber) {
+      lkNumber = num;
+      lkKey = lkUuid();
+      lkPending = false;
+      $("lkOut").hidden = true;
+    }
+    lkBusy = true;
+    var btn = $("btnLkRun");
+    NO.setBusy(btn, true, "جارٍ الفحص…");
+    NO.fn("bitcall-hlr", { action: "lookup", number: num, requestKey: lkKey, expectedPriceUsdt: lkPrice })
+      .then(function (j) { lkHandle(num, j); })
+      .catch(function (e) { lkHandle(num, { ok: false, code: e && e.code }); })
+      .then(function () { lkFinish(); });
+  }
+  $("btnLookup").addEventListener("click", function () {
+    $("lookupSheet").hidden = false;
+    lkAlert("", "");
+    $("lkOut").hidden = true;
+    if (lkPrice == null) lkLoadPrice();
+    setTimeout(function () { $("lkNumber").focus(); }, 60);
+  });
+  $("btnLkRun").addEventListener("click", lkRun);
+  $("lkNumber").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); lkRun(); }
+  });
+  $("lkNumber").addEventListener("input", function () {
+    var n = lkNormalize(this.value);
+    if (n !== lkNumber && lkPending) { lkPending = false; $("btnLkRun").textContent = "فحص الرقم"; }
+  });
+
+  // ---------- Boot once the session is resolved ----------
+  NO.ready.then(function (session) {
+    if (!session) return;
+    paintAccount();
+    NO.rpc("wallet_get_my_summary").then(function (rows) { paintBalance(rows && rows[0]); }).catch(function () {});
+    loadNumbers();
+    loadUnread();
+  });
+  // Keep the live balance and badge fresh with the shared 30s refresher
+  document.addEventListener("no:balance", function () { loadUnread(); });
+});
+</script>
+
+<script>
+async function shareNumberOneApp() {
+  const url = "https://numberone-app.duckdns.org";
+  const text = "Number One 🌍\nأرقام دولية وتفعيل فوري، شرائح eSIM للسفر، محفظة رقمية وتبديل USDT، وخدمات السوشيال ميديا… كل شي في مكان واحد.\n\nانضم الآن وخذ مكافآت الإحالة 🎁\n\u2066" + url + "\u2069";
+  const shareData = { title: "Number One", text: text, url: url };
+  try {
+    const res = await fetch("/assets/og-preview.png?v=2026-12-18b", { cache: "no-store" });
+    if (res.ok) {
+      const file = new File([await res.blob()], "numberone.png", { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        shareData.files = [file];
+      }
+    }
+  } catch (e) { /* image is optional */ }
+  if (navigator.share) {
+    try { await navigator.share(shareData); } catch (e) { /* user cancelled */ }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(text + "\n" + url);
+    (window.NO && typeof window.NO.toast === "function") ? window.NO.toast("تم نسخ رسالة المشاركة، أرسلها لأصدقائك!", true) : alert("تم نسخ رسالة المشاركة!");
+  } catch (e) {
+    (window.NO && typeof window.NO.toast === "function") ? window.NO.toast("تعذّر النسخ، حاول مرة أخرى", false) : alert("تعذّر النسخ");
+  }
+}
+</script>
+
 </body>
 </html>
