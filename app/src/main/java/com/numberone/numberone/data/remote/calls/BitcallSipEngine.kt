@@ -288,6 +288,10 @@ class BitcallSipEngine {
             return
         }
 
+        val cseqHeader = msg.header("cseq").orEmpty()
+        val isInviteResp = cseqHeader.endsWith("INVITE", ignoreCase = true)
+        if (!isInviteResp) return
+
         msg.header("to")?.let { to -> Regex("""tag=([^;>\s]+)""").find(to)?.groupValues?.get(1)?.let { s.remoteTag = it } }
 
         when {
