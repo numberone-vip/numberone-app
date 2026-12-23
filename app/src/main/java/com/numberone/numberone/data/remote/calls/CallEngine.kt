@@ -271,7 +271,7 @@ internal fun normalizeDialTarget(target: String): String {
     return clean
 }
 
-internal fun formatTimer(sec: Int): String = "%d:%02d".format(sec / 60, sec % 60)
+internal fun formatTimer(sec: Int): String = java.lang.String.format(java.util.Locale.US, "%d:%02d", sec / 60, sec % 60)
 
 suspend fun loadDeviceContacts(ctx: Context): List<PhoneContactItem> = withContext(Dispatchers.IO) {
     val list = mutableListOf<PhoneContactItem>()

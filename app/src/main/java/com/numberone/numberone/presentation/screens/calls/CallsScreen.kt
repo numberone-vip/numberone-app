@@ -840,7 +840,7 @@ private fun EndCallButton(onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().height(60.dp),
         shape = RoundedCornerShape(30.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = dangerColor(), contentColor = Color.White)
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White)
     ) {
         Icon(Icons.Filled.CallEnd, null)
         Spacer(Modifier.width(10.dp))
