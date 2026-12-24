@@ -19,5 +19,5 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
-          supabase functions deploy smm-create-order \ --yes
-            --remote "${{ secrets.SUPABASE_PROJECT_REF }}"
+          supabase functions deploy smm-create-order  --yes
+            --remote="${{ secrets.SUPABASE_PROJECT_REF }}"
