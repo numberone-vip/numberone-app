@@ -1,23 +1,94 @@
 package com.numberone.numberone.data.remote.supabase
+
 import com.numberone.numberone.domain.model.*
-import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+@Serializable
+private data class UnreadCountResponse(
+    val count: Int = 0,
+)
+
+@Serializable
+private data class NotificationsResponse(
+    val notifications: List<AppNotification> = emptyList(),
+)
+
+@Serializable
+private data class MarkReadResponse(
+    val ok: Boolean = false,
+)
+
+@Serializable
+private data class MarkAllReadResponse(
+    val updated: Int = 0,
+)
+
 class SupabaseEngagementDataSource {
-    suspend fun countUnreadNotifications(): Int = 0
+    private val json = Json { ignoreUnknownKeys = true }
 
-    suspend fun getMyNotifications(limit: Int = 50): List<AppNotification> = emptyList()
+    suspend fun countUnreadNotifications(): Int = runCatching {
+        val resp = SupabaseClientProvider.client.functions.invoke(
+            function = "engagement-gateway",
+            body = buildJsonObject {
+                put("action", "count_unread")
+            },
+        )
+        json.decodeFromString<UnreadCountResponse>(resp.bodyAsText()).count
+    }.getOrDefault(0)
 
-    suspend fun markNotificationRead(notificationId: String): Boolean = false
+    suspend fun getMyNotifications(limit: Int = 50): List<AppNotification> = runCatching {
+        val resp = SupabaseClientProvider.client.functions.invoke(
+            function = "engagement-gateway",
+            body = buildJsonObject {
+                put("action", "get_my_notifications")
+                put("limit", limit)
+            },
+        )
+        json.decodeFromString<NotificationsResponse>(resp.bodyAsText()).notifications
+    }.getOrDefault(emptyList())
 
-    suspend fun markAllNotificationsRead(): Int = 0
+    suspend fun markNotificationRead(notificationId: String): Boolean = runCatching {
+        val resp = SupabaseClientProvider.client.functions.invoke(
+            function = "engagement-gateway",
+            body = buildJsonObject {
+                put("action", "mark_read")
+                put("notification_id", notificationId)
+            },
+        )
+        json.decodeFromString<MarkReadResponse>(resp.bodyAsText()).ok
+    }.getOrDefault(false)
+
+    suspend fun markAllNotificationsRead(): Int = runCatching {
+        val resp = SupabaseClientProvider.client.functions.invoke(
+            function = "engagement-gateway",
+            body = buildJsonObject {
+                put("action", "mark_all_read")
+            },
+        )
+        json.decodeFromString<MarkAllReadResponse>(resp.bodyAsText()).updated
+    }.getOrDefault(0)
 
     suspend fun getOrCreateMyReferralCode(): String = ""
 
     suspend fun applyReferralCode(code: String): Boolean = false
 
-    suspend fun validatePromoCode(code: String, amount: Double): PromoValidationResult =
-        throw IllegalStateException("Promo validation unavailable in v2")
-suspend fun submitOrderReview(orderId: String, rating: Int, text: String?): Boolean = false
+    suspend fun validatePromoCode(code: String, amount: Double): PromoValidationResult {
+        val resp = SupabaseClientProvider.client.functions.invoke(
+            function = "engagement-gateway",
+            body = buildJsonObject {
+                put("action", "validate_promo")
+                put("code", code)
+                put("amount", amount)
+            },
+        )
+        return json.decodeFromString<PromoValidationResult>(resp.bodyAsText())
+    }
+
+    suspend fun submitOrderReview(orderId: String, rating: Int, text: String?): Boolean = false
 }
