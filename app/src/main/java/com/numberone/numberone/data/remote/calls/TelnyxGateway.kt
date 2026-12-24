@@ -64,54 +64,57 @@ data class TelnyxSmsSendResult(val ok: Boolean = false, val id: String? = null, 
 object TelnyxClient {
     private val sb = SupabaseClientProvider.client
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
+
+    private suspend inline fun <reified T> invokeTelecom(payload: JsonObject): T =
+        SupabaseClientProvider.withAuth {
+            sb.functions.invoke(function = "telecom-gateway", body = payload).body<T>()
+        }
+
     suspend fun getOffer(): TelnyxOffer {
-        val raw = sb.postgrest.rpc("get_telnyx_offer").data.trim()
+        val raw = runCatching {
+            invokeTelecom<JsonElement>(buildJsonObject { put("action", "offer") }).toString().trim()
+        }.getOrElse { "" }
+        if (raw.isBlank() || raw == "null") return TelnyxOffer()
         return if (raw.startsWith("[")) json.decodeFromString<List<TelnyxOffer>>(raw).firstOrNull() ?: TelnyxOffer()
         else json.decodeFromString<TelnyxOffer>(raw)
     }
+
     suspend fun searchNumbers(cc: String, limit: Int = 20, areaCode: String = "", contains: String = "", numberType: String = ""): TelnyxSearchRes {
         val payload = buildJsonObject {
+            put("action", "search_numbers")
             put("country_code", cc)
             put("limit", limit)
             if (areaCode.isNotBlank()) put("area_code", areaCode)
             if (contains.isNotBlank()) put("contains", contains)
             if (numberType.isNotBlank()) put("number_type", numberType)
         }
-        return try {
-            sb.functions.invoke("telnyx-search-numbers", payload).body()
-        } catch (e: Exception) {
-            val msg = e.message.orEmpty()
-            if (msg.contains("401", ignoreCase = true) || msg.contains("unauthorized", ignoreCase = true)) {
-                sb.functions.invoke("telnyx-search-numbers", payload).body()
-            } else {
-                throw e
-            }
-        }
+        return invokeTelecom(payload)
     }
+
     suspend fun orderNumber(cc: String, phone: String?, key: String, months: Int = 1): TelnyxOrderResult =
-        sb.functions.invoke("telnyx-order", buildJsonObject {
-            put("p_country_code", cc)
-            if (!phone.isNullOrBlank()) put("p_phone_number", phone)
-            put("p_idempotency_key", key)
-            put("p_months", months)
-        }).body()
+        invokeTelecom(
+            buildJsonObject {
+                put("action", "order_number")
+                put("p_country_code", cc)
+                if (!phone.isNullOrBlank()) put("p_phone_number", phone)
+                put("p_idempotency_key", key)
+                put("p_months", months)
+            }
+        )
+
     suspend fun sendSms(fromNumber: String, toNumber: String, text: String): Result<Unit> = runCatching {
-        val res = sb.functions.invoke(
-            function = "telnyx-send-sms",
-            body = buildJsonObject {
+        val res = invokeTelecom<TelnyxSmsSendResult>(
+            buildJsonObject {
+                put("action", "send_sms")
                 put("from", fromNumber.trim())
                 put("to", toNumber.trim())
                 put("text", text.trim())
             }
-        ).body<TelnyxSmsSendResult>()
-        require(res.ok) { res.error ?: "Failed to send SMS"}
+        )
+        require(res.ok) { res.error ?: "Failed to send SMS" }
         Unit
     }
 
-    /**
-     * Offer and user activity in one parallel round-trip, so screens do not wait for the two
-     * requests to run one after the other. A failure in one side does not hide the other.
-     */
     suspend fun getLiveSnapshot(): Pair<TelnyxOffer?, TelnyxUserActivity?> = coroutineScope {
         val offer = async { runCatching { getOffer() }.getOrNull() }
         val activity = async { runCatching { getUserActivity() }.getOrNull() }
@@ -119,16 +122,30 @@ object TelnyxClient {
     }
 
     suspend fun getUserActivity(): TelnyxUserActivity {
-        val raw = sb.postgrest.rpc("get_user_telnyx_activity").data.trim()
+        val raw = runCatching {
+            invokeTelecom<JsonElement>(buildJsonObject { put("action", "activity") }).toString().trim()
+        }.getOrElse { "" }
+        if (raw.isBlank() || raw == "null") return TelnyxUserActivity()
         return if (raw.startsWith("[")) json.decodeFromString<List<TelnyxUserActivity>>(raw).firstOrNull() ?: TelnyxUserActivity()
         else json.decodeFromString<TelnyxUserActivity>(raw)
     }
+
     suspend fun adminUpdate(en: Boolean, pr: Double, rate: Double, markup: Double) {
-        sb.postgrest.rpcRaw("admin_update_telnyx_config", buildJsonObject {
-            put("p_enabled", en); put("p_monthly_price", pr); put("p_voice_rate_per_min", rate); put("p_markup_percent", markup)
-        })
+        invokeTelecom<JsonElement>(
+            buildJsonObject {
+                put("action", "admin_update")
+                put("p_enabled", en)
+                put("p_monthly_price", pr)
+                put("p_voice_rate_per_min", rate)
+                put("p_markup_percent", markup)
+            }
+        )
     }
-    suspend fun adminOverview(): TelnyxAdminOverview = json.decodeFromString(sb.postgrest.rpc("admin_list_telnyx_overview").data)
+
+    suspend fun adminOverview(): TelnyxAdminOverview {
+        val raw = invokeTelecom<JsonElement>(buildJsonObject { put("action", "admin_overview") }).toString()
+        return json.decodeFromString(raw)
+    }
 }
 
 fun countryBadgeCode(cc: String): String = when (cc.uppercase()) {

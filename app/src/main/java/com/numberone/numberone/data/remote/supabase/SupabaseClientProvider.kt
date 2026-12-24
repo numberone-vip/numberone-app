@@ -20,9 +20,9 @@ import java.util.concurrent.TimeUnit
 
 /** Shared Supabase client configured for the connected Number One project. */
 object SupabaseClientProvider {
-    private const val SUPABASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co"
+    private const val SUPABASE_URL = "https://enkrifylnkyjniceoqms.supabase.co"
     // A Supabase publishable key is intended for use in client applications. RLS remains the security boundary.
-    private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD"
+    private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_zLSsZpxTEn2-9qHd6Y94DQ_V88I3NLp"
 
     /**
      * Connect budget. 5 s was too tight for slow networks and VPNs, which made lists look empty.

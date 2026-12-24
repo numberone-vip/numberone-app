@@ -22,7 +22,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 
-private const val PROXY_FUNCTION = "proxy-seller-service"
+private const val PROXY_FUNCTION = "orders-gateway"
 
 data class ProxyCountry(val code: String, val name: String, val flag: String)
 
@@ -128,7 +128,7 @@ object ProxyServicesRemote {
     )
 
     private suspend fun call(body: JsonObject): JsonObject {
-        val response = SupabaseClientProvider.client.functions.invoke(function = PROXY_FUNCTION, body = body)
+        val response = SupabaseClientProvider.client.functions.invoke(function = "orders-gateway", body = body)
         return json.parseToJsonElement(response.bodyAsText()).jsonObject
     }
 
@@ -137,7 +137,7 @@ object ProxyServicesRemote {
     private fun JsonObject.dbl(key: String): Double = this[key]?.jsonPrimitive?.doubleOrNull ?: 0.0
 
     suspend fun checkProxy(ip: String, port: Int): Result<Pair<Boolean, Long>> = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke("proxy-seller-service") {
+        val resp = SupabaseClientProvider.client.functions.invoke("orders-gateway") {
             contentType(ContentType.Application.Json)
             setBody(buildJsonObject {
                 put("action", "check")

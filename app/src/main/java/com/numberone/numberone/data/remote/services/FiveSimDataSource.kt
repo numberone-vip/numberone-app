@@ -90,10 +90,10 @@ class FiveSimDataSource : FiveSimGateway {
             request.fcmToken?.let { put("fcm_token", it) }
             request.platform?.let { put("platform", it) }
         }
-        return supabase.functions.invoke(function = "fivesim-api", body = payload).body()
+        return supabase.functions.invoke(function = "telecom-gateway", body = payload).body()
     }
 
-    override suspend fun rentQuote(countryCode: String, hours: Int): VirtualNumberQuote = supabase.functions.invoke(function = "fivesim-api", body = buildJsonObject { put("action", "rent_quote"); put("country_code", countryCode); put("hours", hours) }).body()
+    override suspend fun rentQuote(countryCode: String, hours: Int): VirtualNumberQuote = supabase.functions.invoke(function = "telecom-gateway", body = buildJsonObject { put("action", "rent_quote"); put("country_code", countryCode); put("hours", hours) }).body()
     override suspend fun buyRent(countryCode: String, hours: Int, requestId: String): VirtualNumberOrder {
         val payload = buildJsonObject {
             put("action", "buy_rent")
@@ -102,7 +102,7 @@ class FiveSimDataSource : FiveSimGateway {
             put("hours", hours)
             put("request_id", requestId)
         }
-        return supabase.functions.invoke(function = "fivesim-api", body = payload).body()
+        return supabase.functions.invoke(function = "telecom-gateway", body = payload).body()
     }
 
 }
