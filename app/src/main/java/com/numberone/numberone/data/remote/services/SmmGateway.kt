@@ -19,5 +19,5 @@ interface SmmGateway {
         quantity: Int,
         requestId: String,
     ): SmmOrder
-: Boolean
+
 }

@@ -22,5 +22,5 @@ interface SmmRepository {
     
     /** Generates a unique request ID for order creation */
     fun newRequestId(): String
-: Result<Boolean>
+
 }
