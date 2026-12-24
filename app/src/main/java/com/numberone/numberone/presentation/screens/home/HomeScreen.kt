@@ -322,7 +322,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             LaunchedEffect(Unit) {
                 runCatching {
                     val client = com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client
-                    val rawEl = client.postgrest.rpc("get_my_welcome_promo").decodeAs<kotlinx.serialization.json.JsonElement>()
+kotlinx.serialization.json.JsonNull
                     val res = when (rawEl) {
                         is kotlinx.serialization.json.JsonObject -> rawEl
                         is kotlinx.serialization.json.JsonArray -> rawEl.firstOrNull() as? kotlinx.serialization.json.JsonObject
@@ -1008,10 +1008,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
                                 scope.launch {
                                     busy = true; statusMsg = null
                                     try {
-                                        com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.postgrest.rpc(
-                                            "user_extend_telnyx_number",
-                                            buildJsonObject { put("p_number_id", numberId); put("p_months", m) }
-                                        )
+                                        com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.functions.invoke(function = "telecom-gateway", body = kotlinx.serialization.json.buildJsonObject { put("action", "extend_number"); put("number_id", numberId); put("months", m) })
                                         statusMsg = "${tr("تم تمديد صلاحية الرقم بنجاح لمدة")} $m ${tr("شهر")}."
                                     } catch (e: Exception) {
                                         statusMsg = e.message ?: tr("تعذّر التمديد، تأكد من توفر الرصيد.")

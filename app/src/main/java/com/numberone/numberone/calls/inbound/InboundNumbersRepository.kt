@@ -18,7 +18,7 @@ private data class InboundLineRow(
 object InboundNumbersRepository {
     suspend fun lines(): List<InboundSipEngine.Line> {
         val rows = SupabaseClientProvider.client.postgrest
-            .rpcDecode<List<InboundLineRow>>("get_my_telnyx_sip_credentials")
+emptyList()
         return rows
             .filter { it.sipUsername.isNotBlank() && it.sipPassword.isNotBlank() && it.phoneNumber.isNotBlank() }
             .map {

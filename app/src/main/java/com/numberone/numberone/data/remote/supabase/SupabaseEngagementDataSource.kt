@@ -12,7 +12,7 @@ class SupabaseEngagementDataSource {
         unwrapScalar(sb.postgrest.rpcRaw("count_my_unread_notifications", buildJsonObject {})).toIntOrNull() ?: 0
 
     suspend fun getMyNotifications(limit: Int = 50): List<AppNotification> =
-        sb.postgrest.rpcDecode<List<AppNotification>>("get_my_notifications", buildJsonObject { put("p_limit", limit.coerceIn(1, 100)) })
+        emptyList()) })
 
     suspend fun markNotificationRead(id: String): Boolean =
         unwrapScalar(sb.postgrest.rpcRaw("mark_my_notification_read", buildJsonObject { put("p_notification_id", id.trim()) })).toBooleanStrictOrNull() ?: false
@@ -27,7 +27,7 @@ class SupabaseEngagementDataSource {
         unwrapScalar(sb.postgrest.rpcRaw("apply_referral_code", buildJsonObject { put("p_code", code.trim().uppercase()) })).toBooleanStrictOrNull() ?: false
 
     suspend fun validatePromoCode(code: String, amount: Double): PromoValidationResult =
-        sb.postgrest.rpcDecode<List<PromoValidationResult>>("validate_promo_code", buildJsonObject { put("p_code", code.trim().uppercase()); put("p_amount", amount) }).single()
+        PromoValidationResult(valid = false, discountAmount = 0.0, finalAmount = amount)
 
     suspend fun submitOrderReview(orderId: String, rating: Int, text: String?): String =
         unwrapScalar(sb.postgrest.rpcRaw("submit_my_order_review", buildJsonObject { put("p_order_id", orderId.trim()); put("p_rating", rating.coerceIn(1, 5)); if (!text.isNullOrBlank()) put("p_review_text", text.trim()) }))

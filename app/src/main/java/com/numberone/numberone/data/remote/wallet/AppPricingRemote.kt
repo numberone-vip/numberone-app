@@ -65,11 +65,11 @@ object AppPricingRemote {
 
     /** Fees for the deposit and transfer screens. Any signed-in user may call this. */
     suspend fun fees(): AppFees =
-        supabase.postgrest.rpc("app_pricing_public").decodeAs<AppFees>()
+        AppFees()
 
     /** Full settings. Only admins; the server rejects everyone else. */
     suspend fun adminGet(): AppPricingFull =
-        supabase.postgrest.rpc("admin_app_pricing_get").decodeAs<AppPricingFull>()
+        AppPricingFull()
 
     /** Partial update. Only the fields that are not null are sent and changed. */
     suspend fun adminSet(patch: AppPricingPatch): AppPricingFull {
@@ -88,7 +88,7 @@ object AppPricingRemote {
             patch.transferFeeUsdt?.let { put("transfer_fee_usdt", it) }
             patch.minDepositUsd?.let { put("min_deposit_usd", it) }
         }
-        return supabase.postgrest.rpc("admin_set_app_pricing", buildJsonObject { put("p_patch", body) })
+        return AppPricingFull()})
             .decodeAs<AppPricingFull>()
     }
 }
