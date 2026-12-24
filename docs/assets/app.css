@@ -1,18 +1,26 @@
 :root {
   --bg: #050608;
   --surface: #0d1017;
-  --line: rgba(229, 198, 135, 0.16);
-  --line-strong: rgba(229, 198, 135, 0.35);
+  --surface-2: #121620;
+  --line: rgba(229, 198, 135, 0.14);
+  --line-strong: rgba(229, 198, 135, 0.34);
   --gold: #e5c687;
   --gold-hi: #f3dc9e;
   --text: #f4f1ea;
   --muted: #9aa0a6;
+  --ok: #5dd39e;
   --err: #f28b82;
+  --radius-lg: 22px;
+  --radius-md: 16px;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
 
-html, body {
+html,
+body {
   margin: 0;
   padding: 0;
   background-color: var(--bg);
@@ -21,10 +29,323 @@ html, body {
   min-height: 100vh;
 }
 
-a { color: inherit; text-decoration: none; }
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
 
 .wrap {
   max-width: 480px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 16px 16px 96px;
+}
+
+.page-main.home {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* 1 · Header */
+.h-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 6px;
+}
+
+.h-brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.h-brand {
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--gold-hi);
+}
+
+.h-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.h-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(93, 211, 158, 0.7);
+}
+
+.h-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.h-iconbtn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.h-iconbtn svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.h-iconbtn:active {
+  transform: scale(0.95);
+}
+
+.h-badge {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--err);
+  color: #050608;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 2 · Primary Number Card */
+.h-numcard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, #121620 0%, #0d1017 100%);
+  border: 1px solid var(--line);
+}
+
+.h-numtext {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.h-numlabel {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.h-numval {
+  direction: ltr;
+  text-align: right;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--text);
+}
+
+.h-copy {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: rgba(229, 198, 135, 0.08);
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.h-copy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.h-copy svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 3 · Balance Card */
+.h-balcard {
+  padding: 20px 18px;
+  border-radius: var(--radius-lg);
+  background: radial-gradient(circle at top left, rgba(229, 198, 135, 0.14), transparent 60%),
+    linear-gradient(160deg, #141923 0%, #0c0f15 100%);
+  border: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.h-bal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.h-bal-id {
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.h-bal-amount {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.h-bal-cur {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.h-pill {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #050608;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+
+.h-pill:active {
+  transform: scale(0.97);
+}
+
+/* 3b · APK Download & Install Buttons */
+.no-dl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.no-apk,
+.no-install {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.no-apk {
+  background: rgba(229, 198, 135, 0.12);
+  border: 1px solid var(--line-strong);
+  color: var(--gold-hi);
+}
+
+.no-install {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+/* 4 · Quick Actions Grid */
+.h-quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.h-q {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.h-qcircle {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.h-qcircle svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.h-q:active .h-qcircle {
+  transform: scale(0.95);
+  border-color: var(--line-strong);
+}
+
+.h-qlabel {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* 5 · Section Title */
+.h-sectitle {
+  margin: 8px 2px 2px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--gold-hi);
 }
