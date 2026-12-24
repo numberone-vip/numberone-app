@@ -52,7 +52,7 @@ object GuestSupportChatService {
     }
 
     private fun post(key: String, payload: String): Result<JSONObject> = runCatching {
-        val conn = (URL("https://rlxcsnposxvsyhwtmgbz.supabase.co/functions/v1/guest-support-chat").openConnection() as HttpURLConnection).apply {
+        val conn = (URL("https://enkrifylnkyjniceoqms.supabase.co/functions/v1/guest-support-chat").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             setRequestProperty("Content-Type", "application/json; charset=UTF-8")
             setRequestProperty("apikey", key)

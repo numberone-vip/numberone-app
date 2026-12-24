@@ -24,7 +24,7 @@ object LoginAiHelperService {
                 })
             }
             val payload = JSONObject().put("messages", arr).toString()
-            val conn = (URL("https://rlxcsnposxvsyhwtmgbz.supabase.co/functions/v1/login-ai-helper").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("https://enkrifylnkyjniceoqms.supabase.co/functions/v1/login-ai-helper").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("apikey", anonKey)
