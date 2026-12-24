@@ -55,8 +55,8 @@ android {
         applicationId = "com.numberone.numberone"
         minSdk = 24
         targetSdk = 36
-        versionCode = 198
-        versionName = "1.10.33-release"
+        versionCode = 199
+        versionName = "1.10.34-release"
         val legacyAnon = System.getenv("SUPABASE_LEGACY_ANON_KEY") ?: ""
         buildConfigField("String", "SUPABASE_LEGACY_ANON_KEY", "\"$legacyAnon\"")
         ndk {

@@ -1,10 +1,10 @@
 {
   "latestVersionCode": 198,
-  "latestVersionName": "1.10.33-release",
+  "latestVersionName": "1.10.34-release",
   "forceUpdate": false,
   "downloadUrl": "https://numberone-vip.github.io/numberone-app/NumberOne.apk",
-  "notesAr": "يتوفر الآن الإصدار 1.10.33-release من تطبيق Number One.",
-  "notesEn": "Number One 1.10.32-release stable version.",
-  "releaseNotesAr": "تحديث مستقر لتطبيق Number One (1.10.32-release) بأداء أسرع وتجربة استخدام محسّنة.",
+  "notesAr": "يتوفر الآن الإصدار 1.10.34-release من تطبيق Number One.",
+  "notesEn": "Number One 1.10.34-release stable version.",
+  "releaseNotesAr": "تحديث مستقر لتطبيق Number One (1.10.34-release) بأداء أسرع وتجربة استخدام محسّنة.",
   "minSupportedVersionCode": 195
 }
