@@ -104,7 +104,6 @@ object AppPricingRemote {
             patch.hlrMinProfitUsdt?.let { put("hlr_min_profit_usdt", it) }
             patch.depositFeeUsdt?.let { put("deposit_fee_usdt", it) }
             patch.transferFeeUsdt?.let { put("transfer_fee_usdt", it) }
-            patch.minDepositUsdt?.let { put("min_deposit_usdt", it) }
         }
         val resp = SupabaseClientProvider.client.functions.invoke(
             function = "pricing-gateway",
