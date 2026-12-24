@@ -124,6 +124,7 @@ import com.numberone.numberone.data.remote.calls.TelnyxClient
 import com.numberone.numberone.data.remote.calls.TelnyxOffer
 import com.numberone.numberone.data.remote.calls.TelnyxUserActivity
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+import com.numberone.numberone.data.remote.supabase.rpcDecode
 import com.numberone.numberone.data.repository.WelcomeGift
 import com.numberone.numberone.data.repository.WelcomeGiftRepository
 import com.numberone.numberone.presentation.screens.calls.CallsTab
@@ -321,7 +322,7 @@ private fun DashboardTab(vm: AppViewModel, userEmail: String?, offer: TelnyxOffe
             LaunchedEffect(Unit) {
                 runCatching {
                     val client = com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client
-kotlinx.serialization.json.JsonNull
+val rawEl: kotlinx.serialization.json.JsonElement = kotlinx.serialization.json.JsonNull
                     val res = when (rawEl) {
                         is kotlinx.serialization.json.JsonObject -> rawEl
                         is kotlinx.serialization.json.JsonArray -> rawEl.firstOrNull() as? kotlinx.serialization.json.JsonObject
