@@ -341,9 +341,11 @@ Deno.serve(async (req) => {
     country_code: country,
     region: str(n?.region_information?.[0]?.region_name),
     provider_cost: money(parts[i].monthlyCost + parts[i].oneTimeCost),
-    monthly_usdt: 1.5,
-    upfront_usdt: 1.0,
-    customer_price: billUsdt(1.0, 1.5, 1),
+    monthly_usdt: sold[i].monthly,
+
+    upfront_usdt: sold[i].upfront,
+
+    customer_price: billUsdt(sold[i].upfront, sold[i].monthly, 1),
     features: featureNames(n.features),
   }));
 
