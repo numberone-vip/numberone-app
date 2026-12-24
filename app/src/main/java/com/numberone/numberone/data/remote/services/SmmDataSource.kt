@@ -180,14 +180,7 @@ class SmmDataSource : SmmGateway {
         )
     }
 
-    override suspend fun refundOrder(
-        orderId: String,
-        status: String,
-        amount: Double,
-    ): Boolean {
-        throw SmmException.OrderRejected("Client-side refund is disabled; refunds are handled server-side")
     }
-}
 
 
 sealed class SmmException(message: String) : Exception(message) {

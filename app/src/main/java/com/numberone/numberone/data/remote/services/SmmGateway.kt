@@ -21,9 +21,6 @@ interface SmmGateway {
     ): SmmOrder
 
     /** Refunds an SMM order via RPC */
-    suspend fun refundOrder(
-        orderId: String,
-        status: String,
-        amount: Double,
-    ): Boolean
+
+    : Boolean
 }

@@ -24,9 +24,6 @@ interface SmmRepository {
     fun newRequestId(): String
 
     /** Refunds an SMM order */
-    suspend fun refundOrder(
-        orderId: String,
-        status: String,
-        amount: Double,
-    ): Result<Boolean>
+
+    : Result<Boolean>
 }

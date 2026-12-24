@@ -88,15 +88,4 @@ class SmmRepositoryImpl(
         const val SERVICES_CACHE_TTL_MS = 20L * 60L * 1000L // 20 minutes
     }
 
-    override suspend fun refundOrder(
-        orderId: String,
-        status: String,
-        amount: Double,
-    ): Result<Boolean> = runCatching {
-        gateway.refundOrder(
-            orderId = orderId,
-            status = status,
-            amount = amount,
-        )
-    }
 }
