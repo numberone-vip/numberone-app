@@ -205,7 +205,7 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
                 combined.contains("403", ignoreCase = true) ->
                     tr("الوصول إلى قائمة الأرقام مرفوض حالياً من المزود.")
                 else ->
-                    tr("تعذّر جلب الأرقام من المزود حالياً.") + "\n" + combined.take(180)
+                    tr("تعذّر جلب الأرقام من المزود حالياً. تحقق من الاتصال وأعد المحاولة.")
             }
         } else {
             state.errorText.value = null
