@@ -17,6 +17,7 @@ import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 import com.numberone.numberone.domain.model.SmmOrder
 import com.numberone.numberone.domain.model.SmmService
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.Serializable
@@ -108,40 +109,43 @@ class SmmDataSource : SmmGateway {
         quantity: Int,
         requestId: String,
     ): SmmOrder = SupabaseClientProvider.withAuth {
-        val currentUserId = supabase.auth.currentUserOrNull()?.id
+        supabase.auth.currentUserOrNull()?.id
             ?: throw SmmException.OrderRejected("User not authenticated")
 
-        val requestUuid = runCatching { UUID.fromString(requestId.trim()).toString() }
-            .getOrElse { UUID.randomUUID().toString() }
+        val requestUuid = runCatching { java.util.UUID.fromString(requestId.trim()).toString() }
+            .getOrElse { java.util.UUID.randomUUID().toString() }
 
-        val params = buildJsonObject {
-            put("p_user", currentUserId)
-            put("p_service", serviceId)
-            put("p_link", link.trim())
-            put("p_qty", quantity)
-            put("p_request", requestUuid)
+        val body = buildJsonObject {
+            put("service_id", serviceId)
+            put("link", link.trim())
+            put("quantity", quantity)
+            put("request_id", requestUuid)
         }
 
-        val payload: JsonElement = try {
-            supabase.postgrest.rpc(
-                function = "smm_reserve_order",
-                parameters = params,
-            ).decodeAs<JsonElement>()
+        val response = try {
+            supabase.functions.invoke(
+                function = "smm-create-order",
+                body = body,
+            )
         } catch (e: Exception) {
-            val msg = e.message ?: "RPC smm_reserve_order failed"
+            val msg = e.message ?: "Edge function smm-create-order failed"
             val lower = msg.lowercase()
             throw when {
                 "insufficient" in lower || "balance" in lower -> SmmException.InsufficientBalance(msg)
                 "quantity" in lower || "qty" in lower || "min" in lower || "max" in lower -> SmmException.InvalidQuantity(msg)
-                "inactive" in lower || "unavailable" in lower || "not found" in lower -> SmmException.ServiceUnavailable(msg)
+                "unavailable" in lower || "service" in lower -> SmmException.ServiceUnavailable(msg)
                 else -> SmmException.OrderRejected(msg)
             }
         }
 
-        val obj: JsonObject = when (payload) {
-            is JsonObject -> payload
-            else -> throw SmmException.Unknown("Unexpected smm_reserve_order response")
+        val payload: JsonElement = runCatching {
+            kotlinx.serialization.json.Json.parseToJsonElement(response.body.toString())
+        }.getOrElse {
+            throw SmmException.Unknown("Invalid response from smm-create-order")
         }
+
+        val obj: JsonObject = payload as? JsonObject
+            ?: throw SmmException.Unknown("Unexpected smm-create-order response")
 
         val errCode = obj["error"]?.jsonPrimitive?.contentOrNull
             ?: obj["code"]?.jsonPrimitive?.contentOrNull
@@ -150,23 +154,20 @@ class SmmDataSource : SmmGateway {
             throw when (errCode) {
                 "insufficient_balance" -> SmmException.InsufficientBalance(errMsg)
                 "invalid_quantity" -> SmmException.InvalidQuantity(errMsg)
-                "order_rejected" -> SmmException.OrderRejected(errMsg)
                 "service_unavailable" -> SmmException.ServiceUnavailable(errMsg)
+                "order_rejected" -> SmmException.OrderRejected(errMsg)
                 else -> SmmException.Unknown(errMsg)
             }
         }
 
-        val orderObj = obj["order"]?.jsonObject ?: obj
-        val orderId = orderObj["id"]?.jsonPrimitive?.contentOrNull
-            ?: orderObj["order_id"]?.jsonPrimitive?.contentOrNull
+        val orderId = obj["order_id"]?.jsonPrimitive?.contentOrNull
+            ?: obj["id"]?.jsonPrimitive?.contentOrNull
             ?: requestUuid
-        val serviceName = orderObj["service_name"]?.jsonPrimitive?.contentOrNull ?: ""
-        val totalCost = orderObj["total_cost"]?.jsonPrimitive?.doubleOrNull
-            ?: orderObj["charge"]?.jsonPrimitive?.doubleOrNull
-            ?: orderObj["amount"]?.jsonPrimitive?.doubleOrNull
+        val serviceName = obj["service_name"]?.jsonPrimitive?.contentOrNull ?: ""
+        val totalCost = obj["cost"]?.jsonPrimitive?.doubleOrNull
+            ?: obj["total_cost"]?.jsonPrimitive?.doubleOrNull
             ?: 0.0
-        val status = orderObj["status"]?.jsonPrimitive?.contentOrNull ?: "pending"
-        val remainsLong = orderObj["remains"]?.jsonPrimitive?.longOrNull ?: quantity.toLong()
+        val status = obj["status"]?.jsonPrimitive?.contentOrNull ?: "processing"
 
         SmmOrder(
             id = orderId,
@@ -174,7 +175,7 @@ class SmmDataSource : SmmGateway {
             quantity = quantity,
             totalCost = totalCost,
             status = status,
-            remains = remainsLong,
+            remains = quantity.toLong(),
         )
     }
 
@@ -182,29 +183,8 @@ class SmmDataSource : SmmGateway {
         orderId: String,
         status: String,
         amount: Double,
-    ): Boolean = SupabaseClientProvider.withAuth {
-        val params = buildJsonObject {
-            put("p_order", orderId.trim())
-            put("p_status", status.trim())
-            put("p_amount", amount)
-        }
-        val payload: JsonElement = supabase.postgrest.rpc(
-            function = "smm_refund_order",
-            parameters = params,
-        ).decodeAs<JsonElement>()
-
-        when (payload) {
-            is JsonObject -> {
-                val errCode = payload["error"]?.jsonPrimitive?.contentOrNull
-                    ?: payload["code"]?.jsonPrimitive?.contentOrNull
-                if (errCode != null) {
-                    val errMsg = payload["message"]?.jsonPrimitive?.contentOrNull ?: errCode
-                    throw SmmException.OrderRejected(errMsg)
-                }
-                payload["ok"]?.toString()?.toBooleanStrictOrNull() ?: true
-            }
-            else -> payload.toString().toBooleanStrictOrNull() ?: true
-        }
+    ): Boolean {
+        throw SmmException.OrderRejected("Client-side refund is disabled; refunds are handled server-side")
     }
 }
 
