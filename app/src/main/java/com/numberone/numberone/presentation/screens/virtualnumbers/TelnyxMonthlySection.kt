@@ -169,10 +169,11 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
         if (!active || state.loadedForKey == state.refreshKey.value) return@LaunchedEffect
         state.isLoading.value = true
         state.errorText.value = null
+        val errors = mutableListOf<String>()
         val results = coroutineScope {
             TelnyxCountries.map { country ->
                 async {
-                    val numbers = runCatching {
+                    val outcome = runCatching {
                         TelnyxClient.searchNumbers(
                             cc = country.code,
                             limit = TELNYX_NUMBERS_LIMIT,
@@ -180,9 +181,14 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
                             contains = "",
                             numberType = ""
                         ).numbers
-                    }.onFailure { android.util.Log.w(MONTHLY_LOG_TAG, "stock check failed: ${country.code}", it) }
-                        .getOrDefault(emptyList())
-                    country.code to numbers
+                    }
+                    outcome.onFailure { err ->
+                        android.util.Log.w(MONTHLY_LOG_TAG, "stock check failed: ${country.code}", err)
+                        synchronized(errors) {
+                            errors += "${country.code}: ${err.message.orEmpty()}"
+                        }
+                    }
+                    country.code to outcome.getOrDefault(emptyList())
                 }
             }.awaitAll()
         }
@@ -190,6 +196,20 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
         results.forEach { (code, numbers) -> if (numbers.isNotEmpty()) state.cache[code] = numbers }
         val stocked = TelnyxCountries.map { it.code }.filter { state.cache[it].orEmpty().isNotEmpty() }
         state.stockedCountries.value = stocked
+        if (stocked.isEmpty() && errors.isNotEmpty()) {
+            val combined = errors.joinToString(" | ")
+            state.errorText.value = when {
+                combined.contains("401", ignoreCase = true) ||
+                    combined.contains("unauthorized", ignoreCase = true) ->
+                    tr("انتهت صلاحية الجلسة أو تعذّر التحقق من الحساب. أعد تسجيل الدخول أو جرّب التحديث.")
+                combined.contains("403", ignoreCase = true) ->
+                    tr("الوصول إلى قائمة الأرقام مرفوض حالياً من المزود.")
+                else ->
+                    tr("تعذّر جلب الأرقام من المزود حالياً. تحقق من الاتصال وأعد المحاولة.")
+            }
+        } else {
+            state.errorText.value = null
+        }
         if (state.selectedCountry.value !in stocked) stocked.firstOrNull()?.let { state.selectedCountry.value = it }
         state.availableNumbers.value = state.cache[state.selectedCountry.value].orEmpty()
         state.loadedForKey = state.refreshKey.value
@@ -990,6 +1010,38 @@ fun LazyListScope.telnyxMonthlyItems(
             ) {
                 CircularProgressIndicator(color = NumberOneColors.GoldMid)
                 Text(tr("ننتقي لك أرقاماً مميزة…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        state.errorText.value != null && stocked.isEmpty() -> item {
+            NOCard {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)
+                ) {
+                    Text("⚠️", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        tr("تعذّر تحميل الأرقام"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Black
+                    )
+                    Text(
+                        state.errorText.value.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Button(
+                        onClick = {
+                            state.loadedForKey = null
+                            state.errorText.value = null
+                            state.refreshKey.value += 1
+                        }
+                    ) {
+                        Text(tr("إعادة المحاولة"))
+                    }
+                }
             }
         }
 

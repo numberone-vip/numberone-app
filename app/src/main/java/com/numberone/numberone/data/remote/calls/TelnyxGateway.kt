@@ -69,14 +69,25 @@ object TelnyxClient {
         return if (raw.startsWith("[")) json.decodeFromString<List<TelnyxOffer>>(raw).firstOrNull() ?: TelnyxOffer()
         else json.decodeFromString<TelnyxOffer>(raw)
     }
-    suspend fun searchNumbers(cc: String, limit: Int = 20, areaCode: String = "", contains: String = "", numberType: String = ""): TelnyxSearchRes =
-        sb.functions.invoke("telnyx-search-numbers", buildJsonObject {
+    suspend fun searchNumbers(cc: String, limit: Int = 20, areaCode: String = "", contains: String = "", numberType: String = ""): TelnyxSearchRes {
+        val payload = buildJsonObject {
             put("country_code", cc)
             put("limit", limit)
             if (areaCode.isNotBlank()) put("area_code", areaCode)
             if (contains.isNotBlank()) put("contains", contains)
             if (numberType.isNotBlank()) put("number_type", numberType)
-        }).body()
+        }
+        return try {
+            sb.functions.invoke("telnyx-search-numbers", payload).body()
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            if (msg.contains("401", ignoreCase = true) || msg.contains("unauthorized", ignoreCase = true)) {
+                sb.functions.invoke("telnyx-search-numbers", payload).body()
+            } else {
+                throw e
+            }
+        }
+    }
     suspend fun orderNumber(cc: String, phone: String?, key: String, months: Int = 1): TelnyxOrderResult =
         sb.functions.invoke("telnyx-order", buildJsonObject {
             put("p_country_code", cc)
