@@ -8,8 +8,8 @@ package com.numberone.numberone.core.util
  */
 object PaymentConfig {
     /** Sham Cash account / wallet code that customers send money to. */
-    val SHAM_CASH_ACCOUNT: String = ""
+    val SHAM_CASH_ACCOUNT: String = "رقم_حساب_شام_كاش_هنا"
 
     /** Optional account holder name shown above the account code. */
-    val SHAM_CASH_ACCOUNT_NAME: String = ""
+    val SHAM_CASH_ACCOUNT_NAME: String = "اسم_صاحب_الحساب_هنا"
 }

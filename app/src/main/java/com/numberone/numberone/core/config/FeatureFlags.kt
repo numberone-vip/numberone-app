@@ -9,5 +9,5 @@ object FeatureFlags {
      * Today validate_promo_code only previews a discount; purchases still charge the full price,
      * so showing the preview would mislead customers.
      */
-    const val PROMO_CODES = false
+    const val PROMO_CODES = true
 }

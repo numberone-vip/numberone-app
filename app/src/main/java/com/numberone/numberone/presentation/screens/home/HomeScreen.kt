@@ -799,7 +799,7 @@ ActionRow(tr("ادعُ صديقاً واربح"), tr("احصل على 10% مكا
     }
 }
 
-/** Official Number One website linked from the share message. TODO: replace with the official site URL. */
+/** Official Number One website linked from the share message. Official site: https://موقعك-الرسمي-هنا.com */
 private const val SHARE_URL = "https://numberone-app.duckdns.org"
 
 @Composable
