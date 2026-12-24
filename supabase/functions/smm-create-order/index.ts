@@ -35,10 +35,14 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<Respons
   }
 }
 
-async function computePriceUsdt(admin: SupabaseClient, serviceId: number, quantity: number): Promise<number> {
+async function computePrice(
+  admin: SupabaseClient,
+  serviceId: number,
+  quantity: number,
+): Promise<{ cost: number; name: string }> {
   const { data: svc, error } = await admin
     .from("smm_services")
-    .select("sell_rate, min_qty, max_qty")
+    .select("name, sell_rate, min_qty, max_qty")
     .eq("service_id", serviceId)
     .maybeSingle();
 
@@ -54,7 +58,10 @@ async function computePriceUsdt(admin: SupabaseClient, serviceId: number, quanti
   if (!Number.isFinite(rate) || rate <= 0) {
     throw new Error("SERVICE_UNAVAILABLE");
   }
-  return Math.round(((rate * quantity) / 1000) * 10000) / 10000;
+  return {
+    cost: Math.round(((rate * quantity) / 1000) * 10000) / 10000,
+    name: String(svc.name ?? `service ${serviceId}`),
+  };
 }
 
 Deno.serve(async (req: Request) => {
@@ -90,24 +97,29 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
 
-  // Idempotency check by request_id + user_id
-  const { data: existing } = await admin
+  // Idempotency check by user_id + request_id (column is total_cost, not cost)
+  const { data: existing, error: existingErr } = await admin
     .from("smm_orders")
-    .select("provider_order_id, cost, status")
+    .select("provider_order_id, total_cost, status")
     .eq("user_id", userId)
     .eq("request_id", requestId)
     .maybeSingle();
+  if (existingErr) {
+    console.error("idempotency lookup failed:", existingErr.message);
+    return fail("service_unavailable", "Could not verify order state, try again", 503);
+  }
   if (existing?.provider_order_id) {
     return json({
       order_id: String(existing.provider_order_id),
-      cost: Number(existing.cost ?? 0),
+      cost: Number(existing.total_cost ?? 0),
       status: String(existing.status ?? "processing"),
     });
   }
 
   let cost: number;
+  let serviceName: string;
   try {
-    cost = await computePriceUsdt(admin, serviceId, quantity);
+    ({ cost, name: serviceName } = await computePrice(admin, serviceId, quantity));
   } catch (e) {
     const code = String((e as Error)?.message ?? "");
     if (code === "INVALID_QUANTITY") return fail("invalid_quantity", "Quantity out of range", 400);
@@ -123,25 +135,50 @@ Deno.serve(async (req: Request) => {
     return fail("order_rejected", "Could not debit wallet", 409);
   }
 
-  const refundWallet = async () => {
+  // Returns true only when credit_wallet actually succeeded.
+  const refundWallet = async (): Promise<boolean> => {
     try {
       const { error } = await admin.rpc("credit_wallet", { p_user: userId, p_amount: cost });
-      if (error) console.error("credit_wallet failed:", error.message);
+      if (error) {
+        console.error("credit_wallet failed:", { user_id: userId, amount: cost, reason: error.message });
+        return false;
+      }
+      return true;
     } catch (e) {
-      console.error("credit_wallet threw:", e);
+      console.error("credit_wallet threw:", { user_id: userId, amount: cost, reason: String((e as Error)?.message ?? e) });
+      return false;
     }
   };
 
-    if (isTestUser) {
-      return json({
-        order_id: `test-smm-${requestId.slice(0, 8)}`,
-        cost,
-        status: "test_simulated",
-        test_mode: true,
-      });
-    }
+  // Records a failed attempt. No provider_order_id on failure.
+  const recordFailed = async (note: string) => {
+    const { error } = await admin.from("smm_orders").upsert(
+      {
+        user_id: userId,
+        service_id: serviceId,
+        service_name: serviceName,
+        link,
+        quantity,
+        total_cost: cost,
+        status: "failed",
+        request_id: requestId,
+        error_note: note.slice(0, 500),
+      },
+      { onConflict: "user_id,request_id" },
+    );
+    if (error) console.error("smm_orders failed-row insert failed:", error.message);
+  };
 
-    // Standard SMM v2 form-encoded request
+  if (isTestUser) {
+    return json({
+      order_id: `test-smm-${requestId.slice(0, 8)}`,
+      cost,
+      status: "test_simulated",
+      test_mode: true,
+    });
+  }
+
+  // Standard SMM v2 form-encoded request
   const form = new URLSearchParams({
     key: apiKey,
     action: "add",
@@ -151,6 +188,9 @@ Deno.serve(async (req: Request) => {
   });
 
   let providerJson: any = null;
+  let failStatus = 0;
+  let failCode = "";
+  let failReason = "";
   try {
     const res = await fetchWithTimeout(apiUrl, {
       method: "POST",
@@ -158,33 +198,63 @@ Deno.serve(async (req: Request) => {
       body: form.toString(),
     });
     providerJson = await res.json().catch(() => null);
-    if (!res.ok || !providerJson || providerJson.error || !providerJson.order) {
-      await refundWallet();
-      return fail("order_rejected", String(providerJson?.error ?? "Provider rejected order"), 502);
+    if (!res.ok) {
+      failStatus = 502;
+      failCode = "service_unavailable";
+      failReason = `Provider HTTP ${res.status}`;
+    } else if (!providerJson || providerJson.error || !providerJson.order) {
+      failStatus = 400;
+      failCode = "order_rejected";
+      failReason = String(providerJson?.error ?? "Provider returned no order id");
     }
   } catch {
-    await refundWallet();
-    return fail("service_unavailable", "Provider timeout or unreachable", 502);
+    failStatus = 502;
+    failCode = "service_unavailable";
+    failReason = "Provider timeout or unreachable";
   }
 
+  if (failStatus) {
+    const refunded = await refundWallet();
+    const note = refunded
+      ? `provider failed: ${failReason}`
+      : `provider failed: ${failReason}; REFUND FAILED, manual credit of ${cost} USDT needed`;
+    await recordFailed(note);
+    return json({ error: failCode, message: failReason, refunded }, failStatus);
+  }
+
+  // Provider accepted the order: only now record it as processing.
   const orderId = String(providerJson.order);
-  const status = "processing";
-
-  try {
-    const { error } = await admin.from("smm_orders").insert({
-    user_id: userId,
-    service_id: serviceId,
-    link,
-    quantity,
-    cost,
-    status,
-    request_id: requestId,
-    provider_order_id: orderId,
-  });
-    if (error) console.error("smm_orders insert failed:", error.message);
-  } catch (e) {
-    console.error("smm_orders insert threw:", e);
+  const { error: insertErr } = await admin.from("smm_orders").upsert(
+    {
+      user_id: userId,
+      service_id: serviceId,
+      service_name: serviceName,
+      link,
+      quantity,
+      total_cost: cost,
+      status: "processing",
+      request_id: requestId,
+      provider_order_id: orderId,
+    },
+    { onConflict: "user_id,request_id" },
+  );
+  if (insertErr) {
+    // Order exists at provider; do not refund. Needs reconciliation.
+    console.error("smm_orders insert failed after provider accepted order:", {
+      provider_order_id: orderId,
+      user_id: userId,
+      reason: insertErr.message,
+    });
+    return json(
+      {
+        error: "order_record_failed",
+        message: "Order placed at provider but not recorded; needs reconciliation",
+        order_id: orderId,
+        cost,
+      },
+      500,
+    );
   }
 
-  return json({ order_id: orderId, cost, status });
+  return json({ order_id: orderId, cost, status: "processing" });
 });
