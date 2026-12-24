@@ -1,6 +1,5 @@
 package com.numberone.numberone.data.remote.supabase
 
-import android.util.Base64
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.log.AppLog
 import com.numberone.numberone.data.remote.wallet.WalletDataSource
@@ -19,7 +18,6 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import io.ktor.client.call.body
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import java.util.UUID
 import kotlinx.serialization.SerialName
@@ -46,24 +44,6 @@ class SupabaseWalletDataSource : WalletDataSource {
         @SerialName("transactions") val transactions: JsonElement? = null,
         @SerialName("orders") val orders: JsonElement? = null,
         @SerialName("deposits") val deposits: JsonElement? = null
-    )
-
-    @Serializable
-    private data class CreateShamCashResponse(
-        val ok: Boolean = false,
-        val id: String = "",
-        val error: String? = null
-    )
-
-    @Serializable
-    private data class SubmitShamCashResponse(
-        val ok: Boolean = false,
-        val error: String? = null
-    )
-
-    @Serializable
-    private data class ShamCashTopUpsResponse(
-        val topups: List<ShamCashTopUp> = emptyList()
     )
 
     private suspend fun invokeGateway(function: String, payload: JsonObject): GatewayEnvelope =
@@ -267,53 +247,11 @@ class SupabaseWalletDataSource : WalletDataSource {
         LiveDepositConfig(loadError = e.javaClass.simpleName)
     }
 
-    override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double): String {
-        val resp = SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(
-                function = "shamcash-gateway",
-                body = buildJsonObject {
-                    put("action", "create_topup")
-                    put("payment_method", paymentMethod)
-                    put("paid_amount", paidAmount)
-                }
-            )
-        }
-        val parsed = rpcJson.decodeFromString<CreateShamCashResponse>(resp.bodyAsText())
-        if (!parsed.ok || parsed.id.isBlank()) {
-            error(parsed.error ?: tr("تعذر إنشاء طلب الشحن"))
-        }
-        return parsed.id
-    }
+    override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double): String =
+        error(tr("طريقة الدفع هذه غير مفعّلة في النسخة v2"))
 
-    override suspend fun submitShamCashReceipt(
-        requestId: String,
-        bytes: ByteArray,
-        mimeType: String,
-        extension: String
-    ): Boolean {
-        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        val resp = SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(
-                function = "shamcash-gateway",
-                body = buildJsonObject {
-                    put("action", "submit_receipt")
-                    put("request_id", requestId)
-                    put("receipt_base64", encoded)
-                    put("mime_type", mimeType)
-                    put("extension", extension)
-                }
-            )
-        }
-        return rpcJson.decodeFromString<SubmitShamCashResponse>(resp.bodyAsText()).ok
-    }
+    override suspend fun submitShamCashReceipt(requestId: String, bytes: ByteArray, mimeType: String, extension: String): Boolean =
+        error(tr("طريقة الدفع هذه غير مفعّلة في النسخة v2"))
 
-    override suspend fun getMyShamCashTopUps(): List<ShamCashTopUp> {
-        val resp = SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(
-                function = "shamcash-gateway",
-                body = buildJsonObject { put("action", "get_my_topups") }
-            )
-        }
-        return rpcJson.decodeFromString<ShamCashTopUpsResponse>(resp.bodyAsText()).topups
-    }
+    override suspend fun getMyShamCashTopUps(): List<ShamCashTopUp> = emptyList()
 }
