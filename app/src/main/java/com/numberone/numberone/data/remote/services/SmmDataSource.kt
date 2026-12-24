@@ -134,7 +134,7 @@ class SmmDataSource : SmmGateway {
             throw when {
                 "insufficient" in lower || "balance" in lower -> SmmException.InsufficientBalance(msg)
                 "quantity" in lower || "qty" in lower || "min" in lower || "max" in lower -> SmmException.InvalidQuantity(msg)
-                "unavailable" in lower || "service" in lower -> SmmException.ServiceUnavailable(msg)
+                "service_unavailable" in lower || "service unavailable" in lower -> SmmException.ServiceUnavailable(msg)
                 else -> SmmException.OrderRejected(msg)
             }
         }
@@ -156,7 +156,7 @@ class SmmDataSource : SmmGateway {
                 "insufficient_balance" -> SmmException.InsufficientBalance(errMsg)
                 "invalid_quantity" -> SmmException.InvalidQuantity(errMsg)
                 "service_unavailable" -> SmmException.ServiceUnavailable(errMsg)
-                "order_rejected" -> SmmException.OrderRejected(errMsg)
+                "order_rejected", "invalid_request", "order_record_failed" -> SmmException.OrderRejected(errMsg)
                 else -> SmmException.Unknown(errMsg)
             }
         }
