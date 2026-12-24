@@ -164,54 +164,55 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
             .onSuccess { state.ownedActivity.value = it }
     }
 
-    // One parallel stock check per country; only countries with real numbers are kept.
-    LaunchedEffect(active, state.refreshKey.value) {
-        if (!active || state.loadedForKey == state.refreshKey.value) return@LaunchedEffect
+    // Fetch only the selected country on demand and cache it to avoid 429 rate limits.
+    LaunchedEffect(active, state.refreshKey.value, state.selectedCountry.value) {
+        if (!active) return@LaunchedEffect
+        val refreshChanged = state.loadedForKey != state.refreshKey.value
+        if (refreshChanged) {
+            state.cache.clear()
+            state.stockedCountries.value = TelnyxCountries.map { it.code }
+        }
+        val selected = state.selectedCountry.value.ifBlank { TelnyxCountries.firstOrNull()?.code.orEmpty() }
+        if (selected.isBlank()) {
+            state.availableNumbers.value = emptyList()
+            state.loadedForKey = state.refreshKey.value
+            return@LaunchedEffect
+        }
+        if (!refreshChanged && state.cache.containsKey(selected)) {
+            state.availableNumbers.value = state.cache[selected].orEmpty()
+            state.errorText.value = null
+            return@LaunchedEffect
+        }
         state.isLoading.value = true
         state.errorText.value = null
-        val errors = mutableListOf<String>()
-        val results = coroutineScope {
-            TelnyxCountries.map { country ->
-                async {
-                    val outcome = runCatching {
-                        TelnyxClient.searchNumbers(
-                            cc = country.code,
-                            limit = TELNYX_NUMBERS_LIMIT,
-                            areaCode = "",
-                            contains = "",
-                            numberType = ""
-                        ).numbers
-                    }
-                    outcome.onFailure { err ->
-                        android.util.Log.w(MONTHLY_LOG_TAG, "stock check failed: ${country.code}", err)
-                        synchronized(errors) {
-                            errors += "${country.code}: ${err::class.simpleName}: ${err.message.orEmpty()}"
-                        }
-                    }
-                    country.code to outcome.getOrDefault(emptyList())
-                }
-            }.awaitAll()
+        val outcome = runCatching {
+            TelnyxClient.searchNumbers(
+                cc = selected,
+                limit = TELNYX_NUMBERS_LIMIT,
+                areaCode = "",
+                contains = "",
+                numberType = ""
+            ).numbers
         }
-        state.cache.clear()
-        results.forEach { (code, numbers) -> if (numbers.isNotEmpty()) state.cache[code] = numbers }
-        val stocked = TelnyxCountries.map { it.code }.filter { state.cache[it].orEmpty().isNotEmpty() }
-        state.stockedCountries.value = stocked
-        if (stocked.isEmpty() && errors.isNotEmpty()) {
-            val combined = errors.joinToString(" | ")
+        outcome.onSuccess { numbers ->
+            state.cache[selected] = numbers
+            state.availableNumbers.value = numbers
+            state.errorText.value = if (numbers.isEmpty()) tr("لا توجد أرقام متاحة حالياً لهذه الدولة.") else null
+        }.onFailure { err ->
+            android.util.Log.w(MONTHLY_LOG_TAG, "stock check failed: $selected", err)
+            val msg = err.message.orEmpty()
+            state.availableNumbers.value = emptyList()
             state.errorText.value = when {
-                combined.contains("401", ignoreCase = true) ||
-                    combined.contains("unauthorized", ignoreCase = true) ->
+                msg.contains("401", ignoreCase = true) || msg.contains("unauthorized", ignoreCase = true) ->
                     tr("انتهت صلاحية الجلسة أو تعذّر التحقق من الحساب. أعد تسجيل الدخول أو جرّب التحديث.")
-                combined.contains("403", ignoreCase = true) ->
+                msg.contains("403", ignoreCase = true) ->
                     tr("الوصول إلى قائمة الأرقام مرفوض حالياً من المزود.")
+                msg.contains("429", ignoreCase = true) ->
+                    tr("تم إرسال طلبات كثيرة خلال لحظة. انتظر قليلاً وأعد المحاولة.")
                 else ->
                     tr("تعذّر جلب الأرقام من المزود حالياً. تحقق من الاتصال وأعد المحاولة.")
             }
-        } else {
-            state.errorText.value = null
         }
-        if (state.selectedCountry.value !in stocked) stocked.firstOrNull()?.let { state.selectedCountry.value = it }
-        state.availableNumbers.value = state.cache[state.selectedCountry.value].orEmpty()
         state.loadedForKey = state.refreshKey.value
         state.isLoading.value = false
     }
