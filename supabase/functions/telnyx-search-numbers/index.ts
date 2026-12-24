@@ -312,7 +312,7 @@ Deno.serve(async (req) => {
     console.error("pricing unavailable:", String(e));
     return json(503, { error: "pricing_unavailable" });
   }
-  const monthlyFallback = Number(c.monthly_price);
+  const monthlyFallback = Number(c.monthly_price ?? 1.0);
   if (!Number.isFinite(monthlyFallback) || monthlyFallback <= 0) return json(500, { error: "invalid_monthly_fallback_price" });
 
   const s = await searchDirect(country, limit, filters);
