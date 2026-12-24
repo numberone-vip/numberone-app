@@ -61,34 +61,12 @@ data class AppPricingPatch(
 )
 
 object AppPricingRemote {
-    private val supabase = SupabaseClientProvider.client
+    /** Fees for the deposit and transfer screens (v2 defaults). */
+    suspend fun fees(): AppFees = AppFees()
 
-    /** Fees for the deposit and transfer screens. Any signed-in user may call this. */
-    suspend fun fees(): AppFees =
-        AppFees()
+    /** Full settings (v2 defaults until admin pricing gateway is wired). */
+    suspend fun adminGet(): AppPricingFull = AppPricingFull()
 
-    /** Full settings. Only admins; the server rejects everyone else. */
-    suspend fun adminGet(): AppPricingFull =
-        AppPricingFull()
-
-    /** Partial update. Only the fields that are not null are sent and changed. */
-    suspend fun adminSet(patch: AppPricingPatch): AppPricingFull {
-        val body: JsonObject = buildJsonObject {
-            patch.fivesimProfitPercent?.let { put("fivesim_profit_percent", it) }
-            patch.fivesimMinProfitUsdt?.let { put("fivesim_min_profit_usdt", it) }
-            patch.telnyxNumberProfitPercent?.let { put("telnyx_number_profit_percent", it) }
-            patch.telnyxNumberMinProfitUsdt?.let { put("telnyx_number_min_profit_usdt", it) }
-            patch.telnyxCallProfitPercent?.let { put("telnyx_call_profit_percent", it) }
-            patch.telnyxCallMinProfitUsdt?.let { put("telnyx_call_min_profit_usdt", it) }
-            patch.esimProfitPercent?.let { put("esim_profit_percent", it) }
-            patch.esimMinProfitUsdt?.let { put("esim_min_profit_usdt", it) }
-            patch.hlrProfitPercent?.let { put("hlr_profit_percent", it) }
-            patch.hlrMinProfitUsdt?.let { put("hlr_min_profit_usdt", it) }
-            patch.depositFeeUsdt?.let { put("deposit_fee_usdt", it) }
-            patch.transferFeeUsdt?.let { put("transfer_fee_usdt", it) }
-            patch.minDepositUsd?.let { put("min_deposit_usd", it) }
-        }
-        return AppPricingFull()})
-            .decodeAs<AppPricingFull>()
-    }
+    /** Partial update (v2 no-op return until admin pricing gateway is wired). */
+    suspend fun adminSet(patch: AppPricingPatch): AppPricingFull = AppPricingFull()
 }

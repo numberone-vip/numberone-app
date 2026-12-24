@@ -1,7 +1,5 @@
 package com.numberone.numberone.calls.inbound
 
-import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
-import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -13,20 +11,10 @@ private data class InboundLineRow(
     @SerialName("sip_domain") val sipDomain: String = "sip.telnyx.com",
 )
 
-/** Loads the SIP identity of the signed-in user's active numbers. The server filters the rows. */
+/**
+ * v2 architecture: SIP credentials are no longer fetched via legacy RPC.
+ * Returns empty until telecom-gateway exposes an authenticated SIP lines endpoint.
+ */
 object InboundNumbersRepository {
-    suspend fun lines(): List<InboundSipEngine.Line> {
-        val rows = SupabaseClientProvider.client.postgrest
-emptyList()
-        return rows
-            .filter { it.sipUsername.isNotBlank() && it.sipPassword.isNotBlank() && it.phoneNumber.isNotBlank() }
-            .map {
-                InboundSipEngine.Line(
-                    phoneNumber = it.phoneNumber,
-                    username = it.sipUsername,
-                    password = it.sipPassword,
-                    domain = it.sipDomain.ifBlank { "sip.telnyx.com" },
-                )
-            }
-    }
+    suspend fun lines(): List<InboundSipEngine.Line> = emptyList()
 }
