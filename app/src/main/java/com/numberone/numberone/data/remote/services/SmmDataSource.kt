@@ -18,6 +18,7 @@ import com.numberone.numberone.domain.model.SmmOrder
 import com.numberone.numberone.domain.model.SmmService
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.functions.functions
+import io.ktor.client.statement.bodyAsText
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.Serializable
@@ -139,7 +140,7 @@ class SmmDataSource : SmmGateway {
         }
 
         val payload: JsonElement = runCatching {
-            kotlinx.serialization.json.Json.parseToJsonElement(response.body.toString())
+            kotlinx.serialization.json.Json.parseToJsonElement(response.bodyAsText())
         }.getOrElse {
             throw SmmException.Unknown("Invalid response from smm-create-order")
         }
