@@ -302,7 +302,7 @@ Deno.serve(async (req) => {
 
   if (!TELNYX_API_KEY) return json(503, { error: "telnyx_not_configured" });
 
-  const cfgRes = await db("telnyx_config?id=eq.true&select=enabled,markup_percent");
+  const cfgRes = await db("telnyx_config?id=eq.true&select=enabled,markup_percent,monthly_price");
   const c = cfgRes.data?.[0];
   if (!c?.enabled) return json(403, { error: "offer_unavailable" });
   let markup: number;
@@ -312,7 +312,7 @@ Deno.serve(async (req) => {
     console.error("pricing unavailable:", String(e));
     return json(503, { error: "pricing_unavailable" });
   }
-  const monthlyFallback = Number(c.monthly_price ?? 1.0);
+  const monthlyFallback = Number(c.monthly_price);
   if (!Number.isFinite(monthlyFallback) || monthlyFallback <= 0) return json(500, { error: "invalid_monthly_fallback_price" });
 
   const s = await searchDirect(country, limit, filters);
