@@ -185,7 +185,7 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
                     outcome.onFailure { err ->
                         android.util.Log.w(MONTHLY_LOG_TAG, "stock check failed: ${country.code}", err)
                         synchronized(errors) {
-                            errors += "${country.code}: ${err.message.orEmpty()}"
+                            errors += "${country.code}: ${err::class.simpleName}: ${err.message.orEmpty()}"
                         }
                     }
                     country.code to outcome.getOrDefault(emptyList())
@@ -205,7 +205,7 @@ fun rememberTelnyxMonthlyState(active: Boolean): TelnyxMonthlyState {
                 combined.contains("403", ignoreCase = true) ->
                     tr("الوصول إلى قائمة الأرقام مرفوض حالياً من المزود.")
                 else ->
-                    tr("تعذّر جلب الأرقام من المزود حالياً. تحقق من الاتصال وأعد المحاولة.")
+                    tr("تعذّر جلب الأرقام من المزود حالياً.") + "\n" + combined.take(180)
             }
         } else {
             state.errorText.value = null
