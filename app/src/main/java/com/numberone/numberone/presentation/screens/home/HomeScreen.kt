@@ -949,7 +949,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
         scope.launch {
             busy = true; statusMsg = null
             try {
-                com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
+                com.numberone.numberone.data.remote.supabase.SupabaseClientProvider.client.functions.invoke("telecom-gateway") {
                     contentType(ContentType.Application.Json)
                     setBody(buildJsonObject {
                         put("number_id", numberId); put("feature", feature); put("enabled", enabled)

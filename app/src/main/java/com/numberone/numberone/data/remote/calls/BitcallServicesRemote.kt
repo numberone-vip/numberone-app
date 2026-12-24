@@ -91,7 +91,7 @@ object BitcallServicesRemote {
     /** Plans for one region key: Europe, Turkey, UAE, Saudi Arabia or Global. */
     suspend fun esimPlans(region: String): List<EsimPlan> {
         val r: EsimPlansResponse = invoke(
-            function = "bitcall-esim",
+            function = "telecom-gateway",
             body = buildJsonObject { put("action", "plans"); put("region", region) },
         )
         if (!r.ok) throw BitcallServiceException(r.code, r.detail)
@@ -104,7 +104,7 @@ object BitcallServicesRemote {
      */
     suspend fun buyEsim(plan: EsimPlan, requestKey: String): EsimOrderResponse =
         invoke(
-            function = "bitcall-esim",
+            function = "telecom-gateway",
             body = buildJsonObject {
                 put("action", "buy")
                 put("planId", plan.planId)
@@ -116,14 +116,14 @@ object BitcallServicesRemote {
 
     suspend fun esimStatus(orderId: String): EsimOrderResponse =
         invoke(
-            function = "bitcall-esim",
+            function = "telecom-gateway",
             body = buildJsonObject { put("action", "status"); put("orderId", orderId) },
         )
 
     /** Looks up one international number. The server charges its fixed price once per [requestKey]. */
     suspend fun hlrLookup(number: String, requestKey: String): HlrLookupResponse =
         invoke(
-            function = "bitcall-hlr",
+            function = "telecom-gateway",
             body = buildJsonObject {
                 put("action", "lookup")
                 put("number", number)
@@ -134,7 +134,7 @@ object BitcallServicesRemote {
     /** Live HLR lookup price in USDT, as configured on the server. */
     suspend fun hlrPrice(): Double {
         val r: HlrConfigResponse = invoke(
-            function = "bitcall-hlr",
+            function = "telecom-gateway",
             body = buildJsonObject { put("action", "config") },
         )
         if (!r.ok) throw BitcallServiceException(r.code, r.detail)
