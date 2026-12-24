@@ -173,6 +173,7 @@ Deno.serve(async (req: Request) => {
     return json({
       order_id: `test-smm-${requestId.slice(0, 8)}`,
       cost,
+      service_name: serviceName,
       status: "test_simulated",
       test_mode: true,
     });

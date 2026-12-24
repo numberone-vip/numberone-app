@@ -19,8 +19,5 @@ interface SmmGateway {
         quantity: Int,
         requestId: String,
     ): SmmOrder
-
-    /** Refunds an SMM order via RPC */
-
-    : Boolean
+: Boolean
 }

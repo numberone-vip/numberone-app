@@ -85,7 +85,7 @@ class SmmRepositoryImpl(
 
     private companion object {
         const val TAG = "SmmRepository"
-        const val SERVICES_CACHE_TTL_MS = 20L * 60L * 1000L // 20 minutes
+        const val SERVICES_CACHE_TTL_MS = 5L * 60L * 1000L // 5 minutes
     }
 
 }
