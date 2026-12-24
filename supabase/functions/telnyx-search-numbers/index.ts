@@ -302,7 +302,7 @@ Deno.serve(async (req) => {
 
   if (!TELNYX_API_KEY) return json(503, { error: "telnyx_not_configured" });
 
-  const cfgRes = await db("telnyx_config?id=eq.true&select=enabled,markup_percent,monthly_price");
+  const cfgRes = await db("telnyx_config?id=eq.true&select=enabled,markup_percent");
   const c = cfgRes.data?.[0];
   if (!c?.enabled) return json(403, { error: "offer_unavailable" });
   let markup: number;
