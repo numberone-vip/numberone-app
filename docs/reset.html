@@ -6,16 +6,9 @@
 <title>Number One | إعادة تعيين كلمة المرور</title>
 <style>
   :root {
-    --bg: #0b0b0d;
-    --card: #17171b;
-    --field: #101013;
-    --border: #2e2e36;
-    --text: #f4f1ea;
-    --muted: #9a978f;
-    --gold: #d4af37;
-    --gold-light: #f1d98a;
-    --danger: #ff6b6b;
-    --ok: #7bd389;
+    --bg: #0b0b0d; --card: #17171b; --field: #101013; --border: #2e2e36;
+    --text: #f4f1ea; --muted: #9a978f; --gold: #d4af37; --gold-light: #f1d98a;
+    --danger: #ff6b6b; --ok: #7bd389;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: radial-gradient(circle at 50% -10%, #2a2110 0%, var(--bg) 55%); color: var(--text); font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
@@ -27,7 +20,7 @@
   h2 { margin: 8px 0 6px; font-size: 20px; text-align: center; }
   p.sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.7; text-align: center; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
-  input { width: 100%; padding: 14px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 16px; outline: none; transition: border-color .2s; }
+  input { width: 100%; padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--field); color: var(--text); font-size: 16px; outline: none; }
   input:focus { border-color: var(--gold); }
   .btn { margin-top: 20px; width: 100%; padding: 14px; border: 0; border-radius: 16px; background: linear-gradient(135deg, var(--gold-light), var(--gold)); color: #15120a; font-size: 16px; font-weight: 700; cursor: pointer; }
   .btn:disabled { opacity: .55; cursor: default; }
@@ -47,6 +40,11 @@
     <div class="line"></div>
   </div>
 
+  <section id="loading-section">
+    <h2>جارٍ التحقق من الرابط…</h2>
+    <p class="sub">لحظات من فضلك.</p>
+  </section>
+
   <section id="form-section" class="hidden">
     <h2>تعيين كلمة مرور جديدة</h2>
     <p class="sub">اختر كلمة مرور جديدة لحسابك. استخدم 8 أحرف على الأقل.</p>
@@ -62,7 +60,7 @@
 
   <section id="invalid-section" class="hidden">
     <h2>الرابط غير صالح</h2>
-    <p class="sub">رابط إعادة التعيين منتهٍ أو تم استخدامه من قبل. اطلب رابطاً جديداً من داخل التطبيق.</p>
+    <p class="sub" id="invalid-reason">رابط إعادة التعيين منتهٍ أو تم استخدامه من قبل. اطلب رابطاً جديداً من داخل التطبيق.</p>
   </section>
 
   <section id="done-section" class="hidden">
@@ -76,17 +74,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-  // Public (anon) key: safe to publish. Row Level Security protects the data.
   const SUPABASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJseGNzbnBvc3h2c3lod3RtZ2J6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ1MTE5ODcsImV4cCI6MjExMDA4Nzk4N30.sa8D8uyE5iIBmO9ndV8YMoXefEPF9Gfy6H3rhD4SbGc";
 
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { detectSessionInUrl: true, flowType: "implicit", persistSession: false }
-  });
-
   const $ = (id) => document.getElementById(id);
   const show = (id) => {
-    ["form-section", "invalid-section", "done-section"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
+    ["loading-section", "form-section", "invalid-section", "done-section"].forEach((s) => $(s).classList.toggle("hidden", s !== id));
   };
   const say = (text, kind) => {
     const el = $("message");
@@ -94,69 +87,90 @@
     el.className = "msg" + (kind ? " " + kind : "");
   };
 
-  function strengthOf(pw) {
-    let score = 0;
-    if (pw.length >= 8) score++;
-    if (pw.length >= 12) score++;
-    if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
-    if (/\d/.test(pw)) score++;
-    if (/[^A-Za-z0-9]/.test(pw)) score++;
-    return score;
-  }
-  $("password").addEventListener("input", (e) => {
-    const score = strengthOf(e.target.value);
-    const bar = $("strength-bar");
-    bar.style.width = (score * 20) + "%";
-    bar.style.background = score <= 2 ? "#ff6b6b" : score <= 3 ? "#e0b84a" : "#7bd389";
-  });
+  if (typeof supabase === "undefined") {
+    $("invalid-reason").textContent = "تعذّر تحميل مكتبة التحقق. تحقق من اتصالك بالإنترنت أو عطّل مانع الإعلانات ثم أعد المحاولة.";
+    show("invalid-section");
+  } else {
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: { detectSessionInUrl: true, persistSession: false }
+    });
 
-  // Supabase puts the recovery token in the URL hash and creates a session for it.
-  let recoveryReady = false;
-  sb.auth.onAuthStateChange((event) => {
-    if (event === "PASSWORD_RECOVERY") {
-      recoveryReady = true;
-      show("form-section");
+    $("password").addEventListener("input", (e) => {
+      const pw = e.target.value;
+      let score = 0;
+      if (pw.length >= 8) score++;
+      if (pw.length >= 12) score++;
+      if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+      if (/\d/.test(pw)) score++;
+      if (/[^A-Za-z0-9]/.test(pw)) score++;
+      const bar = $("strength-bar");
+      bar.style.width = (score * 20) + "%";
+      bar.style.background = score <= 2 ? "#ff6b6b" : score <= 3 ? "#e0b84a" : "#7bd389";
+    });
+
+    let recoveryReady = false;
+    sb.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        recoveryReady = true;
+        show("form-section");
+        say("", "");
+      }
+    });
+
+    (async () => {
+      const hashParams = new URLSearchParams((window.location.hash || "").replace(/^#/, ""));
+      const queryParams = new URLSearchParams(window.location.search || "");
+
+      if (hashParams.get("error") || queryParams.get("error")) {
+        $("invalid-reason").textContent = hashParams.get("error_description") || queryParams.get("error_description") || "رابط إعادة التعيين منتهٍ أو غير صالح.";
+        show("invalid-section");
+        return;
+      }
+
+      const code = queryParams.get("code");
+      const tokenHash = queryParams.get("token_hash");
+      const type = queryParams.get("type") || hashParams.get("type");
+
+      try {
+        if (code) {
+          const { error } = await sb.auth.exchangeCodeForSession(code);
+          if (!error) { show("form-section"); return; }
+        } else if (tokenHash && type === "recovery") {
+          const { error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type: "recovery" });
+          if (!error) { show("form-section"); return; }
+        }
+      } catch (e) {}
+
+      await new Promise((r) => setTimeout(r, 600));
+      const { data } = await sb.auth.getSession();
+      if (recoveryReady || (data && data.session)) {
+        show("form-section");
+      } else {
+        show("invalid-section");
+      }
+    })();
+
+    $("reset-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pw = $("password").value;
+      const confirm = $("confirm").value;
+      if (pw.length < 8) return say("كلمة المرور يجب أن تكون 8 أحرف على الأقل.", "err");
+      if (pw !== confirm) return say("كلمتا المرور غير متطابقتين.", "err");
+
+      $("submit").disabled = true;
+      say("جارٍ الحفظ…", "");
+      const { error } = await sb.auth.updateUser({ password: pw });
+      $("submit").disabled = false;
+
+      if (error) {
+        say("تعذّر تغيير كلمة المرور. أعد طلب الرابط وحاول مجدداً.", "err");
+        return;
+      }
+      await sb.auth.signOut();
+      show("done-section");
       say("", "");
-    }
-  });
-
-  (async () => {
-    const hash = window.location.hash || "";
-    const params = new URLSearchParams(hash.replace(/^#/, ""));
-    if (params.get("error")) {
-      show("invalid-section");
-      return;
-    }
-    // Give the client a moment to process the URL hash.
-    await new Promise((r) => setTimeout(r, 400));
-    const { data } = await sb.auth.getSession();
-    if (recoveryReady || (data && data.session && params.get("type") === "recovery")) {
-      show("form-section");
-    } else {
-      show("invalid-section");
-    }
-  })();
-
-  $("reset-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const pw = $("password").value;
-    const confirm = $("confirm").value;
-    if (pw.length < 8) return say("كلمة المرور يجب أن تكون 8 أحرف على الأقل.", "err");
-    if (pw !== confirm) return say("كلمتا المرور غير متطابقتين.", "err");
-
-    $("submit").disabled = true;
-    say("جارٍ الحفظ…", "");
-    const { error } = await sb.auth.updateUser({ password: pw });
-    $("submit").disabled = false;
-
-    if (error) {
-      say("تعذّر تغيير كلمة المرور. أعد طلب الرابط وحاول مجدداً.", "err");
-      return;
-    }
-    await sb.auth.signOut();
-    show("done-section");
-    say("", "");
-  });
+    });
+  }
 </script>
 </body>
 </html>
