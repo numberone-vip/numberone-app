@@ -27,8 +27,8 @@ object AppBlackBox {
     private const val TMP_QUEUE_FILE = "blackbox_pending_logs.tmp"
     private const val MAX_QUEUE_SIZE = 100
     private const val DEDUP_WINDOW_MS = 15_000L
-    private const val SUPABASE_URL = "https://enkrifylnkyjniceoqms.supabase.co"
-    private const val SUPABASE_KEY = "sb_publishable_zLSsZpxTEn2-9qHd6Y94DQ_V88I3NLp"
+    private const val SUPABASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co"
+    private const val SUPABASE_KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD"
 
     private val BLOCKED_CATEGORIES = setOf(
         "PUSH_REG_OK",

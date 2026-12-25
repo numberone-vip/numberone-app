@@ -21,9 +21,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.cancellation.CancellationException
 
-private const val AUTH_BASE_URL = "https://enkrifylnkyjniceoqms.supabase.co/auth/v1"
+private const val AUTH_BASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co/auth/v1"
 // Publishable key (safe for clients; RLS is the security boundary), same as SupabaseClientProvider.
-private const val AUTH_PUBLISHABLE_KEY = "sb_publishable_zLSsZpxTEn2-9qHd6Y94DQ_V88I3NLp"
+private const val AUTH_PUBLISHABLE_KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD"
 
 /** A TOTP factor registered on the current user. [verified] is true once the app code was confirmed. */
 data class TotpFactor(val id: String, val verified: Boolean)

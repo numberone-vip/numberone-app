@@ -413,7 +413,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                 scope.launch {
                     if (enableVm) {
                         runCatching {
-                            SupabaseClientProvider.client.functions.invoke("telecom-gateway") {
+                            SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
                                 contentType(ContentType.Application.Json)
                                 setBody(buildJsonObject {
                                     put("action", "toggle_feature")
@@ -426,7 +426,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                     }
                     if (enableCnam) {
                         runCatching {
-                            SupabaseClientProvider.client.functions.invoke("telecom-gateway") {
+                            SupabaseClientProvider.client.functions.invoke("telnyx-number-features") {
                                 contentType(ContentType.Application.Json)
                                 setBody(buildJsonObject {
                                     put("action", "toggle_feature")

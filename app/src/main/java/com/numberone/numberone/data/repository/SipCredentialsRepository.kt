@@ -45,7 +45,7 @@ class SipCredentialsRepository {
     suspend fun fetch(callerId: String = "", destination: String = ""): Result<SipCredentials> = runCatching {
         val cleanCaller = callerId.trim()
         val isCustomNumber = cleanCaller.isNotBlank()
-        val targetFunction = if (isCustomNumber) "telecom-gateway" else "telecom-gateway"
+        val targetFunction = if (isCustomNumber) "telnyx-voice-token" else "bitcall-sip-session"
 
         val response = supabase.functions.invoke(
             function = targetFunction,

@@ -1,9 +1,5 @@
 package com.numberone.numberone.data.remote.wallet
 
-import io.ktor.client.statement.bodyAsText
-
-import io.github.jan.supabase.functions.functions
-
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 
 import io.github.jan.supabase.postgrest.postgrest
@@ -65,33 +61,19 @@ data class AppPricingPatch(
 )
 
 object AppPricingRemote {
-    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private val supabase = SupabaseClientProvider.client
 
     /** Fees for the deposit and transfer screens. Any signed-in user may call this. */
-    suspend fun fees(): AppFees = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "pricing-gateway",
-            body = kotlinx.serialization.json.buildJsonObject {
-                put("action", "get_fees")
-            },
-        )
-        json.decodeFromString<AppFees>(resp.bodyAsText())
-    }.getOrDefault(AppFees())
+    suspend fun fees(): AppFees =
+        supabase.postgrest.rpc("app_pricing_public").decodeAs<AppFees>()
 
     /** Full settings. Only admins; the server rejects everyone else. */
-    suspend fun adminGet(): AppPricingFull {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "pricing-gateway",
-            body = kotlinx.serialization.json.buildJsonObject {
-                put("action", "admin_get")
-            },
-        )
-        return json.decodeFromString<AppPricingFull>(resp.bodyAsText())
-    }
+    suspend fun adminGet(): AppPricingFull =
+        supabase.postgrest.rpc("admin_app_pricing_get").decodeAs<AppPricingFull>()
 
     /** Partial update. Only the fields that are not null are sent and changed. */
     suspend fun adminSet(patch: AppPricingPatch): AppPricingFull {
-        val patchBody = kotlinx.serialization.json.buildJsonObject {
+        val body: JsonObject = buildJsonObject {
             patch.fivesimProfitPercent?.let { put("fivesim_profit_percent", it) }
             patch.fivesimMinProfitUsdt?.let { put("fivesim_min_profit_usdt", it) }
             patch.telnyxNumberProfitPercent?.let { put("telnyx_number_profit_percent", it) }
@@ -104,14 +86,9 @@ object AppPricingRemote {
             patch.hlrMinProfitUsdt?.let { put("hlr_min_profit_usdt", it) }
             patch.depositFeeUsdt?.let { put("deposit_fee_usdt", it) }
             patch.transferFeeUsdt?.let { put("transfer_fee_usdt", it) }
+            patch.minDepositUsd?.let { put("min_deposit_usd", it) }
         }
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "pricing-gateway",
-            body = kotlinx.serialization.json.buildJsonObject {
-                put("action", "admin_set")
-                put("patch", patchBody)
-            },
-        )
-        return json.decodeFromString<AppPricingFull>(resp.bodyAsText())
+        return supabase.postgrest.rpc("admin_set_app_pricing", buildJsonObject { put("p_patch", body) })
+            .decodeAs<AppPricingFull>()
     }
 }

@@ -1,13 +1,10 @@
 package com.numberone.numberone.calls.inbound
 
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
-import io.github.jan.supabase.functions.functions
-import io.ktor.client.statement.bodyAsText
+import com.numberone.numberone.data.remote.supabase.rpcDecode
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 @Serializable
 private data class InboundLineRow(
@@ -17,24 +14,12 @@ private data class InboundLineRow(
     @SerialName("sip_domain") val sipDomain: String = "sip.telnyx.com",
 )
 
-@Serializable
-private data class SipLinesResponse(
-    val lines: List<InboundLineRow> = emptyList(),
-)
-
-/**
- * v2 architecture: fetches authenticated SIP lines from telecom-gateway.
- */
+/** Loads the SIP identity of the signed-in user's active numbers. The server filters the rows. */
 object InboundNumbersRepository {
-    private val json = Json { ignoreUnknownKeys = true }
-
-    suspend fun lines(): List<InboundSipEngine.Line> = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "telecom-gateway",
-            body = buildJsonObject { put("action", "get_sip_lines") },
-        )
-        val parsed = json.decodeFromString<SipLinesResponse>(resp.bodyAsText())
-        parsed.lines
+    suspend fun lines(): List<InboundSipEngine.Line> {
+        val rows = SupabaseClientProvider.client.postgrest
+            .rpcDecode<List<InboundLineRow>>("get_my_telnyx_sip_credentials")
+        return rows
             .filter { it.sipUsername.isNotBlank() && it.sipPassword.isNotBlank() && it.phoneNumber.isNotBlank() }
             .map {
                 InboundSipEngine.Line(
@@ -44,5 +29,5 @@ object InboundNumbersRepository {
                     domain = it.sipDomain.ifBlank { "sip.telnyx.com" },
                 )
             }
-    }.getOrDefault(emptyList())
+    }
 }
