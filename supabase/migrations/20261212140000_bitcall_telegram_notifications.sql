@@ -23,7 +23,7 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $function$
 DECLARE
-  v_url constant text := 'https://rlxcsnposxvsyhwtmgbz.supabase.co/functions/v1/notify-admin-telegram';
+  v_url constant text := 'https://enkrifylnkyjniceoqms.supabase.co/functions/v1/notify-admin-telegram';
   v_secret text;
   v_service text;
   v_outcome text;
