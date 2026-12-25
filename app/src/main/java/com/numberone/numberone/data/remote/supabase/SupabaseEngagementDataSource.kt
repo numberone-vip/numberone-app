@@ -1,101 +1,34 @@
 package com.numberone.numberone.data.remote.supabase
-
 import com.numberone.numberone.domain.model.*
-import io.github.jan.supabase.functions.functions
-import io.ktor.client.statement.bodyAsText
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-@Serializable private data class UnreadCountResponse(val count: Int = 0)
-@Serializable private data class NotificationsResponse(val notifications: List<AppNotification> = emptyList())
-@Serializable private data class OkResponse(val ok: Boolean = false)
-@Serializable private data class MarkAllReadResponse(val updated: Int = 0)
-@Serializable private data class ReferralCodeResponse(val code: String = "")
-
 class SupabaseEngagementDataSource {
-    private val json = Json { ignoreUnknownKeys = true }
+    private val sb = SupabaseClientProvider.client
+    private fun unwrapScalar(raw: String): String = raw.trim().removePrefix("\"").removeSuffix("\"")
 
-    suspend fun countUnreadNotifications(): Int = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject { put("action", "count_unread") },
-        )
-        json.decodeFromString<UnreadCountResponse>(resp.bodyAsText()).count
-    }.getOrDefault(0)
+    suspend fun countUnreadNotifications(): Int =
+        unwrapScalar(sb.postgrest.rpcRaw("count_my_unread_notifications", buildJsonObject {})).toIntOrNull() ?: 0
 
-    suspend fun getMyNotifications(limit: Int = 50): List<AppNotification> = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject {
-                put("action", "get_my_notifications")
-                put("limit", limit)
-            },
-        )
-        json.decodeFromString<NotificationsResponse>(resp.bodyAsText()).notifications
-    }.getOrDefault(emptyList())
+    suspend fun getMyNotifications(limit: Int = 50): List<AppNotification> =
+        sb.postgrest.rpcDecode<List<AppNotification>>("get_my_notifications", buildJsonObject { put("p_limit", limit.coerceIn(1, 100)) })
 
-    suspend fun markNotificationRead(notificationId: String): Boolean = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject {
-                put("action", "mark_read")
-                put("notification_id", notificationId)
-            },
-        )
-        json.decodeFromString<OkResponse>(resp.bodyAsText()).ok
-    }.getOrDefault(false)
+    suspend fun markNotificationRead(id: String): Boolean =
+        unwrapScalar(sb.postgrest.rpcRaw("mark_my_notification_read", buildJsonObject { put("p_notification_id", id.trim()) })).toBooleanStrictOrNull() ?: false
 
-    suspend fun markAllNotificationsRead(): Int = runCatching {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject { put("action", "mark_all_read") },
-        )
-        json.decodeFromString<MarkAllReadResponse>(resp.bodyAsText()).updated
-    }.getOrDefault(0)
+    suspend fun markAllNotificationsRead(): Int =
+        unwrapScalar(sb.postgrest.rpcRaw("mark_all_my_notifications_read", buildJsonObject {})).toIntOrNull() ?: 0
 
-    suspend fun getOrCreateMyReferralCode(): String {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject { put("action", "get_or_create_referral_code") },
-        )
-        return json.decodeFromString<ReferralCodeResponse>(resp.bodyAsText()).code
-    }
+    suspend fun getOrCreateMyReferralCode(): String =
+        unwrapScalar(sb.postgrest.rpcRaw("get_or_create_my_referral_code", buildJsonObject {}))
 
-    suspend fun applyReferralCode(code: String): Boolean {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject {
-                put("action", "apply_referral_code")
-                put("code", code)
-            },
-        )
-        return json.decodeFromString<OkResponse>(resp.bodyAsText()).ok
-    }
+    suspend fun applyReferralCode(code: String): Boolean =
+        unwrapScalar(sb.postgrest.rpcRaw("apply_referral_code", buildJsonObject { put("p_code", code.trim().uppercase()) })).toBooleanStrictOrNull() ?: false
 
-    suspend fun validatePromoCode(code: String, amount: Double): PromoValidationResult {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject {
-                put("action", "validate_promo")
-                put("code", code)
-                put("amount", amount)
-            },
-        )
-        return json.decodeFromString<PromoValidationResult>(resp.bodyAsText())
-    }
+    suspend fun validatePromoCode(code: String, amount: Double): PromoValidationResult =
+        sb.postgrest.rpcDecode<List<PromoValidationResult>>("validate_promo_code", buildJsonObject { put("p_code", code.trim().uppercase()); put("p_amount", amount) }).single()
 
-    suspend fun submitOrderReview(orderId: String, rating: Int, text: String?): Boolean {
-        val resp = SupabaseClientProvider.client.functions.invoke(
-            function = "engagement-gateway",
-            body = buildJsonObject {
-                put("action", "submit_order_review")
-                put("order_id", orderId)
-                put("rating", rating)
-                text?.let { put("text", it) }
-            },
-        )
-        return json.decodeFromString<OkResponse>(resp.bodyAsText()).ok
-    }
+    suspend fun submitOrderReview(orderId: String, rating: Int, text: String?): String =
+        unwrapScalar(sb.postgrest.rpcRaw("submit_my_order_review", buildJsonObject { put("p_order_id", orderId.trim()); put("p_rating", rating.coerceIn(1, 5)); if (!text.isNullOrBlank()) put("p_review_text", text.trim()) }))
 }

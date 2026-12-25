@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var SUPABASE_URL = "https://enkrifylnkyjniceoqms.supabase.co";
+  var SUPABASE_URL = "https://rlxcsnposxvsyhwtmgbz.supabase.co";
   var SUPABASE_KEY = "sb_publishable_0JRFmUNoVPY-SJjde4UmRg_MiFs94lD";
   var SITE = "https://numberone-app.duckdns.org/";
   var APP_SCHEME = "numberone://login-callback";

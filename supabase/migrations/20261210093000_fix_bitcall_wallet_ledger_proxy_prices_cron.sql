@@ -92,7 +92,7 @@ SELECT cron.alter_job(
   schedule := '0 3 * * *',
   command := $cmd$
   select net.http_post(
-    url := 'https://enkrifylnkyjniceoqms.supabase.co/functions/v1/proxy-seller-service',
+    url := 'https://rlxcsnposxvsyhwtmgbz.supabase.co/functions/v1/proxy-seller-service',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'proxy_sync_secret' limit 1)

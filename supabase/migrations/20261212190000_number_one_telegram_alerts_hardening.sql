@@ -1,5 +1,5 @@
 -- number_one_telegram_alerts_hardening.sql
--- Project: enkrifylnkyjniceoqms (Number One)
+-- Project: rlxcsnposxvsyhwtmgbz (Number One)
 --
 -- Scope (idempotent: CREATE OR REPLACE / IF NOT EXISTS, safe to run twice):
 --   1. private.mask_phone_numbers()            hides phone numbers inside free text.
@@ -142,7 +142,7 @@ begin
   end if;
 
   perform net.http_post(
-    url := 'https://enkrifylnkyjniceoqms.supabase.co/functions/v1/notify-admin-telegram',
+    url := 'https://rlxcsnposxvsyhwtmgbz.supabase.co/functions/v1/notify-admin-telegram',
     headers := pg_catalog.jsonb_build_object(
       'Content-Type','application/json',
       'x-webhook-secret',v_secret

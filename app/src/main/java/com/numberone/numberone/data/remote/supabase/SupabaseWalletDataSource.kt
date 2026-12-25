@@ -1,192 +1,104 @@
 package com.numberone.numberone.data.remote.supabase
 
-import android.util.Base64
+import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
+import com.numberone.numberone.data.remote.wallet.WalletDataSource
+
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.log.AppLog
-import com.numberone.numberone.data.remote.wallet.WalletDataSource
 import com.numberone.numberone.domain.model.CreateWalletTopUp
-import com.numberone.numberone.domain.model.Order as OrderModel
-import com.numberone.numberone.domain.model.PaymentOrderCreation
-import com.numberone.numberone.domain.model.Service
-import com.numberone.numberone.domain.model.ShamCashTopUp
 import com.numberone.numberone.domain.model.Wallet
-import com.numberone.numberone.domain.model.WalletOrderResult
 import com.numberone.numberone.domain.model.WalletTopUp
 import com.numberone.numberone.domain.model.WalletTransaction
-import io.github.jan.supabase.auth.auth
+import com.numberone.numberone.domain.model.Service
+import com.numberone.numberone.domain.model.WalletOrderResult
+import com.numberone.numberone.domain.model.PaymentOrderCreation
+import com.numberone.numberone.domain.model.Order as OrderModel
+import com.numberone.numberone.domain.model.ShamCashTopUp
 import io.github.jan.supabase.functions.functions
-import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
-import io.ktor.client.call.body
-import io.ktor.client.statement.bodyAsText
-import io.ktor.http.ContentType
-import java.util.UUID
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
+import io.ktor.client.call.body
+import io.ktor.http.ContentType
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class SupabaseWalletDataSource : WalletDataSource {
     private val supabase = SupabaseClientProvider.client
 
-    @Serializable
-    private data class GatewayEnvelope(
+    @Serializable private data class VerifyResponse(
         @SerialName("ok") val ok: Boolean? = null,
         @SerialName("status") val status: String? = null,
         @SerialName("state") val state: String? = null,
         @SerialName("message") val message: String? = null,
-        @SerialName("error") val error: String? = null,
-        @SerialName("order_id") val orderId: String? = null,
-        @SerialName("request_id") val requestId: String? = null,
-        @SerialName("amount_to_send") val amountToSend: Double? = null,
-        @SerialName("wallet") val wallet: JsonElement? = null,
-        @SerialName("transactions") val transactions: JsonElement? = null,
-        @SerialName("orders") val orders: JsonElement? = null,
-        @SerialName("deposits") val deposits: JsonElement? = null
+        @SerialName("error") val error: String? = null
     )
-
-    @Serializable
-    private data class CreateShamCashResponse(
-        val ok: Boolean = false,
-        val id: String = "",
-        val error: String? = null
-    )
-
-    @Serializable
-    private data class SubmitShamCashResponse(
-        val ok: Boolean = false,
-        val error: String? = null
-    )
-
-    @Serializable
-    private data class ShamCashTopUpsResponse(
-        val topups: List<ShamCashTopUp> = emptyList()
-    )
-
-    private suspend fun invokeGateway(function: String, payload: JsonObject): GatewayEnvelope =
-        SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(function = function, body = payload).body<GatewayEnvelope>()
-        }
 
     override suspend fun getWallet(userId: String): Wallet {
-        val env = invokeGateway(
-            "wallet-engine",
-            buildJsonObject { put("action", "summary"); put("user_id", userId) }
-        )
-        val raw = env.wallet?.toString()
-        if (!raw.isNullOrBlank() && raw != "null") {
-            return runCatching { rpcJson.decodeFromString<Wallet>(raw) }
-                .getOrElse { Wallet(userId = userId) }
-        }
-        return Wallet(userId = userId)
+        val result = supabase.postgrest.rpcDecode<List<Wallet>>("wallet_get_my_summary")
+        return result.firstOrNull() ?: Wallet(userId = userId)
     }
 
-    override suspend fun getTransactions(userId: String): List<WalletTransaction> {
-        val env = invokeGateway(
-            "wallet-engine",
-            buildJsonObject { put("action", "transactions"); put("user_id", userId); put("limit", 50) }
-        )
-        val raw = env.transactions?.toString() ?: return emptyList()
-        return runCatching { rpcJson.decodeFromString<List<WalletTransaction>>(raw) }.getOrDefault(emptyList())
-    }
+    override suspend fun getTransactions(userId: String): List<WalletTransaction> =
+        supabase.postgrest.rpcDecode("wallet_get_my_transactions", buildJsonObject { put("p_limit", 50) })
 
     override suspend fun createTopUpRequest(userId: String, request: CreateWalletTopUp): WalletTopUp {
-        val idemKey = "topup:${userId}:${UUID.randomUUID()}"
-        val env = invokeGateway(
-            "wallet-engine",
-            buildJsonObject {
-                put("action", "deposit_request")
-                put("user_id", userId)
-                put("amount", request.amount)
-                put("network", request.network)
-                put("idempotency_key", idemKey)
-            }
-        )
-        if (env.ok == false && !env.error.isNullOrBlank()) {
-            error(env.error)
-        }
-        val reqId = env.requestId ?: UUID.randomUUID().toString()
-        return WalletTopUp(
-            id = reqId,
-            requestedAmount = env.amountToSend ?: request.amount
-        )
+        // v2 returns the unique amount the user must send (e.g. 15.0437), used for automatic matching.
+        val created = supabase.postgrest.rpcDecode<List<CreateDepositResult>>(
+            "wallet_create_deposit_request_v3",
+            buildJsonObject { put("p_amount", request.amount); put("p_network", request.network) }
+        ).firstOrNull() ?: throw IllegalStateException("No deposit request created")
+        return getMyTopUpRequests(userId).firstOrNull { it.id == created.requestId }
+            ?: WalletTopUp(id = created.requestId, requestedAmount = created.amountToSend)
     }
 
-    override suspend fun getMyTopUpRequests(userId: String): List<WalletTopUp> {
-        val env = invokeGateway(
-            "wallet-engine",
-            buildJsonObject { put("action", "deposits"); put("user_id", userId); put("limit", 30) }
-        )
-        val raw = env.deposits?.toString() ?: return emptyList()
-        return runCatching { rpcJson.decodeFromString<List<WalletTopUp>>(raw) }.getOrDefault(emptyList())
-    }
+    override suspend fun getMyTopUpRequests(userId: String): List<WalletTopUp> =
+        supabase.postgrest.rpcDecode("wallet_get_my_deposit_requests", buildJsonObject { put("p_limit", 30) })
 
-    override suspend fun submitDepositTransaction(requestId: String, transactionHash: String): Boolean {
-        val env = invokeGateway(
-            "wallet-engine",
-            buildJsonObject {
-                put("action", "submit_deposit")
-                put("request_id", requestId)
-                put("tx_hash", transactionHash.trim())
-                put("idempotency_key", "submit:$requestId:${transactionHash.trim()}")
-            }
-        )
-        return env.ok != false
-    }
+    override suspend fun submitDepositTransaction(requestId: String, transactionHash: String): Boolean =
+        supabase.postgrest.rpcDecode("wallet_submit_deposit_tx", buildJsonObject { put("p_request_id", requestId); put("p_transaction_hash", transactionHash) })
 
     override suspend fun verifyDeposit(requestId: String, transactionHash: String): String {
-        val env = invokeGateway(
-            "wallet-engine",
-            buildJsonObject {
-                put("action", "verify_deposit")
-                put("request_id", requestId)
-                put("tx_id", transactionHash.trim())
+        val response = supabase.functions.invoke(
+            function = "verify-binance-deposit",
+            body = buildJsonObject {
+                put("txId", transactionHash.trim())
                 put("asset", "USDT")
+                put("request_id", requestId)
             }
         )
-        return env.error
-            ?: env.message
-            ?: env.state
-            ?: env.status
-            ?: if (env.ok == true) tr("تم التحقق من الإيداع بنجاح") else tr("تم إرسال طلب التحقق")
+        val result = response.body<VerifyResponse>()
+        return result.error
+            ?: result.message
+            ?: result.state
+            ?: result.status
+            ?: if (result.ok == true) tr("تم التحقق من الإيداع بنجاح") else tr("تم إرسال طلب التحقق")
     }
 
     override suspend fun getServices(): List<Service> {
-        val raw = supabase.postgrest.from("services_catalog").select().data
-        val services = runCatching { rpcJson.decodeFromString<List<Service>>(raw) }.getOrDefault(emptyList())
+        val services = rpcJson.decodeFromString<List<Service>>(
+            supabase.postgrest.from("services").select().data
+        )
         return services.sortedWith(compareBy<Service> { it.price }.thenBy { it.name.lowercase() })
     }
 
-    override suspend fun getMyOrders(userId: String): List<OrderModel> {
-        val env = invokeGateway(
-            "orders-gateway",
-            buildJsonObject { put("action", "list"); put("user_id", userId) }
-        )
-        val raw = env.orders?.toString() ?: return emptyList()
-        return runCatching { rpcJson.decodeFromString<List<OrderModel>>(raw) }.getOrDefault(emptyList())
-    }
+    override suspend fun getMyOrders(userId: String): List<OrderModel> =
+        supabase.postgrest.from("orders").select {
+            filter { eq("user_id", userId) }
+            order(column = "created_at", order = Order.DESCENDING)
+        }.data.let { rpcJson.decodeFromString<List<OrderModel>>(it) }
 
-    override suspend fun createOrder(serviceId: String): PaymentOrderCreation =
-        createOrderWithMonths(serviceId, 1)
-
+    override suspend fun createOrder(serviceId: String): PaymentOrderCreation = createOrderWithMonths(serviceId, 1)
     override suspend fun createOrderWithMonths(serviceId: String, months: Int): PaymentOrderCreation {
+        // create_order has no period parameter in the database, so an annual order would be priced
+        // and recorded as monthly. Annual manual orders are refused until the server supports them.
         require(months == 1) { tr("الاشتراك السنوي اليدوي غير متاح حالياً. استخدم الدفع من الرصيد.") }
-        val env = invokeGateway(
-            "orders-gateway",
-            buildJsonObject {
-                put("action", "create")
-                put("service_id", serviceId)
-                put("months", months)
-                put("request_id", "ord:${UUID.randomUUID()}")
-            }
-        )
-        if (env.ok == false && !env.error.isNullOrBlank()) {
-            error(env.error)
-        }
-        return PaymentOrderCreation(orderId = env.orderId ?: UUID.randomUUID().toString())
+        val list = supabase.postgrest.rpcDecode<List<PaymentOrderCreation>>("create_order", buildJsonObject { put("p_service_id", serviceId) })
+        return list.singleOrNull() ?: throw IllegalStateException("Expected exactly one order to be created")
     }
 
     override suspend fun uploadReceipt(orderId: String, bytes: ByteArray, mimeType: String, extension: String): String {
@@ -194,59 +106,53 @@ class SupabaseWalletDataSource : WalletDataSource {
         require(mimeType in setOf("image/jpeg", "image/png", "image/webp")) { tr("صيغة الإيصال غير مدعومة") }
         require(matchesImageSignature(bytes, mimeType)) { tr("ملف الإيصال ليس صورة صالحة") }
         val userId = supabase.auth.currentUserOrNull()?.id ?: error(tr("يرجى تسجيل الدخول"))
-        val ext = when (mimeType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
-        val path = "$userId/$orderId/${UUID.randomUUID()}.$ext"
-        val type = when (mimeType) {
-            "image/png" -> ContentType.Image.PNG
-            "image/webp" -> ContentType.parse("image/webp")
-            else -> ContentType.Image.JPEG
-        }
+        // Extension is derived from the verified MIME type, never from caller input.
+        val ext = when (mimeType) { "image/png"-> "png"; "image/webp"-> "webp"; else -> "jpg"}
+        val path = "$userId/$orderId/${java.util.UUID.randomUUID()}.$ext"
+        val type = when (mimeType) { "image/png"-> ContentType.Image.PNG; "image/webp"-> ContentType.parse("image/webp"); else -> ContentType.Image.JPEG }
         supabase.storage["payment-receipts"].upload(path, bytes) { contentType = type }
         return path
     }
 
     private fun matchesImageSignature(b: ByteArray, mime: String): Boolean = when (mime) {
-        "image/jpeg" -> b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
-        "image/png" -> b.size > 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() && b[3] == 0x47.toByte()
-        "image/webp" -> b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF" && String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP"
+        "image/jpeg"-> b.size > 3 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte() && b[2] == 0xFF.toByte()
+        "image/png"-> b.size > 8 && b[0] == 0x89.toByte() && b[1] == 0x50.toByte() && b[2] == 0x4E.toByte() && b[3] == 0x47.toByte()
+        "image/webp"-> b.size > 12 && String(b, 0, 4, Charsets.ISO_8859_1) == "RIFF"&& String(b, 8, 4, Charsets.ISO_8859_1) == "WEBP"
         else -> false
     }
 
-    override suspend fun submitOrderPayment(orderId: String, transactionHash: String, receiptPath: String): Boolean {
-        val env = invokeGateway(
-            "orders-gateway",
-            buildJsonObject {
-                put("action", "submit_payment")
-                put("order_id", orderId)
-                put("tx_ref", transactionHash.trim())
-                put("receipt_path", receiptPath)
-            }
-        )
-        return env.ok != false
-    }
+    override suspend fun submitOrderPayment(orderId: String, transactionHash: String, receiptPath: String): Boolean =
+        supabase.postgrest.rpcDecode("submit_order_payment", buildJsonObject { put("p_order_id", orderId); put("p_transaction_ref", transactionHash); put("p_receipt_path", receiptPath) })
 
-    override suspend fun purchaseServiceWithWallet(serviceId: String, requestId: String): WalletOrderResult =
-        purchaseServiceWithWalletMonths(serviceId, requestId, 1)
-
+    override suspend fun purchaseServiceWithWallet(serviceId: String, requestId: String): WalletOrderResult = purchaseServiceWithWalletMonths(serviceId, requestId, 1)
     override suspend fun purchaseServiceWithWalletMonths(serviceId: String, requestId: String, months: Int): WalletOrderResult {
+        // The database prices only monthly and yearly. Any other value would be charged as monthly.
         require(months == 1 || months == 12) { tr("مدة الاشتراك غير مدعومة") }
-        val env = invokeGateway(
-            "orders-gateway",
-            buildJsonObject {
-                put("action", "create_wallet_order")
-                put("service_id", serviceId)
-                put("request_id", requestId)
-                put("months", months)
-            }
-        )
-        if (env.ok == false && !env.error.isNullOrBlank()) {
-            error(env.error)
-        }
-        return WalletOrderResult(orderId = env.orderId ?: requestId)
+        val list = supabase.postgrest.rpcDecode<List<WalletOrderResult>>("create_wallet_order", buildJsonObject { put("p_service_id", serviceId); put("p_request_id", requestId); if (months >= 12) put("p_period", "yearly") })
+        return list.singleOrNull() ?: throw IllegalStateException("Expected exactly one wallet order to be created")
     }
 
-    @Serializable
-    data class LiveDepositConfig(
+
+    override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double): String =
+        supabase.postgrest.rpcDecode<String>(
+            "wallet_create_sham_cash_topup_request",
+            buildJsonObject { put("p_payment_method", paymentMethod); put("p_paid_amount", paidAmount) }
+        )
+
+    override suspend fun submitShamCashReceipt(requestId: String, bytes: ByteArray, mimeType: String, extension: String): Boolean {
+        // Path convention enforced by storage RLS: {user_id}/{request_id}/<file>
+        val path = uploadReceipt(requestId, bytes, mimeType, extension)
+        return supabase.postgrest.rpcDecode<Boolean>(
+            "wallet_submit_sham_cash_topup_receipt",
+            buildJsonObject { put("p_request_id", requestId); put("p_receipt_path", path) }
+        )
+    }
+
+    /**
+     * Full deposit configuration from get_payment_config RPC
+     * Includes Binance USDT BEP20 address, network, min_deposit, and warning
+     */
+    @Serializable data class LiveDepositConfig(
         val usdtAddress: String? = null,
         val binanceAddresses: Map<String, String> = emptyMap(),
         val binanceNetwork: String? = null,
@@ -258,62 +164,41 @@ class SupabaseWalletDataSource : WalletDataSource {
     )
 
     suspend fun getLiveDepositConfig(): LiveDepositConfig = runCatching {
+        @Serializable data class PaymentConfigResponse(
+            @SerialName("binance_wallet_address") val binanceWalletAddress: String? = null,
+            @SerialName("binance_addresses") val binanceAddresses: Map<String, String>? = null,
+            @SerialName("binance_network") val binanceNetwork: String? = null,
+            @SerialName("min_deposit") val minDeposit: Double? = null,
+            @SerialName("network_warning") val networkWarning: String? = null,
+            @SerialName("sham_cash_account") val shamCashAccount: String? = null,
+            @SerialName("sham_cash_name") val shamCashName: String? = null
+        )
+        
+        // Use get_payment_config RPC which returns all fields including network and min_deposit
+        val result = supabase.postgrest.rpcRaw("get_payment_config")
+        val config = rpcJson.decodeFromString<PaymentConfigResponse>(result)
+        
         LiveDepositConfig(
-            binanceNetwork = "BEP20 (BSC)",
-            networkWarning = "الشبكة المتاحة للإيداع حالياً: BEP20 (BSC). أي شبكة أخرى ستؤدي لفقدان الأموال."
+            usdtAddress = config.binanceWalletAddress?.trim()?.takeIf { it.isNotBlank() },
+                binanceAddresses = config.binanceAddresses?.filterValues { it.isNotBlank() }?.mapValues { it.value.trim() } ?: emptyMap(),
+            binanceNetwork = config.binanceNetwork?.trim()?.takeIf { it.isNotBlank() } ?: "BEP20 (BSC)",
+            minDeposit = config.minDeposit?.coerceAtLeast(0.0),
+            networkWarning = config.networkWarning?.takeIf { it.isNotBlank() } ?: "الشبكة المتاحة للإيداع حالياً: BEP20 (BSC). أي شبكة أخرى ستؤدي لفقدان الأموال.",
+            shamAccount = config.shamCashAccount?.trim()?.takeIf { it.isNotBlank() },
+            shamName = config.shamCashName?.trim()?.takeIf { it.isNotBlank() }
         )
     }.getOrElse { e ->
         AppLog.warn("Wallet", "deposit settings unavailable: ${e.javaClass.simpleName}", e)
         LiveDepositConfig(loadError = e.javaClass.simpleName)
     }
 
-    override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double): String {
-        val resp = SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(
-                function = "shamcash-gateway",
-                body = buildJsonObject {
-                    put("action", "create_topup")
-                    put("payment_method", paymentMethod)
-                    put("paid_amount", paidAmount)
-                }
-            )
-        }
-        val parsed = rpcJson.decodeFromString<CreateShamCashResponse>(resp.bodyAsText())
-        if (!parsed.ok || parsed.id.isBlank()) {
-            error(parsed.error ?: tr("تعذر إنشاء طلب الشحن"))
-        }
-        return parsed.id
-    }
-
-    override suspend fun submitShamCashReceipt(
-        requestId: String,
-        bytes: ByteArray,
-        mimeType: String,
-        extension: String
-    ): Boolean {
-        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        val resp = SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(
-                function = "shamcash-gateway",
-                body = buildJsonObject {
-                    put("action", "submit_receipt")
-                    put("request_id", requestId)
-                    put("receipt_base64", encoded)
-                    put("mime_type", mimeType)
-                    put("extension", extension)
-                }
-            )
-        }
-        return rpcJson.decodeFromString<SubmitShamCashResponse>(resp.bodyAsText()).ok
-    }
-
-    override suspend fun getMyShamCashTopUps(): List<ShamCashTopUp> {
-        val resp = SupabaseClientProvider.withAuth {
-            supabase.functions.invoke(
-                function = "shamcash-gateway",
-                body = buildJsonObject { put("action", "get_my_topups") }
-            )
-        }
-        return rpcJson.decodeFromString<ShamCashTopUpsResponse>(resp.bodyAsText()).topups
-    }
+    override suspend fun getMyShamCashTopUps(): List<ShamCashTopUp> =
+        supabase.postgrest.rpcDecode("wallet_get_my_sham_cash_topups", buildJsonObject { put("p_limit", 50) })
 }
+
+
+@Serializable
+private data class CreateDepositResult(
+    @SerialName("request_id") val requestId: String,
+    @SerialName("amount_to_send") val amountToSend: Double
+)

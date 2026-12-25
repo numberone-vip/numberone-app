@@ -125,7 +125,7 @@ class SmmDataSource : SmmGateway {
 
         val response = try {
             supabase.functions.invoke(
-                function = "orders-gateway",
+                function = "smm-create-order",
                 body = body,
             )
         } catch (e: Exception) {

@@ -139,11 +139,11 @@ object SupportDataSource {
 
     /** Customer: 'open', 'closed' or 'none' for their latest conversation. */
     suspend fun myThreadStatus(): String = authed {
-        "none"
+        client.postgrest.rpc("support_my_thread_status", buildJsonObject {}).decodeAs<String>()
     }
 
     suspend fun unreadCount(): Int = authed {
-        0
+        client.postgrest.rpc("support_unread_count", buildJsonObject {}).decodeAs<Int>()
     }
 
     suspend fun markCustomerRead(ids: List<String>) {
@@ -162,28 +162,31 @@ object SupportDataSource {
      */
     suspend fun heartbeat() {
         authed {
-            Unit
+            client.postgrest.rpc("support_heartbeat", buildJsonObject {})
             Unit
         }
     }
 
     /** Customer: is the support team active in the last 60 seconds? */
     suspend fun adminOnline(): Boolean = authed {
-        false
+        client.postgrest.rpc("support_admin_online", buildJsonObject {}).decodeAs<Boolean>()
     }
 
     /** Admin: is this customer active in the last 60 seconds? */
     suspend fun customerOnline(userId: String): Boolean = authed {
-        false
+        client.postgrest.rpc("support_customer_online", buildJsonObject { put("p_user", userId) }).decodeAs<Boolean>()
     }
 
     /** Guest (password recovery): rate-limited RPC. Returns the stored message id. No session required. */
     suspend fun submitGuestMessage(email: String, text: String): String =
-        ""
+        client.postgrest.rpc("submit_guest_support_message", buildJsonObject {
+            put("p_email", email)
+            put("p_message", text)
+        }).decodeAs<String>()
 
     /** Admin: conversation inbox, newest activity first. */
     suspend fun adminThreads(): List<SupportThreadDto> = authed {
-        emptyList()
+        client.postgrest.rpc("admin_support_threads", buildJsonObject {}).decodeList<SupportThreadDto>()
     }
 
     /** Admin: messages of one conversation, oldest first. */
@@ -196,7 +199,7 @@ object SupportDataSource {
 
     /** Admin: total unread customer messages (badge on the support tab). */
     suspend fun adminUnreadTotal(): Int = authed {
-        0
+        client.postgrest.rpc("admin_unread_total", buildJsonObject {}).decodeAs<Int>()
     }
 
     /** Admin: reply inside a conversation. */
@@ -216,7 +219,7 @@ object SupportDataSource {
 
     /** Admin: close a conversation now. Returns true when it was open. */
     suspend fun closeThread(threadId: String): Boolean = authed {
-        false
+        client.postgrest.rpc("admin_close_support_thread", buildJsonObject { put("p_thread", threadId) }).decodeAs<Boolean>()
     }
 
     suspend fun markRead(id: String) {
