@@ -16,4 +16,15 @@ object MoneyFormat {
      */
     fun usdtExact(value: Double): String =
         String.format(Locale.US, "%.4f", value).trimEnd('0').trimEnd('.')
+
+    fun safeUsdt(value: Any?, decimals: Int = 2): String {
+        val num = when (value) {
+            is Number -> value.toDouble()
+            is String -> value.trim().toDoubleOrNull() ?: 0.0
+            else -> 0.0
+        }
+        val pattern = if (decimals == 4) "%.4f" else "%.2f"
+        val out = String.format(Locale.US, pattern, num)
+        return if (decimals == 4) out.trimEnd('0').trimEnd('.') else out
+    }
 }

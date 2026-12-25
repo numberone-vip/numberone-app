@@ -979,7 +979,7 @@ private fun ActivationCard(
         }
 
         Text(
-            tr("المبلغ المخصوم: %.4f USDT").format(order.chargedPrice),
+            tr("المبلغ المخصوم") + ": " + com.numberone.numberone.core.util.MoneyFormat.safeUsdt(order.chargedPrice, 4) + " USDT",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
