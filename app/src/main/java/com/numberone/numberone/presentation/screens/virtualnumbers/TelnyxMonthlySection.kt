@@ -1121,7 +1121,7 @@ private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: ()
             Text(
                 buildString {
                     if (number.region.isNotBlank()) append(number.region).append("  •  ")
-                    append(String.format(Locale.US, "%.2f USDT / ", number.customerPrice)).append(tr("شهر"))
+                    append(String.format(Locale.US, "%.2f USDT / ", if (number.monthlyUsdt > 0.0) number.monthlyUsdt else number.customerPrice)).append(tr("شهر"))
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
