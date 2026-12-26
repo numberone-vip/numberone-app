@@ -3,8 +3,8 @@ name: Deploy Bitcall backend
 # Manual only. Run it from the GitHub app or the website: Actions → Deploy Bitcall backend → Run workflow.
 
 on:
-  push:
-    branches: [feat/ux-3d-v2]
+#   push:
+#     branches: [feat/ux-3d-v2]
   workflow_dispatch:
     inputs:
       dry_run:

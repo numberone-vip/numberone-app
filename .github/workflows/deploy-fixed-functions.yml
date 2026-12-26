@@ -2,15 +2,15 @@ name: Deploy fixed edge functions
 
 on:
   workflow_dispatch:
-  push:
-    branches: [lof]
-    paths:
-      - "supabase/functions/telnyx-number-features/**"
-      - "supabase/functions/telnyx-search-numbers/**"
-      - "supabase/functions/telnyx-order/**"
-      - "supabase/functions/guardian-ai/**"
-      - ".github/workflows/deploy-fixed-functions.yml"
-
+#   push:
+#     branches: [lof]
+#     paths:
+#       - "supabase/functions/telnyx-number-features/**"
+#       - "supabase/functions/telnyx-search-numbers/**"
+#       - "supabase/functions/telnyx-order/**"
+#       - "supabase/functions/guardian-ai/**"
+#       - ".github/workflows/deploy-fixed-functions.yml"
+# 
 jobs:
   deploy:
     runs-on: ubuntu-latest

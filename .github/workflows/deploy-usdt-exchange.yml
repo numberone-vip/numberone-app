@@ -2,12 +2,12 @@ name: Deploy usdt-exchange
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "supabase/functions/usdt-exchange/**"
-      - ".github/workflows/deploy-usdt-exchange.yml"
-
+#   push:
+#     branches: [main]
+#     paths:
+#       - "supabase/functions/usdt-exchange/**"
+#       - ".github/workflows/deploy-usdt-exchange.yml"
+# 
 jobs:
   deploy:
     runs-on: ubuntu-latest
