@@ -2,6 +2,10 @@ package com.numberone.numberone.core.diagnostics
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
+import android.os.SystemClock
+import com.numberone.audio.AudioSelfHealController
+import com.numberone.numberone.calls.CallForegroundService
 import com.numberone.numberone.calls.inbound.InboundCallController
 import com.numberone.numberone.calls.inbound.InboundCallFeature
 import com.numberone.numberone.data.remote.calls.OutboundCallBusy
@@ -37,9 +41,10 @@ object SelfHealingEngine {
                 val outboundActive = OutboundCallBusy.active
                 val inboundCall = InboundCallController.incoming.value
                 val inboundActive = inboundCall != null
+                val serviceActive = runCatching { CallForegroundService.isActive }.getOrDefault(false)
 
                 // 1. تحرير وضع الصوت العالق تلقائياً
-                if (!outboundActive && !inboundActive) {
+                if (!outboundActive && !inboundActive && !serviceActive) {
                     healStuckAudioMode(appContext)
                 }
 
@@ -86,20 +91,39 @@ object SelfHealingEngine {
         }
     }
 
+    private var audioController: AudioSelfHealController? = null
+
+    private fun ensureAudioController(context: Context): AudioSelfHealController {
+        return audioController ?: AudioSelfHealController(
+            context = context.applicationContext,
+            appVersion = runCatching {
+                val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) pInfo.longVersionCode else @Suppress("DEPRECATION") pInfo.versionCode.toLong()
+                "${pInfo.versionName ?: "unknown"} ($code)"
+            }.getOrDefault("unknown"),
+            hasActiveCall = {
+                OutboundCallBusy.active ||
+                    InboundCallController.incoming.value != null ||
+                    runCatching { CallForegroundService.isActive }.getOrDefault(false)
+            },
+            isAudioFocusRequestedProvider = {
+                runCatching { CallForegroundService.isActive }.getOrDefault(false)
+            },
+            releaseSipAndWebRtcMedia = {
+                runCatching { CallForegroundService.requestStop(context.applicationContext) }
+            },
+            logSelfHeal = { category, title, detail, _, _ ->
+                if (title == "audio_mode_reset") {
+                    audioResetCount.incrementAndGet()
+                }
+                AppBlackBox.record(category, title, detail)
+            }
+        ).also { audioController = it }
+    }
+
     private fun healStuckAudioMode(context: Context) {
         runCatching {
-            val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            if (audioManager != null && audioManager.mode != AudioManager.MODE_NORMAL) {
-                val stuckMode = audioManager.mode
-                audioManager.mode = AudioManager.MODE_NORMAL
-                audioManager.isSpeakerphoneOn = false
-                val totalResets = audioResetCount.incrementAndGet()
-                AppBlackBox.record(
-                    "SELF_HEAL",
-                    "audio_mode_reset",
-                    "Recovered stuck audio mode ($stuckMode) back to MODE_NORMAL (total=$totalResets)"
-                )
-            }
+            ensureAudioController(context).tryHealIfStuck(SystemClock.elapsedRealtime())
         }
     }
 

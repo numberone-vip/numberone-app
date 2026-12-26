@@ -134,6 +134,13 @@ class CallForegroundService : Service() {
     }
 
     companion object {
+        fun requestStop(context: Context) {
+            val intent = Intent(context.applicationContext, CallForegroundService::class.java).apply {
+                action = ACTION_STOP
+            }
+            context.applicationContext.startService(intent)
+        }
+
         /** True while an outbound call holds this service. */
         @Volatile var isActive: Boolean = false
             private set
