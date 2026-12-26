@@ -42,11 +42,13 @@ function fail(code: string, message: string, status = 400): Response {
 async function getMarkupPct(admin: SupabaseClient): Promise<number> {
   const { data, error } = await admin
     .from("app_pricing_config")
-    .select("value")
-    .eq("key", "proxy_seller_markup_pct")
+    .select("proxy_seller_markup_pct")
+    .eq("singleton", true)
     .single();
-  if (error || !data) throw new Error("MARKUP_MISSING");
-  return Number(data.value);
+  if (error || !data || data.proxy_seller_markup_pct == null) {
+    throw new Error("MARKUP_MISSING");
+  }
+  return Number(data.proxy_seller_markup_pct);
 }
 
 async function getPrices(admin: SupabaseClient, markupPct: number) {
