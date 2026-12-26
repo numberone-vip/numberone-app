@@ -56,12 +56,11 @@ function billUsdt(upfront: number, monthly: number, months: number): number {
 // Central SQL sell prices. A one-time cost of 0 gets a sell price of 0 (no margin on nothing).
 async function sellParts(parts: ProviderParts[]): Promise<{ monthly: number; upfront: number }[]> {
   if (parts.length === 0) return [];
-  const oneIdx = parts.map((p, i) => (p.oneTimeCost > 0 ? i : -1)).filter((i) => i >= 0);
-  const all = [...parts.map((p) => p.monthlyCost), ...oneIdx.map((i) => parts[i].oneTimeCost)];
+  const all = parts.map((p) => p.monthlyCost);
   const values = (await rpcCall<number[]>("app_price_bulk", { p_service: "telnyx_number", p_costs: all })).map(Number);
   if (values.length !== all.length) throw new Error("pricing_unavailable");
-  const out = parts.map((_, i) => ({ monthly: values[i], upfront: 0 }));
-  oneIdx.forEach((i, k) => { out[i].upfront = values[parts.length + k]; });
+  // رسوم تأسيس ثابتة 1.00 USDT لأول مرة فقط (بدون هامش نسبة)
+  const out = parts.map((_, i) => ({ monthly: values[i], upfront: 1.0 }));
   return out;
 }
 const str = (v: unknown): string => (typeof v === "string" ? v : "");

@@ -267,17 +267,12 @@ function toCandidate(n, country, markup, monthlyFallback) {
 // Country and role are passed so app_price_bulk can apply the fixed US prices.
 async function sellParts(parts, country) {
   if (parts.length === 0) return [];
-  const oneIdx = parts.map((p, i)=>(p.oneTimeCost > 0 ? i : -1)).filter((i)=>i >= 0);
   const monthly = (await rpc("app_price_bulk", {
-    p_service: "telnyx_number", p_costs: parts.map((p)=>p.monthlyCost), p_country: country, p_role: "monthly"
+    p_service: "telnyx_number", p_costs: parts.map((p)=>p.monthlyCost)
   }));
-  const upfront = (await rpc("app_price_bulk", {
-    p_service: "telnyx_number", p_costs: oneIdx.map((i)=>parts[i].oneTimeCost), p_country: country, p_role: "upfront"
-  }));
-  if (!monthly.ok || !Array.isArray(monthly.data) || !upfront.ok || !Array.isArray(upfront.data)) throw new Error("pricing_unavailable");
-  if (monthly.data.length !== parts.length || upfront.data.length !== oneIdx.length) throw new Error("pricing_unavailable");
-  const out = parts.map((_, i)=>({ monthly: Number(monthly.data[i]), upfront: 0 }));
-  oneIdx.forEach((i, k)=>{ out[i].upfront = Number(upfront.data[k]); });
+  if (!monthly.ok || !Array.isArray(monthly.data) || monthly.data.length !== parts.length) throw new Error("pricing_unavailable");
+  // رسوم تأسيس ثابتة 1.00 USDT لأول مرة فقط (بدون هامش نسبة)
+  const out = parts.map((_, i)=>({ monthly: Number(monthly.data[i]), upfront: 1.0 }));
   return out;
 }
 async function priceCandidates(cands, months, country) {
