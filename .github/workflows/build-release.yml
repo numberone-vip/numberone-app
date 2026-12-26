@@ -34,8 +34,7 @@ jobs:
       - name: Restore google-services.json
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
-          SUPABASE_LEGACY_ANON_KEY: ${{ secrets.SUPABASE_LEGACY_ANON_KEY }}
-        run: |
+          run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
           fi
@@ -59,6 +58,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Signed Release APK
+        env:
+          SUPABASE_LEGACY_ANON_KEY: ${{ secrets.SUPABASE_LEGACY_ANON_KEY }}
         run: ./gradlew assembleRelease
 
       - name: Sync version metadata
