@@ -7,6 +7,7 @@ on:
     paths:
       - "supabase/functions/telnyx-number-features/**"
       - "supabase/functions/telnyx-search-numbers/**"
+      - "supabase/functions/telnyx-order/**"
       - "supabase/functions/guardian-ai/**"
       - ".github/workflows/deploy-fixed-functions.yml"
 
@@ -26,6 +27,9 @@ jobs:
             --remote="${{ secrets.SUPABASE_PROJECT_REF }}" \
             --yes
           supabase functions deploy telnyx-search-numbers \
+            --remote="${{ secrets.SUPABASE_PROJECT_REF }}" \
+            --yes
+          supabase functions deploy telnyx-order \
             --remote="${{ secrets.SUPABASE_PROJECT_REF }}" \
             --yes
           supabase functions deploy guardian-ai \
