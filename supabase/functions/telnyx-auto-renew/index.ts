@@ -1,4 +1,3 @@
-import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -13,9 +12,12 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
   try {
@@ -29,21 +31,25 @@ serve(async (req) => {
     const enabled = (Deno.env.get("TELNYX_AUTO_RENEW_ENABLED") ?? "false").toLowerCase() === "true";
     if (!enabled) {
       return jsonResponse(
-        { error: "telnyx-auto-renew disabled; set TELNYX_AUTO_RENEW_ENABLED=true when ready" },
+        { error: "Auto-renew is disabled", code: "disabled" },
         501,
       );
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const renewPrice = Number(Deno.env.get("TELNYX_RENEW_PRICE") ?? "1.00");
+    if (!supabaseUrl || !serviceKey) {
+      return jsonResponse({ error: "Missing Supabase server configuration" }, 500);
+    }
 
+    const renewPrice = Number(Deno.env.get("TELNYX_RENEW_PRICE") ?? "1.00");
     if (!Number.isFinite(renewPrice) || renewPrice <= 0) {
       return jsonResponse({ error: "Invalid TELNYX_RENEW_PRICE" }, 500);
     }
 
     const admin = createClient(supabaseUrl, serviceKey);
-    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
 
     const { data: dueNumbers, error: listErr } = await admin
       .from("telnyx_numbers")
@@ -56,7 +62,13 @@ serve(async (req) => {
       return jsonResponse({ error: "Failed to load due numbers", detail: listErr.message }, 500);
     }
 
-    const results: Array<{ id: string; phone_number: string; status: string; error?: string }> = [];
+    const results: Array<{
+      id: string;
+      phone_number: string;
+      status: string;
+      error?: string;
+      refund_error?: string;
+    }> = [];
 
     for (const num of dueNumbers ?? []) {
       const { error: debitErr } = await admin.rpc("debit_wallet", {
@@ -74,23 +86,48 @@ serve(async (req) => {
         continue;
       }
 
-      const nextExpiry = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-      const { error: updateErr } = await admin
+      const currentExpMs = Date.parse(num.expires_at);
+      const baseMs = Number.isFinite(currentExpMs) && currentExpMs > nowMs ? currentExpMs : nowMs;
+      const nextExpiry = new Date(baseMs + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      // Optimistic lock: only update if expires_at has not been changed by another concurrent run
+      const { data: updatedRows, error: updateErr } = await admin
         .from("telnyx_numbers")
         .update({ expires_at: nextExpiry })
-        .eq("id", num.id);
+        .eq("id", num.id)
+        .eq("expires_at", num.expires_at)
+        .select("id");
 
-      if (updateErr) {
-        await admin.rpc("credit_wallet", {
+      if (updateErr || !updatedRows || updatedRows.length === 0) {
+        const reason = updateErr ? updateErr.message : "concurrent_update_conflict";
+        const { error: refundErr } = await admin.rpc("credit_wallet", {
           p_user: num.user_id,
           p_amount: renewPrice,
         });
-        results.push({
-          id: num.id,
-          phone_number: num.phone_number,
-          status: "refunded",
-          error: updateErr.message,
-        });
+
+        if (refundErr) {
+          console.error("telnyx-auto-renew refund failed", {
+            number_id: num.id,
+            user_id: num.user_id,
+            amount: renewPrice,
+            update_error: reason,
+            refund_error: refundErr.message,
+          });
+          results.push({
+            id: num.id,
+            phone_number: num.phone_number,
+            status: "refund_failed",
+            error: reason,
+            refund_error: refundErr.message,
+          });
+        } else {
+          results.push({
+            id: num.id,
+            phone_number: num.phone_number,
+            status: "refunded",
+            error: reason,
+          });
+        }
         continue;
       }
 
