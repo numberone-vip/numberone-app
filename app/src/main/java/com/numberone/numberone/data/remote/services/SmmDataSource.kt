@@ -128,10 +128,13 @@ class SmmDataSource : SmmGateway {
                 function = "smm-create-order",
                 body = body,
             )
+        } catch (e: SmmException) {
+            throw e
         } catch (e: Exception) {
             val msg = e.message ?: "Edge function smm-create-order failed"
             val lower = msg.lowercase()
             throw when {
+                "order_under_review" in lower -> SmmException.UnderReview(msg)
                 "insufficient" in lower || "balance" in lower -> SmmException.InsufficientBalance(msg)
                 "quantity" in lower || "qty" in lower || "min" in lower || "max" in lower -> SmmException.InvalidQuantity(msg)
                 "service_unavailable" in lower || "service unavailable" in lower -> SmmException.ServiceUnavailable(msg)
@@ -142,6 +145,7 @@ class SmmDataSource : SmmGateway {
         val payload: JsonElement = runCatching {
             kotlinx.serialization.json.Json.parseToJsonElement(response.bodyAsText())
         }.getOrElse {
+            if (rawBody.contains("order_under_review")) throw SmmException.UnderReview("طلبك قيد المراجعة، لا تعد إرساله.")
             throw SmmException.Unknown("Invalid response from smm-create-order")
         }
 
@@ -156,6 +160,7 @@ class SmmDataSource : SmmGateway {
                 "insufficient_balance" -> SmmException.InsufficientBalance(errMsg)
                 "invalid_quantity" -> SmmException.InvalidQuantity(errMsg)
                 "service_unavailable" -> SmmException.ServiceUnavailable(errMsg)
+                "order_under_review" -> SmmException.UnderReview(errMsg)
                 "order_rejected", "invalid_request", "order_record_failed" -> SmmException.OrderRejected(errMsg)
                 else -> SmmException.Unknown(errMsg)
             }
@@ -188,5 +193,6 @@ sealed class SmmException(message: String) : Exception(message) {
     data class InvalidQuantity(val detail: String) : SmmException(detail)
     data class OrderRejected(val detail: String) : SmmException(detail)
     data class ServiceUnavailable(val detail: String) : SmmException(detail)
+    data class UnderReview(val detail: String) : SmmException(detail)
     data class Unknown(val detail: String) : SmmException(detail)
 }

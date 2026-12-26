@@ -33,6 +33,7 @@ sealed class AppError(val category: Category) {
     object PaymentUnavailable : AppError(Category.BUSINESS)
     object WalletMissing : AppError(Category.SERVER)
     object OrderRejected : AppError(Category.BUSINESS)
+    object OrderUnderReview : AppError(Category.BUSINESS)
     object ReceiptMissing : AppError(Category.BUSINESS)
 
     /** A message that the app itself wrote in Arabic (validation); shown as-is. */
@@ -104,6 +105,10 @@ fun AppError.message(arabic: Boolean): String {
         AppError.PaymentUnavailable -> t(
             "الدفع اليدوي غير متاح حالياً. حاول لاحقاً.",
             "Manual payment is not available right now. Try again later."
+        )
+        AppError.OrderUnderReview -> t(
+            ar = "الطلب قيد المراجعة، لا تعد إرساله.",
+            en = "Order is under review. Do not resend."
         )
         AppError.OrderRejected -> t(
             "تعذر تنفيذ الطلب وأُعيد الرصيد. تحقق من الرابط.",
