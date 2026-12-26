@@ -279,7 +279,7 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (action === "check") {
+  if (body.action === "check") {
     const ip = String(body.ip || "").trim();
     const port = Number(body.port || 8080);
     if (!ip || !port) {
