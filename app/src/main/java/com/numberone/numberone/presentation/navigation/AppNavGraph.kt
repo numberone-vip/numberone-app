@@ -46,6 +46,7 @@ import com.numberone.numberone.presentation.screens.store.StoreScreen
 import com.numberone.numberone.presentation.screens.subscription.SubscriptionsScreen
 import com.numberone.numberone.presentation.screens.support.SupportScreen
 import com.numberone.numberone.presentation.screens.support.SupportChatScreen
+import com.numberone.numberone.presentation.screens.support.AiAssistantScreen
 import com.numberone.numberone.presentation.screens.wallet.WalletScreen
 import com.numberone.numberone.presentation.screens.business.TravelEsimScreen
 import com.numberone.numberone.presentation.screens.business.HlrLookupScreen
