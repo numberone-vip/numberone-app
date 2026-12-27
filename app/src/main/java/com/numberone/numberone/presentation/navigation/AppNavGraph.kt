@@ -289,7 +289,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             SupportScreen(
                 onBack = { navController.popBackStack() },
                 onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) },
-                onOpenAiAssistant = { navController.navigate(AppRoutes.SUPPORT_CHAT) },
+                onOpenAiAssistant = { navController.safeNavigate(AppRoutes.AI_ASSISTANT) },
             )
         }
         composable(AppRoutes.SUPPORT_CHAT) {
