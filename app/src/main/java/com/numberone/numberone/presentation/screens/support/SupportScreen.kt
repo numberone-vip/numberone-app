@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.SupportAgent
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -43,7 +44,11 @@ import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.util.SupportContacts
 
 @Composable
-fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
+fun SupportScreen(
+    onBack: () -> Unit,
+    onOpenChat: () -> Unit = {},
+    onOpenAiAssistant: () -> Unit = {},
+) {
     val context = LocalContext.current
     var unread by remember { mutableIntStateOf(0) }
     // Refresh the unread-reply badge every 5 seconds while this screen is visible.
@@ -121,6 +126,25 @@ fun SupportScreen(onBack: () -> Unit, onOpenChat: () -> Unit = {}) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text = "Telegram: @${SupportContacts.TELEGRAM_USERNAME}", fontWeight = FontWeight.Bold)
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = onOpenAiAssistant,
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = tr("المساعد الذكي", "AI Assistant"),
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
 
