@@ -1,0 +1,31 @@
+name: Sync Edge Functions from Supabase
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Download all deployed edge functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          mkdir -p supabase/functions
+          supabase functions download --project-ref rlxcsnposxvsyhwtmgbz
+
+      - name: Commit synced functions
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add supabase/functions
+          git diff --cached --quiet || git commit -m "Sync live edge functions from Supabase"
+          git push
