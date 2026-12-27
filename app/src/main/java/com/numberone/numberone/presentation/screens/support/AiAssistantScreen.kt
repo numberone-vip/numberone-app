@@ -12,8 +12,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.numberone.numberone.presentation.viewmodel.AiChatMessage
-import com.numberone.numberone.presentation.viewmodel.LoginAiHelperService
+import com.numberone.numberone.data.remote.support.AiChatMessage
+import com.numberone.numberone.data.remote.support.LoginAiHelperService
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
