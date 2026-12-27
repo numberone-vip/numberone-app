@@ -64,8 +64,11 @@ const anonHits = new Map();
 function anonRateOk(request) {
   const ip = request.headers.get("cf-connecting-ip") ?? (request.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
   const now = Date.now();
-  const hits = (anonHits.get(ip) ?? []).filter((t) => now - t < 60_000);
-  if (hits.length >= ANON_LIMIT_PER_MINUTE) { anonHits.set(ip, hits); return false; }
+  const hits = (anonHits.get(ip) ?? []).filter((t)=>now - t < 60_000);
+  if (hits.length >= ANON_LIMIT_PER_MINUTE) {
+    anonHits.set(ip, hits);
+    return false;
+  }
   hits.push(now);
   anonHits.set(ip, hits);
   if (anonHits.size > 5000) anonHits.clear();
@@ -215,12 +218,26 @@ const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?
 function isAbnormalIncrease(newPrice, oldPrice) {
   return newPrice > oldPrice * (1 + PRICE_TOLERANCE) + 1e-9;
 }
+// Mirrors the database pricing rule (private.virtual_number_final_price): percent or fixed margin,
+// never below the base price. Quote, reservation and commit all use this same rule.
 function calculatePrice(basePrice, config) {
   const markup = config.margin_mode === "fixed" ? config.margin_fixed : basePrice * (config.margin_percent / 100);
   const percentPrice = roundMoney(basePrice + markup);
-  // Mirrors private.minimum_profit_sell_price (used by virtual_numbers_reserve_wallet): the greater of the two is charged.
-  const floor = Math.ceil((basePrice + Math.max(basePrice * 0.01, 0.15)) * 10000 - 1e-9) / 10000;
-  return Math.max(percentPrice, floor);
+  return Math.max(percentPrice, roundMoney(basePrice));
+}
+// Final price for a commit, computed with the pricing captured at reservation time
+// (margin mode, percent and fixed amount), exactly as the database validates it.
+function reservedFinalPrice(basePrice, pricing) {
+  const raw = pricing.mode === "fixed" ? basePrice + pricing.fixed : basePrice * (1 + pricing.percent / 100);
+  return Math.max(roundMoney(raw), roundMoney(basePrice));
+}
+// Pricing captured by virtual_numbers_reserve_wallet (returned in both reserve branches).
+function reservationPricing(reservation) {
+  return {
+    mode: reservation?.margin_mode === "fixed" ? "fixed" : "percent",
+    percent: Number(reservation?.margin_percent),
+    fixed: Number(reservation?.margin_fixed ?? 0)
+  };
 }
 async function providerRequest(path, authenticated = true) {
   const headers = {
@@ -297,6 +314,9 @@ async function getPricingConfig(admin) {
   return {
     wallet_currency: config.wallet_currency || "USDT",
     provider_to_wallet_rate: Number(config.provider_to_wallet_rate),
+    margin_mode: marginMode,
+    margin_percent: marginPercent,
+    margin_fixed: marginFixed
   };
 }
 async function requireUser(request) {
@@ -520,16 +540,15 @@ async function reserveWallet(admin, userId, requestId, countryCode, serviceCode,
     p_final_price: finalPrice
   });
 }
-async function commitPurchase(admin, userId, requestId, providerOrder, countryCode, quotedBasePrice, config, reservedMarginPercent) {
-  // Use 5SIM's returned provider price when available, then reconcile the final wallet
-  // amount against the reservation inside the commit RPC. Preserve the margin captured
-  // at reservation time so a later admin price change cannot alter an in-flight order.
+// pricing is the margin captured at reservation time (see reservationPricing). The commit uses it,
+// never the live setting, so an admin change made after the reservation cannot break the commit.
+async function commitPurchase(admin, userId, requestId, providerOrder, countryCode, quotedBasePrice, config, pricing) {
+  if (!pricing || !Number.isFinite(pricing.percent) || pricing.percent < 0 || !Number.isFinite(pricing.fixed) || pricing.fixed < 0) {
+    throw new HttpError("The reserved pricing is missing; the order is held for reconciliation.", 503);
+  }
   const providerPrice = Number(providerOrder.price);
   const actualBasePrice = Number.isFinite(providerPrice) && providerPrice > 0 ? roundMoney(providerPrice * config.provider_to_wallet_rate) : quotedBasePrice;
-  const reservedPricing = {
-    ...config,
-  };
-  const actualFinalPrice = calculatePrice(actualBasePrice, reservedPricing);
+  const actualFinalPrice = reservedFinalPrice(actualBasePrice, pricing);
   const result = await rpc(admin, "virtual_numbers_commit_purchase", {
     p_user_id: userId,
     p_request_id: requestId,
@@ -675,15 +694,28 @@ Deno.serve(async (request)=>{
     if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !SUPABASE_SERVICE_ROLE_KEY) {
       throw new HttpError("Supabase Edge Function secrets are incomplete", 503);
     }
-    const PUBLIC_ACTIONS = new Set(["countries", "prices", "products", "catalog", "quote", "rent_countries", "rent_catalog"]);
-    const peekBody = await request.clone().json().catch(() => ({}));
+    const PUBLIC_ACTIONS = new Set([
+      "countries",
+      "prices",
+      "products",
+      "catalog",
+      "quote",
+      "rent_countries",
+      "rent_catalog"
+    ]);
+    const peekBody = await request.clone().json().catch(()=>({}));
     const isPublicAction = PUBLIC_ACTIONS.has(String(peekBody?.action ?? ""));
     let user = null;
     let admin;
     let userClient = null;
     if (isPublicAction) {
       if (!anonRateOk(request)) throw new HttpError("عدد كبير من الطلبات، يرجى الانتظار دقيقة واحدة.", 429);
-      admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false
+        }
+      });
     } else {
       ({ user, admin, userClient } = await requireUser(request));
     }
@@ -766,15 +798,15 @@ Deno.serve(async (request)=>{
       return json(quote);
     }
     if (action === "purchase") {
-        const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
-        if (testUserId && user.id === testUserId) {
-          return json({
-            id: `test-5sim-${String(body.request_id ?? "req").slice(0, 8)}`,
-            phone: "+15550000000",
-            status: "TEST_SIMULATED",
-            test_mode: true,
-          });
-        }
+      const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
+      if (testUserId && user.id === testUserId) {
+        return json({
+          id: `test-5sim-${String(body.request_id ?? "req").slice(0, 8)}`,
+          phone: "+15550000000",
+          status: "TEST_SIMULATED",
+          test_mode: true
+        });
+      }
       const countryCode = codeParam(body.country_code, "country_code");
       const serviceCode = codeParam(body.service_code, "service_code");
       const requestId = requiredString(body.request_id, "request_id");
@@ -792,7 +824,11 @@ Deno.serve(async (request)=>{
       // Optional: the app may send the price it showed. Any difference refuses the purchase before a reservation.
       const expectedFinal = body.expected_final_price == null ? null : Number(body.expected_final_price);
       if (expectedFinal !== null && (!Number.isFinite(expectedFinal) || isAbnormalIncrease(finalPrice, expectedFinal))) {
-        return json({ error: "PRICE_CHANGED", code: "PRICE_CHANGED", newPrice: finalPrice }, 409);
+        return json({
+          error: "PRICE_CHANGED",
+          code: "PRICE_CHANGED",
+          newPrice: finalPrice
+        }, 409);
       }
       const reservation = await reserveWallet(admin, user.id, requestId, countryCode, serviceCode, chosen.name, Number(chosen.base_price), finalPrice);
       if (reservation?.activation) return json(reservation.activation);
@@ -809,8 +845,16 @@ Deno.serve(async (request)=>{
         const liveChosen = live.quote.operators.find((item)=>item.name === chosen.name);
         const livePrice = liveChosen ? calculatePrice(Number(liveChosen.base_price), live.config) : null;
         if (livePrice === null || isAbnormalIncrease(livePrice, finalPrice)) {
-          await rpc(admin, "virtual_numbers_refund_wallet", { p_user_id: user.id, p_request_id: requestId, p_reason: "PRICE_CHANGED" });
-          return json({ error: "PRICE_CHANGED", code: "PRICE_CHANGED", newPrice: livePrice }, 409);
+          await rpc(admin, "virtual_numbers_refund_wallet", {
+            p_user_id: user.id,
+            p_request_id: requestId,
+            p_reason: "PRICE_CHANGED"
+          });
+          return json({
+            error: "PRICE_CHANGED",
+            code: "PRICE_CHANGED",
+            newPrice: livePrice
+          }, 409);
         }
         try {
           providerOrder = await providerRequest(`user/buy/activation/${encodeURIComponent(countryCode)}/${encodeURIComponent(chosen.name)}/${encodeURIComponent(serviceCode)}`);
@@ -843,8 +887,7 @@ Deno.serve(async (request)=>{
       // If this DB commit fails after provider success, keep the reservation pending. Refunding
       // here would give away a number already purchased from 5SIM; the request UUID is retryable.
       try {
-        const reservedMarginPercent = Number(reservation?.margin_percent ?? reservation?.provider_order?.margin_percent ?? config.margin_percent);
-        const normalized = await commitPurchase(admin, user.id, requestId, providerOrder, countryCode, Number(chosen.base_price), config, reservedMarginPercent);
+        const normalized = await commitPurchase(admin, user.id, requestId, providerOrder, countryCode, Number(chosen.base_price), config, reservationPricing(reservation));
         return json(normalized);
       } catch (_commitError) {
         throw new HttpError("5SIM issued the number but activation persistence is pending. Retry this request or contact support; the wallet reservation has been retained.", 503);
@@ -1049,8 +1092,16 @@ Deno.serve(async (request)=>{
         const liveRent = pickRentProduct(await rentProducts(country), hours);
         const livePrice = liveRent ? rentPricing(liveRent, config).final_price : null;
         if (livePrice === null || isAbnormalIncrease(livePrice, finalPrice)) {
-          await rpc(admin, "virtual_numbers_refund_wallet", { p_user_id: user.id, p_request_id: requestId, p_reason: "PRICE_CHANGED" });
-          return json({ error: "PRICE_CHANGED", code: "PRICE_CHANGED", newPrice: livePrice }, 409);
+          await rpc(admin, "virtual_numbers_refund_wallet", {
+            p_user_id: user.id,
+            p_request_id: requestId,
+            p_reason: "PRICE_CHANGED"
+          });
+          return json({
+            error: "PRICE_CHANGED",
+            code: "PRICE_CHANGED",
+            newPrice: livePrice
+          }, 409);
         }
         try {
           providerOrder = await providerRequest(`user/buy/hosting/${encodeURIComponent(country)}/any/${encodeURIComponent(chosen.key)}`);
@@ -1078,7 +1129,7 @@ Deno.serve(async (request)=>{
         await attachProviderOrder(admin, user.id, requestId, providerOrder);
       }
       try {
-        const saved = await commitPurchase(admin, user.id, requestId, providerOrder, country, basePrice, config, config.margin_percent);
+        const saved = await commitPurchase(admin, user.id, requestId, providerOrder, country, basePrice, config, reservationPricing(reservation));
         return json(saved);
       } catch (_commitError) {
         throw new HttpError("The rental was issued but saving it is pending. Retry this request or contact support; the wallet reservation has been retained.", 503);
