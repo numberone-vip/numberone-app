@@ -27,20 +27,22 @@ fun AiAssistantScreen(
     val messages = remember { mutableStateListOf<AiChatMessage>() }
     var input by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
+    var lastFailedQuestion by remember { mutableStateOf<String?>(null) }
     var initialized by remember { mutableStateOf(false) }
 
     fun sendQuestion(rawText: String) {
         val q = rawText.trim().take(500)
         if (q.isEmpty() || isLoading) return
-        val userMsg = AiChatMessage("user", q)
-        messages.add(userMsg)
+        lastFailedQuestion = null
+        messages.add(AiChatMessage("user", q))
         val history = messages.takeLast(6).toList()
         isLoading = true
         scope.launch {
             val reply = try {
                 LoginAiHelperService.sendHistory(history)
             } catch (e: Exception) {
-                e.message ?: "تعذر الاتصال بالمساعد الذكي"
+                lastFailedQuestion = q
+                e.message?.takeIf { it.isNotBlank() } ?: "تعذر الاتصال بالمساعد الذكي"
             }
             messages.add(AiChatMessage("assistant", reply))
             isLoading = false
@@ -82,10 +84,16 @@ fun AiAssistantScreen(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("اكتب سؤالك...") },
                     maxLines = 4,
-                    enabled = !isLoading
+                    enabled = !isLoading,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
                 )
                 Spacer(Modifier.width(8.dp))
-                IconButton(
+                FilledIconButton(
                     onClick = {
                         val text = input
                         input = ""
@@ -107,24 +115,51 @@ fun AiAssistantScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
+            if (messages.isEmpty() && !isLoading) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "مرحباً بك في المساعد الذكي. اسأل عن الأرقام، الطلبات، أو الدعم الفني.",
+                            modifier = Modifier.padding(14.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
             items(messages) { msg ->
                 val isUser = msg.role == "user"
-                Surface(
-                    color = if (isUser) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth(0.88f)
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    Text(
-                        text = msg.content,
-                        modifier = Modifier.padding(12.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Surface(
+                        color = if (isUser) MaterialTheme.colorScheme.primaryContainer
+                        else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(0.88f)
+                    ) {
+                        Text(
+                            text = msg.content,
+                            modifier = Modifier.padding(12.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
             if (isLoading) {
                 item {
                     CircularProgressIndicator(modifier = Modifier.padding(8.dp))
+                }
+            }
+            lastFailedQuestion?.let { failedQ ->
+                item {
+                    TextButton(onClick = { sendQuestion(failedQ) }) {
+                        Text("إعادة المحاولة")
+                    }
                 }
             }
         }
