@@ -2,10 +2,10 @@ name: Deploy smm-create-order
 
 on:
   workflow_dispatch:
-#   push:
-#     branches: [lof, main]
-#     paths:
-#       - "supabase/functions/smm-create-order/**"
+push:
+branches: [main]
+paths:
+  - "supabase/functions/smm-create-order/**"
 # 
 jobs:
   deploy:
