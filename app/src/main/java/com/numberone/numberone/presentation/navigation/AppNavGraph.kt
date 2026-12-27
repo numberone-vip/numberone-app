@@ -286,7 +286,11 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         composable(AppRoutes.NOTIFICATIONS) { NotificationsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.REFERRALS) { ReferralsScreen(vm = engagementViewModel, onBack = { navController.popBackStack() }) }
         composable(AppRoutes.SUPPORT) {
-            SupportScreen(onBack = { navController.popBackStack() }, onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) })
+            SupportScreen(
+                onBack = { navController.popBackStack() },
+                onOpenChat = { navController.navigate(AppRoutes.SUPPORT_CHAT) },
+                onOpenAiAssistant = { navController.navigate(AppRoutes.SUPPORT_CHAT) },
+            )
         }
         composable(AppRoutes.SUPPORT_CHAT) {
             SupportChatScreen(onBack = { navController.popBackStack() })
