@@ -142,7 +142,7 @@ fun SupportScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = tr("المساعد الذكي", "AI Assistant"),
+                    text = tr("المساعد الذكي"),
                     fontWeight = FontWeight.Bold,
                 )
             }
