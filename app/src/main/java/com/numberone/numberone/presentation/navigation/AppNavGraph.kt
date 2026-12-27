@@ -292,6 +292,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 onOpenAiAssistant = { navController.safeNavigate(AppRoutes.AI_ASSISTANT) },
             )
         }
+        composable(AppRoutes.AI_ASSISTANT) {
+            AiAssistantScreen(onBack = { navController.popBackStack() })
+        }
         composable(AppRoutes.SUPPORT_CHAT) {
             SupportChatScreen(onBack = { navController.popBackStack() })
         }
