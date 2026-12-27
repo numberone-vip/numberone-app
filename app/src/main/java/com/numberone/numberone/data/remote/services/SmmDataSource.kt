@@ -142,8 +142,9 @@ class SmmDataSource : SmmGateway {
             }
         }
 
+        val rawBody = response.bodyAsText()
         val payload: JsonElement = runCatching {
-            kotlinx.serialization.json.Json.parseToJsonElement(response.bodyAsText())
+            kotlinx.serialization.json.Json.parseToJsonElement(rawBody)
         }.getOrElse {
             if (rawBody.contains("order_under_review")) throw SmmException.UnderReview("طلبك قيد المراجعة، لا تعد إرساله.")
             throw SmmException.Unknown("Invalid response from smm-create-order")
