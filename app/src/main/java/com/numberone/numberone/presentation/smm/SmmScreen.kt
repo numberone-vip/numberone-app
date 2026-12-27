@@ -322,23 +322,27 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                                     } else {
                                         // Only generate new request ID for 400 errors to allow retries
                                         val errorMessage = result.exceptionOrNull()?.message ?: ""
+                                        val lowerError = errorMessage.lowercase()
                                         requestId = if (errorMessage.contains("400")) {
                                             repository.newRequestId()
                                         } else {
                                             requestId
                                         }
 
-                                        message = when {
-                                            errorMessage.contains("insufficient_balance") ->
-                                                "رصيدك غير كافٍ، اشحن المحفظة ثم أعد المحاولة"
-                                            errorMessage.contains("invalid_quantity") ->
-                                                "الكمية خارج الحدود المسموحة"
-                                            errorMessage.contains("order_rejected") ->
-                                                "تعذر تنفيذ الطلب وأُعيد الرصيد، تحقق من الرابط"
-                                            errorMessage.contains("service_unavailable") ->
-                                                "هذه الباقة غير متاحة حالياً"
-                                            else -> "تعذر إرسال الطلب، راجع تبويب طلباتي"
-                                        }
+
+                                                                                message = when {
+                                                                                    lowerError.contains("order_under_review") || lowerError.contains("under_review") ->
+                                                                                        "الطلب قيد المراجعة، لا تعد إرساله."
+                                                                                    errorMessage.contains("insufficient_balance") ->
+                                                                                        "رصيدك غير كافٍ، اشحن المحفظة ثم أعد المحاولة"
+                                                                                    errorMessage.contains("invalid_quantity") ->
+                                                                                        "الكمية خارج الحدود المسموحة"
+                                                                                    errorMessage.contains("order_rejected") ->
+                                                                                        "تعذر تنفيذ الطلب وأُعيد الرصيد، تحقق من الرابط"
+                                                                                    errorMessage.contains("service_unavailable") ->
+                                                                                        "هذه الباقة غير متاحة حالياً"
+                                                                                    else -> "تعذر إرسال الطلب، راجع تبويب طلباتي"
+                                                                                }
                                     }
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
