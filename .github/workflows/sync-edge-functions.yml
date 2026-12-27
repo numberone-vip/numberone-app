@@ -11,9 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install Supabase CLI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+            https://api.github.com/repos/supabase/cli/releases/latest \
+            | grep -o '"browser_download_url": "[^"]*linux_amd64.tar.gz"' \
+            | head -n 1 \
+            | cut -d'"' -f4 \
+            | xargs -I{} curl -fsSL "{}" -o /tmp/supabase.tar.gz
+          tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase
 
       - name: Download all deployed edge functions
         env:
