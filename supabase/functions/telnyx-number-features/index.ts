@@ -168,7 +168,8 @@ Deno.serve(async (req)=>{
       enabled,
       value,
       updated_at: new Date().toISOString()
-    })
+    }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!saved.ok) {
     // Telnyx already changed; the record is behind. Report it so the state can be corrected, never hide it.

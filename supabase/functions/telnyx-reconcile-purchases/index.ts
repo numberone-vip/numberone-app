@@ -140,7 +140,8 @@ Deno.serve(async (req)=>{
   const dryRun = body?.dry_run !== false;
   const cutoff = new Date(Date.now() - MIN_AGE_MS).toISOString();
   const listRes = await fetch(`${SUPABASE_URL}/rest/v1/telnyx_purchases?state=eq.uncertain&created_at=lt.${encodeURIComponent(cutoff)}` + `&select=id,idempotency_key,phone_number,telnyx_order_id,failure_detail,created_at&order=created_at.asc&limit=${MAX_PER_RUN}`, {
-    headers: dbHeaders
+    headers: dbHeaders,
+    signal: AbortSignal.timeout(15000),
   });
   if (!listRes.ok) return json(502, {
     error: "list_failed"

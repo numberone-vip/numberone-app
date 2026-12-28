@@ -275,7 +275,8 @@ async function pushSms(userId, sender, text, phone, subscriptionId) {
             priority: "high"
           }
         }
-      })
+      }),
+      signal: AbortSignal.timeout(15000),
     });
     if (r.ok) sent++;
     else console.error("fcm send failed", r.status);
@@ -719,7 +720,8 @@ async function pushIncomingCall(userId, from, to, callId) {
             ttl: "30s"
           }
         }
-      })
+      }),
+      signal: AbortSignal.timeout(15000),
     });
     if (r.ok) sent++;
     else console.error("fcm call push failed", r.status);
