@@ -89,7 +89,9 @@ async function authorize(req) {
             taskType,
             outputDimensionality: DIMS
           })
-        });
+,
+    signal: AbortSignal.timeout(15000)
+});
         if (res.ok) {
           const data = await res.json();
           const values = data?.embedding?.values ?? [];

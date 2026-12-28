@@ -37,7 +37,8 @@ async function providerList(apiKey, proxyType, providerOrderId) {
         Accept: "application/json"
       },
       signal: ctrl.signal
-    });
+,
+});
     const payload = await res.json().catch(()=>null);
     if (!payload || payload.status !== "success" || !Array.isArray(payload.data?.items)) {
       return {
