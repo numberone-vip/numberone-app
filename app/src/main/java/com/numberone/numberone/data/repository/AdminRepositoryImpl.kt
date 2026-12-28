@@ -335,10 +335,11 @@ class AdminRepositoryImpl(
 
     override suspend fun approveDepositRequest(requestId: String, note: String) = runCatching {
         require(uuidRegex.matches(requestId)) { tr("معرّف غير صالح") }
-        rpc.rpcRaw("admin_approve_deposit_request", buildJsonObject {
+        val raw = rpc.rpcRaw("admin_approve_deposit_request", buildJsonObject {
             put("p_request_id", requestId)
             if (note.isNotBlank()) put("p_note", note.trim())
         })
+        check(booleanResult(raw)) { tr("تعذّر اعتماد طلب الإيداع") }
         Unit
     }
 
