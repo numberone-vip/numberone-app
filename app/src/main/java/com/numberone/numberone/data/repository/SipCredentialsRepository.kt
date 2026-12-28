@@ -70,11 +70,8 @@ class SipCredentialsRepository {
             .firstOrNull { !it.isNullOrBlank() }?.trim()
             ?: if (isCustomNumber) "sip.telnyx.com" else null
 
-        if (username.isNullOrBlank() || password.isNullOrBlank() || domain.isNullOrBlank()) {
-            val reason = response.error?.takeIf { it.isNotBlank() }
-                ?: response.message?.takeIf { it.isNotBlank() }
-                ?: "Calling is unavailable right now"
-            error(reason)
+        require(!username.isNullOrBlank() && !password.isNullOrBlank() && !domain.isNullOrBlank()) {
+            response.error ?: response.message ?: "Calling is unavailable right now"
         }
 
         val resolvedPort = response.sip_port ?: response.port ?: 5060
