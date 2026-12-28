@@ -36,10 +36,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v5
 
-      - name: Set up Supabase CLI
-        uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      - name: Install Supabase CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=$(curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+            https://api.github.com/repos/supabase/cli/releases/latest | jq -r '.tag_name')
+          VER="${TAG#v}"
+          curl -fsSL "https://github.com/supabase/cli/releases/download/${TAG}/supabase_${VER}_linux_amd64.tar.gz" -o /tmp/sb.tar.gz
+          tar -xzf /tmp/sb.tar.gz -C /tmp supabase
+          sudo mv /tmp/supabase /usr/local/bin/supabase
+          supabase --version
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
