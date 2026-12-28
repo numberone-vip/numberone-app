@@ -149,7 +149,8 @@ class AdminRepositoryImpl(
 
     override suspend fun rejectOrder(orderId: String, reason: String) = runCatching {
         require(orderId.isNotBlank() && reason.trim().length in 3..500) { tr("أدخل سبب الرفض (3 أحرف على الأقل)") }
-        rpc.rpcRaw("admin_reject_order", buildJsonObject { put("p_order_id", orderId); put("p_reason", reason.trim()) })
+        val raw = rpc.rpcRaw("admin_reject_order", buildJsonObject { put("p_order_id", orderId); put("p_reason", reason.trim()) })
+        check(booleanResult(raw)) { tr("تعذّر رفض الطلب") }
         Unit
     }
 
