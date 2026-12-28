@@ -122,7 +122,8 @@ Deno.serve(async (req)=>{
       "Content-Type": "application/json",
       "x-telegram-bot-api-secret-token": secret
     },
-    body: raw
+    body: raw,
+    signal: AbortSignal.timeout(15000),
   });
   return new Response(await forwarded.text(), {
     status: forwarded.status,

@@ -63,32 +63,32 @@ jobs:
       - name: Preview migrations (dry run)
         if: ${{ inputs.dry_run }}
         run: |
-          supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
-          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212150000_telnyx_monthly_split.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212120500_wallets_non_negative_and_begin_order_guard.sql
-          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
+          supabase db query --remote --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --remote --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212150000_telnyx_monthly_split.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212120500_wallets_non_negative_and_begin_order_guard.sql
+          supabase db query --remote --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
       - name: Push database migrations
         if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
         run: |
-          supabase db query --linked --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
-          supabase db query --linked --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212150000_telnyx_monthly_split.sql
-          supabase db query --linked --yes -f supabase/migrations/20261212120500_wallets_non_negative_and_begin_order_guard.sql
-          supabase db query --linked --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
+          supabase db query --remote --yes -f supabase/migrations/20261209100000_bitcall_business_services.sql
+          supabase db query --remote --yes -f supabase/migrations/20261211100000_app_pricing_central.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212090000_transfer_fee_025.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212093000_transfer_wallet_balance_dynamic_fee.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212110000_security_hardening_bitcall_and_pricing.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212120000_wallets_non_negative_and_50_margin.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212130000_telnyx_price_top_up.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212140000_bitcall_telegram_notifications.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212150000_telnyx_monthly_split.sql
+          supabase db query --remote --yes -f supabase/migrations/20261212120500_wallets_non_negative_and_begin_order_guard.sql
+          supabase db query --remote --yes "SELECT pg_get_functiondef(p.oid) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE p.proname = 'transfer_wallet_balance';"
 
       - name: Set Bitcall secrets in Supabase
         if: ${{ github.event_name == 'push' || inputs.dry_run != true }}
