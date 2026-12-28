@@ -31,7 +31,6 @@ async function db(method, path, body, prefer = "return=representation") {
       Prefer: prefer
     },
     body: body === undefined ? undefined : JSON.stringify(body)
-    signal: AbortSignal.timeout(15000),
   });
   const text = await res.text();
   let data = null;
@@ -215,7 +214,6 @@ async function fcmAccess() {
       grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
       assertion
     })
-    signal: AbortSignal.timeout(15000),
   });
   const payload = await r.json();
   if (!r.ok || !payload.access_token) throw new Error("fcm_oauth_failed");
@@ -274,8 +272,7 @@ async function pushSms(userId, sender, text, phone, subscriptionId) {
           android: {
             priority: "high"
           }
-        },
-      signal: AbortSignal.timeout(15000)
+        }
       })
     });
     if (r.ok) sent++;
@@ -719,8 +716,7 @@ async function pushIncomingCall(userId, from, to, callId) {
             priority: "high",
             ttl: "30s"
           }
-        },
-      signal: AbortSignal.timeout(15000)
+        }
       })
     });
     if (r.ok) sent++;
