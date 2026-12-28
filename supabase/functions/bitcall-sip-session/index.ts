@@ -79,6 +79,14 @@ Deno.serve(async (req)=>{
       ok: false,
       error: "Hourly SIP session limit reached"
     }, 429);
+    const begin = await rpc("service_bitcall_pbx_begin", {
+      p_user: userId
+    });
+    if (!begin.ok) return json({
+      ok: false,
+      error: "No active call session"
+    }, 403);
+    const s = await begin.json();
     const guardUserId = typeof userId === "string" && userId ? userId : "00000000-0000-0000-0000-000000000000";
     const guardRes = await enforceGuard({
       req,
@@ -96,14 +104,6 @@ Deno.serve(async (req)=>{
         headers: { "Content-Type": "application/json" },
       });
     }
-    const begin = await rpc("service_bitcall_pbx_begin", {
-      p_user: userId
-    });
-    if (!begin.ok) return json({
-      ok: false,
-      error: "No active call session"
-    }, 403);
-    const s = await begin.json();
     const password = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b)=>b.toString(16).padStart(2, "0")).join("");
     const pbx = await fetch(`https://${DOMAIN}/pbx/session`, {
       method: "POST",

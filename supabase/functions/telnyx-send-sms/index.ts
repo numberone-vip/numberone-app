@@ -153,7 +153,13 @@ serve(async (req)=>{
       }
     }
     // 3) Atomic debit for the number of segments
-    const { data: newBalanceAfterDebit, error: debitErr } = await admin.rpc("debit_wallet", {
+    const attemptId = crypto.randomUUID();
+    const { data: newBalanceAfterDebit, error: debitErr } = await admin.rpc("wallet_post_entry", {
+      p_direction: "debit",
+      p_transaction_type: "sms",
+      p_reference_type: "telnyx_sms",
+      p_reference_id: attemptId,
+      p_description: "Telnyx SMS",
       p_user: user.id,
       p_amount: cost
     });
@@ -166,7 +172,12 @@ serve(async (req)=>{
     }
     // Refund helper: never fails silently. A failed refund is logged for manual reconciliation.
     const refund = async (reason)=>{
-      const { error: refundErr } = await admin.rpc("credit_wallet", {
+      const { error: refundErr } = await admin.rpc("wallet_post_entry", {
+        p_direction: "credit",
+        p_transaction_type: "refund",
+        p_reference_type: "telnyx_sms",
+        p_reference_id: attemptId,
+        p_description: `Refund: ${reason}`,
         p_user: user.id,
         p_amount: cost
       });

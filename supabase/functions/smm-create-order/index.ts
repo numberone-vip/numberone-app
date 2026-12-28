@@ -161,7 +161,12 @@ serve(async (req)=>{
     return underReview();
   };
   // 7. Debit
-  const { error: debitErr } = await admin.rpc("debit_wallet", {
+  const { error: debitErr } = await admin.rpc("wallet_post_entry", {
+    p_direction: "debit",
+    p_transaction_type: "purchase",
+    p_reference_type: "smm_order",
+    p_reference_id: order.id,
+    p_description: `SMM order ${order.id}`,
     p_user: userId,
     p_amount: cost
   });
@@ -199,7 +204,12 @@ serve(async (req)=>{
   // Explicit rejection is the only case that is refunded automatically
   if (provider?.error && !provider.order) {
     const reason = String(provider.error);
-    const { error } = await admin.rpc("credit_wallet", {
+    const { error } = await admin.rpc("wallet_post_entry", {
+      p_direction: "credit",
+      p_transaction_type: "refund",
+      p_reference_type: "smm_order",
+      p_reference_id: order.id,
+      p_description: "Refund: provider rejected order",
       p_user: userId,
       p_amount: cost
     });
