@@ -167,19 +167,17 @@ class BitcallSipEngine {
                 probe.connect(serverAddr, s.creds.port)
                 probe.localAddress?.hostAddress ?: "0.0.0.0"
             }
-            val isTelnyx = s.creds.port == 5061 || s.creds.domain.contains("telnyx", ignoreCase = true)
-            val sock: Socket = if (isTelnyx) {
-                try {
-                    val ssl = javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
-                    ssl.connect(InetSocketAddress(s.creds.domain, 5061), 6000)
-                    ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
-                    ssl.startHandshake()
-                    s.activeTransport = "TLS"
-                    ssl
-                } catch (_: Throwable) {
-                    s.activeTransport = "TCP"
-                    Socket().apply { connect(InetSocketAddress(serverAddr, 5060), 8000) }
-                }
+            val useTls = s.creds.port == 5061 ||
+                s.creds.domain.contains("telnyx", ignoreCase = true) ||
+                s.creds.domain.contains("numberone", ignoreCase = true)
+            val sock: Socket = if (useTls) {
+                val tlsPort = if (s.creds.port > 0) s.creds.port else 5061
+                val ssl = javax.net.ssl.SSLSocketFactory.getDefault().createSocket() as javax.net.ssl.SSLSocket
+                ssl.connect(InetSocketAddress(s.creds.domain, tlsPort), 6000)
+                ssl.sslParameters = ssl.sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" }
+                ssl.startHandshake()
+                s.activeTransport = "TLS"
+                ssl
             } else {
                 s.activeTransport = "TCP"
                 Socket().apply { connect(InetSocketAddress(serverAddr, s.creds.port), 8000) }
