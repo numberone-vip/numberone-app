@@ -64,6 +64,8 @@ object SupabaseClientProvider {
                 // The server issues Google / email-link sessions as implicit tokens in the URL fragment
                 // (numberone://login-callback#access_token=...), so the client must use the same flow.
                 flowType = FlowType.IMPLICIT
+                scheme = "numberone"
+                host = "login-callback"
             }
             install(Postgrest)
             install(Storage)
