@@ -127,7 +127,7 @@ class CallEngine(
             val feeNotice = "يرجى إطفاء الـ VPN لضمان جودة الصوت والاتصال"
 
             val creds = sipCreds.fetch(callerId, clean).getOrElse { e ->
-                CallFailureReason.log(CallFailureReason.CREDS_PREFIX + e.message.orEmpty(), clean, 0)
+                CallFailureReason.log(CallFailureReason.CREDS_PREFIX + (e::class.simpleName ?: "Err") + ": " + e.message.orEmpty().take(120), clean, 0)
                 settle(callErrorMessage(e.message), reason = CallFailureReason.describe(CallFailureReason.CREDS_PREFIX))
                 return@launch
             }
