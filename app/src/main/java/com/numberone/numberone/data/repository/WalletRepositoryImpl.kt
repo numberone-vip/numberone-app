@@ -62,8 +62,11 @@ class WalletRepositoryImpl(
     }
     override suspend fun getMyTopUpRequests() = runCatching { walletDataSource.getMyTopUpRequests(currentUserId()) }
     override suspend fun submitDepositTransaction(requestId: String, transactionHash: String) = runCatching {
+
         val id = requireUuid(requestId); val hash = normalizeTxHash(transactionHash)
-        currentUserId(); walletDataSource.submitDepositTransaction(id, hash)
+            val ok = currentUserId().let { walletDataSource.submitDepositTransaction(id, hash) }
+            check(ok) { tr("تعذّر تسجيل مرجع التحويل") }
+            ok
     }
     override suspend fun verifyDeposit(requestId: String, transactionHash: String) = runCatching {
         val id = requireUuid(requestId)
@@ -107,11 +110,14 @@ class WalletRepositoryImpl(
         val id = requireUuid(orderId); currentUserId(); walletDataSource.uploadReceipt(id, bytes, mimeType, extension)
     }
     override suspend fun submitOrderPayment(orderId: String, transactionHash: String, receiptPath: String) = runCatching {
+
         val id = requireUuid(orderId); val hash = normalizeTxHash(transactionHash)
         val uid = currentUserId()
         // The receipt must live under the caller's own folder for this order (storage RLS enforces this too).
         require(receiptPath.startsWith("$uid/$id/") && !receiptPath.contains("..")) { tr("مسار الإيصال غير صالح") }
-        walletDataSource.submitOrderPayment(id, hash, receiptPath)
+            val ok = walletDataSource.submitOrderPayment(id, hash, receiptPath)
+            check(ok) { tr("تعذّر إرسال إثبات الدفع للطلب") }
+            ok
     }
     override suspend fun purchaseServiceWithWallet(serviceId: String, requestId: String) = purchaseServiceWithWalletMonths(serviceId, requestId, 1)
     override suspend fun purchaseServiceWithWalletMonths(serviceId: String, requestId: String, months: Int) = runCatching {
@@ -126,8 +132,11 @@ class WalletRepositoryImpl(
         currentUserId(); walletDataSource.createShamCashTopUp(paymentMethod, paidAmount)
     }
     override suspend fun submitShamCashReceipt(requestId: String, bytes: ByteArray, mimeType: String, extension: String) = runCatching {
+
         val id = requireUuid(requestId); currentUserId()
-        walletDataSource.submitShamCashReceipt(id, bytes, mimeType, extension)
+            val ok = walletDataSource.submitShamCashReceipt(id, bytes, mimeType, extension)
+            check(ok) { tr("تعذّر إرسال إيصال شام كاش") }
+            ok
     }
     override suspend fun getMyShamCashTopUps() = runCatching { currentUserId(); walletDataSource.getMyShamCashTopUps() }
 }
