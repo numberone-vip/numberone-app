@@ -74,14 +74,14 @@ object SelfHealingEngine {
                 }
 
                 // 3. إعادة إنعاش تسجيل SIP تلقائياً إذا انقطع في الخلفية (كل 40 ثانية)
-                if (tickCount % 2 == 0 && InboundCallFeature.isEnabled() && !outboundActive && !inboundActive) {
+                if (tickCount % 2 == 0 && hasActiveSession(appContext) && InboundCallFeature.isEnabled() && !outboundActive && !inboundActive) {
                     runCatching {
                         InboundCallController.start(appContext)
                     }
                 }
 
                 // 4. محاولة إعادة مزامنة توكن الإشعارات كل 10 دقائق (30 دورة) لتفادي الضغط
-                if (tickCount % 30 == 0) {
+                if (tickCount % 30 == 0 && hasActiveSession(appContext)) {
                     runCatching { PushTokenRegistrar.registerCurrent(appContext) }
                 }
 
@@ -93,7 +93,13 @@ object SelfHealingEngine {
 
     private var audioController: AudioSelfHealController? = null
 
-    private fun ensureAudioController(context: Context): AudioSelfHealController {
+    
+    private fun hasActiveSession(context: android.content.Context): Boolean {
+        val prefs = context.applicationContext.getSharedPreferences("auth_session_hint", android.content.Context.MODE_PRIVATE)
+        return prefs.getBoolean("has_session", false)
+    }
+
+private fun ensureAudioController(context: Context): AudioSelfHealController {
         return audioController ?: AudioSelfHealController(
             context = context.applicationContext,
             appVersion = runCatching {
