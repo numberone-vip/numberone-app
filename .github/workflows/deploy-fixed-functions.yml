@@ -2,14 +2,6 @@ name: Deploy fixed edge functions
 
 on:
   workflow_dispatch:
-push:
-branches: [main]
-paths:
-  - "supabase/functions/telnyx-number-features/**"
-  - "supabase/functions/telnyx-search-numbers/**"
-  - "supabase/functions/telnyx-order/**"
-  - "supabase/functions/guardian-ai/**"
-  - ".github/workflows/deploy-fixed-functions.yml"
 # 
 jobs:
   deploy:
