@@ -274,7 +274,8 @@ async function pushSms(userId, sender, text, phone, subscriptionId) {
           android: {
             priority: "high"
           }
-        }
+        },
+      signal: AbortSignal.timeout(15000)
       })
     });
     if (r.ok) sent++;
@@ -718,7 +719,8 @@ async function pushIncomingCall(userId, from, to, callId) {
             priority: "high",
             ttl: "30s"
           }
-        }
+        },
+      signal: AbortSignal.timeout(15000)
       })
     });
     if (r.ok) sent++;
