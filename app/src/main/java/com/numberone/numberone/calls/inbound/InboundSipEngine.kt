@@ -379,6 +379,36 @@ class InboundSipEngine(
         }
     }
 
+    
+    private val endedLock = Any()
+    private val recentEndedCallIds = LinkedHashMap<String, Long>()
+    private val ENDED_CALL_DEDUP_MS = 20_000L
+
+    private fun markCallEnded(callId: String) {
+        if (callId.isBlank()) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(endedLock) {
+            recentEndedCallIds[callId] = now
+            val it = recentEndedCallIds.entries.iterator()
+            while (it.hasNext()) {
+                if (now - it.next().value > ENDED_CALL_DEDUP_MS) it.remove()
+            }
+        }
+    }
+
+    private fun isRecentlyEnded(callId: String): Boolean {
+        if (callId.isBlank()) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        synchronized(endedLock) {
+            val ts = recentEndedCallIds[callId] ?: return false
+            if (now - ts > ENDED_CALL_DEDUP_MS) {
+                recentEndedCallIds.remove(callId)
+                return false
+            }
+            return true
+        }
+    }
+
     private fun onInvite(reg: Registration, msg: SipMessage) {
         AppBlackBox.record("INBOUND_INVITE", "invite_received", maskPhoneNumbers(msg.header("from")))
         val callId = msg.header("call-id").orEmpty()
@@ -387,6 +417,11 @@ class InboundSipEngine(
             return
         }
         // A retransmitted INVITE for a call we already track is ignored.
+        if (isRecentlyEnded(callId)) {
+            AppBlackBox.record("INBOUND_INVITE", "duplicate_after_end", callId)
+            reply(reg, msg, 486, "Busy Here", null)
+            return
+        }
         if (sessions.containsKey(callId)) return
         if (isBusy()) {
             reply(reg, msg, 486, "Busy Here", null)
@@ -702,7 +737,8 @@ class InboundSipEngine(
         s.ackWaitJob?.cancel()
         s.mediaJobs.forEach { it.cancel() }
         runCatching { s.rtp?.close() }
-        sessions.remove(s.callId)
+        markCallEnded(s.callId)
+            sessions.remove(s.callId)
         listener.onEnded(s.callId, reason)
     }
 
