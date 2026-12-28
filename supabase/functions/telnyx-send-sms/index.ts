@@ -57,11 +57,20 @@ serve(async (req)=>{
         error: "Invalid TELNYX_SMS_PRICE"
       }, 500);
     }
+    if (!supabaseUrl || !anonKey || !serviceKey) {
+      return jsonResponse({
+        error: "Service is not configured"
+      }, 503);
+    }
     const userClient = createClient(supabaseUrl, anonKey, {
       global: {
         headers: {
           Authorization: authHeader
         }
+      },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
       }
     });
     const { data: { user }, error: authError } = await userClient.auth.getUser();
@@ -96,7 +105,12 @@ serve(async (req)=>{
       }, 400);
     }
     const cost = Math.round(smsPrice * segments * 100000) / 100000;
-    const admin = createClient(supabaseUrl, serviceKey);
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    });
     // 1) Verify sender number ownership, status and expiry
     const { data: ownedNumber, error: numErr } = await admin.from("telnyx_numbers").select("id, status, expires_at, subscription_id").eq("user_id", user.id).eq("phone_number", from).maybeSingle();
     if (numErr) {

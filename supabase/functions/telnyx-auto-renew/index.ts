@@ -66,7 +66,12 @@ Deno.serve(async (req)=>{
         error: "Missing server configuration"
       }, 500);
     }
-    const admin = createClient(supabaseUrl, serviceKey);
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    });
     // 1) Cron secret, checked against Vault (single source of truth)
     const providedSecret = req.headers.get("x-cron-secret") ?? "";
     if (!providedSecret) {

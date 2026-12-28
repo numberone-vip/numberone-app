@@ -43,6 +43,10 @@ Deno.serve(async (req)=>{
       headers: {
         Authorization: authHeader
       }
+    },
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
     }
   });
   const { data: { user }, error: authErr } = await userClient.auth.getUser();
@@ -87,7 +91,12 @@ Deno.serve(async (req)=>{
     }
   }
   // 2) Ownership and status (service role, after the caller is authenticated)
-  const admin = createClient(supabaseUrl, serviceKey);
+  const admin = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    });
   const { data: num, error: numErr } = await admin.from("telnyx_numbers").select("id, user_id, status, telnyx_number_id").eq("id", numberId).maybeSingle();
   if (numErr) return json(502, {
     error: "number_lookup_failed"

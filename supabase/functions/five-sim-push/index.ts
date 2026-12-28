@@ -22,7 +22,13 @@ serve(async (req)=>{
   try {
     const webhookSecret = Deno.env.get("FIVE_SIM_WEBHOOK_SECRET") ?? Deno.env.get("CRON_SECRET") ?? "";
     const providedSecret = req.headers.get("x-webhook-secret") ?? "";
-    if (!webhookSecret || providedSecret !== webhookSecret) {
+    const same = (a, b)=>{
+      if (a.length !== b.length) return false;
+      let d = 0;
+      for(let i = 0; i < a.length; i++)d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      return d === 0;
+    };
+    if (!webhookSecret || !same(providedSecret, webhookSecret)) {
       return jsonResponse({
         error: "Forbidden"
       }, 403);
@@ -38,7 +44,15 @@ serve(async (req)=>{
     }
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const admin = createClient(supabaseUrl, serviceKey);
+    if (!supabaseUrl || !serviceKey) return jsonResponse({
+      error: "Service is not configured"
+    }, 503);
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    });
     const { error: insertErr } = await admin.from("five_sim_push_events").insert({
       activation_id: activationId,
       status,

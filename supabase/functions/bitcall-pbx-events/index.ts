@@ -12,6 +12,9 @@ Deno.serve(async (req)=>{
   if (req.method !== "POST") return new Response("method", {
     status: 405
   });
+  if (!URL_ || !KEY) return new Response("not_configured", {
+    status: 503
+  });
   if (SECRET.length < 32 || !same(req.headers.get("x-pbx-secret") ?? "", SECRET)) {
     return new Response("unauthorized", {
       status: 401
@@ -36,7 +39,8 @@ Deno.serve(async (req)=>{
       p_call_ref: e.call_ref,
       p_type: e.type,
       p_seconds: Number(e.seconds) || 0
-    })
+    }),
+    signal: AbortSignal.timeout(8000)
   });
   return new Response(res.ok ? "ok" : "retry", {
     status: res.ok ? 200 : 500

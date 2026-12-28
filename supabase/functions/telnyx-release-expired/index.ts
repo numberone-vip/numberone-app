@@ -12,7 +12,17 @@ Deno.serve(async (req)=>{
   if (req.method !== "POST") return reply({
     error: "Method not allowed"
   }, 405);
-  const admin = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceKey) return reply({
+    error: "Service is not configured"
+  }, 503);
+  const admin = createClient(supabaseUrl, serviceKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false
+      }
+    });
   const { data: valid } = await admin.rpc("service_verify_telnyx_renewal_cron_secret", {
     p_secret: req.headers.get("x-cron-secret") ?? ""
   });

@@ -27,7 +27,8 @@ const service = {
 const rpc = (name, args)=>fetch(`${URL_}/rest/v1/rpc/${name}`, {
     method: "POST",
     headers: service,
-    body: JSON.stringify(args)
+    body: JSON.stringify(args),
+    signal: AbortSignal.timeout(8000)
   });
 Deno.serve(async (req)=>{
   if (req.method === "OPTIONS") return new Response("ok", {
@@ -37,13 +38,18 @@ Deno.serve(async (req)=>{
     ok: false,
     error: "POST required"
   }, 405);
+  if (!URL_ || !KEY) return json({
+    ok: false,
+    error: "Service is not configured"
+  }, 503);
   try {
     const auth = req.headers.get("Authorization") ?? "";
     const who = await fetch(`${URL_}/auth/v1/user`, {
       headers: {
         apikey: KEY,
         Authorization: auth
-      }
+      },
+      signal: AbortSignal.timeout(8000)
     });
     if (!who.ok) return json({
       ok: false,
