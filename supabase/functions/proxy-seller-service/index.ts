@@ -409,7 +409,7 @@ Deno.serve(async (req)=>{
       alive: false,
       error: "INVALID_INPUT"
     }, 400);
-    const { data: owned } = await admin.from("static_proxy_orders").select("id").eq("user_id", userId).eq("ip", ip).maybeSingle();
+    const { data: owned } = await admin.from("static_proxy_orders").select("id").eq("user_id", userId).eq("ip", ip).eq("status", "active").gt("expires_at", new Date().toISOString()).maybeSingle();
     if (!owned) return fail("FORBIDDEN", "Not your proxy", 403);
     const t0 = Date.now();
     let timer;

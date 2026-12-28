@@ -2,6 +2,13 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const PAYOUT_SECRET = Deno.env.get("PAYOUT_SECRET");
 const STUCK_MINUTES = 15;
 const TABLE = "shamcash_payout_queue";
+function safeEqual(a, b) {
+  const enc = new TextEncoder();
+  const x = enc.encode(a), y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
+}
 function reply(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -14,7 +21,7 @@ Deno.serve(async (req)=>{
   if (req.method !== "POST") return reply({
     error: "Method not allowed"
   }, 405);
-  if (!PAYOUT_SECRET || req.headers.get("X-Payout-Secret") !== PAYOUT_SECRET) {
+  if (!PAYOUT_SECRET || !safeEqual(req.headers.get("X-Payout-Secret") ?? "", PAYOUT_SECRET)) {
     return reply({
       error: "Unauthorized"
     }, 401);

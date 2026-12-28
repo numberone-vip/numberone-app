@@ -55,7 +55,8 @@ async function binanceSignedRequest(method, path, params) {
     method,
     headers: {
       "X-MBX-APIKEY": apiKey
-    }
+    },
+    signal: AbortSignal.timeout(15000)
   });
   const text = await res.text();
   let json = {};
@@ -100,7 +101,8 @@ serve(async (req)=>{
       error: null
     } : await userClient.auth.getUser();
     if (!isSyncAuthorized && (userErr || !userData?.user)) return fail("UNAUTHORIZED");
-    const userId = userData.user.id;
+    const userId = userData?.user?.id ?? null;
+    if (!isSyncAuthorized && !userId) return fail("UNAUTHORIZED");
     // Service-role client for privileged usdt_* RPCs
     const adminClient = createClient(supabaseUrl, serviceKey);
     const body = await req.json().catch(()=>({}));
@@ -138,6 +140,7 @@ serve(async (req)=>{
     if (action === "sell_create") {
       const amount = Number(body?.amount);
       const network = String(body?.network ?? "").trim().toUpperCase();
+      if (!userId) return fail("UNAUTHORIZED");
       if (!Number.isFinite(amount) || amount <= 0) return fail("INVALID_AMOUNT");
       if (!network) return fail("INVALID_NETWORK");
       const { data: rows, error } = await adminClient.rpc("usdt_sell_create", {
@@ -169,6 +172,7 @@ serve(async (req)=>{
       const network = String(body?.network ?? "").trim().toUpperCase();
       const address = String(body?.address ?? "").trim();
       const requestKey = String(body?.request_key ?? "").trim();
+      if (!userId) return fail("UNAUTHORIZED");
       if (!Number.isFinite(amount) || amount <= 0 || !network || !address || !requestKey) {
         return fail("INVALID_PARAMS");
       }

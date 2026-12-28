@@ -226,7 +226,8 @@ Deno.serve(async (req)=>{
     headers: {
       apikey: SERVICE_KEY,
       Authorization: `Bearer ${SERVICE_KEY}`
-    }
+    },
+    signal: AbortSignal.timeout(10000)
   });
   const markup = Number((await tcfgRes.json())?.[0]?.markup_percent ?? 150);
   if (!FIVESIM_KEY) errors.push("FIVESIM_API_KEY is not set");

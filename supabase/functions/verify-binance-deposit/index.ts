@@ -116,8 +116,16 @@ Deno.serve(async (req)=>{
       error: "unauthorized"
     }, 401);
     const url = Deno.env.get("SUPABASE_URL");
-    const publishableKey = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS")).default;
-    const secretMap = Deno.env.get("SUPABASE_SECRET_KEYS") ? JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")) : null;
+    let publishableKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    try {
+      const rawPub = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+      if (rawPub) publishableKey = JSON.parse(rawPub)?.default ?? publishableKey;
+    } catch {}
+    let secretMap = null;
+    try {
+      const rawSec = Deno.env.get("SUPABASE_SECRET_KEYS");
+      if (rawSec) secretMap = JSON.parse(rawSec);
+    } catch {}
     const serviceKey = secretMap?.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const userClient = createClient(url, publishableKey, {
       global: {
@@ -186,7 +194,8 @@ Deno.serve(async (req)=>{
       currency: "USDT"
     });
     const network = String(request.network ?? "");
-    if (!SUPPORTED_NETWORKS.includes(network) || request.payment_method !== "USDT_" + network) {
+    const curr = String(request.currency ?? "").trim().toUpperCase();
+    if ((curr && curr !== "USDT") || !SUPPORTED_NETWORKS.includes(network) || request.payment_method !== "USDT_" + network) {
       return reply({
         error: "unsupported_method"
       }, 400);
