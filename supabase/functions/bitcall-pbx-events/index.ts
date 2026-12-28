@@ -19,6 +19,7 @@ Deno.serve(async (req)=>{
   }
   const e = await req.json().catch(()=>null);
   if (!e || ![
+    "ringing",
     "answered",
     "ended"
   ].includes(e.type)) return new Response("bad request", {

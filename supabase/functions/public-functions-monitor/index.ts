@@ -12,8 +12,11 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 // require a logged-in user for every action, so a token-less probe gets 401 before any logic runs.
 // For them a 401 means "alive and enforcing auth" and counts as up. If a function ever answers the
 // token-less probe normally again, the usual body check still applies. 5xx, timeouts and non-JSON stay down.
+// telnyx-numbers: number search needs a logged-in user, so its dependencies are checked directly
+// (offer config, then one read-only Telnyx inventory lookup, which is free).
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const TELNYX_API_KEY = Deno.env.get("TELNYX_API_KEY") ?? "";
 const TIMEOUT_MS = 25000;
 const json = (body, status = 200)=>new Response(JSON.stringify(body), {
     status,
@@ -146,11 +149,45 @@ async function probeOne(p) {
     };
   }
 }
-async function probeWithRetry(p) {
-  const first = await probeOne(p);
+async function probeTelnyxNumbers() {
+  const started = performance.now();
+  const done = (error)=>({
+      status: error ? "down" : "up",
+      latency: Math.round(performance.now() - started),
+      error: error ? `telnyx-numbers: ${error}` : null
+    });
+  try {
+    const cfgRes = await fetch(`${SUPABASE_URL}/rest/v1/telnyx_config?id=eq.true&select=enabled,markup_percent,monthly_price`, {
+      headers: {
+        apikey: SERVICE_ROLE_KEY,
+        Authorization: `Bearer ${SERVICE_ROLE_KEY}`
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (!cfgRes.ok) return done(`config query failed HTTP ${cfgRes.status}`);
+    const cfg = (await cfgRes.json())?.[0];
+    if (!cfg?.enabled) return done("offer disabled");
+    if (!(Number(cfg.monthly_price) > 0)) return done("invalid monthly_price");
+    if (!TELNYX_API_KEY) return done("TELNYX_API_KEY missing");
+    const res = await fetch("https://api.telnyx.com/v2/available_phone_numbers?filter[country_code]=US&filter[phone_number_type]=local&filter[limit]=1&filter[reservable]=true", {
+      headers: {
+        Authorization: `Bearer ${TELNYX_API_KEY}`,
+        Accept: "application/json"
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS)
+    });
+    if (!res.ok) return done(`Telnyx HTTP ${res.status}`);
+    const list = (await res.json())?.data;
+    return done(Array.isArray(list) && list.length > 0 ? null : "no US numbers returned");
+  } catch  {
+    return done("network error or timeout");
+  }
+}
+async function withRetry(run) {
+  const first = await run();
   if (first.status === "up") return first;
   await new Promise((res)=>setTimeout(res, 3000));
-  return await probeOne(p);
+  return await run();
 }
 Deno.serve(async (req)=>{
   if (req.method !== "POST") return json({
@@ -176,8 +213,18 @@ Deno.serve(async (req)=>{
     error: "Unauthorized"
   }, 401);
   let failed = false;
-  const results = await Promise.all(PROBES.map(async (p)=>{
-    const r = await probeWithRetry(p);
+  const checks = [
+    ...PROBES.map((p)=>({
+        name: p.name,
+        run: ()=>probeOne(p)
+      })),
+    {
+      name: "telnyx-numbers",
+      run: probeTelnyxNumbers
+    }
+  ];
+  const results = await Promise.all(checks.map(async (p)=>{
+    const r = await withRetry(p.run);
     const { data: t, error } = await admin.rpc("monitor_health_transition", {
       p_provider: `fn:${p.name}`,
       p_status: r.status,
