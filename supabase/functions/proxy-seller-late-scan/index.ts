@@ -71,7 +71,12 @@ Deno.serve(async (req)=>{
     ok: false,
     code: "SERVER_MISCONFIGURED"
   }, 500);
-  const admin = createClient(url, serviceKey);
+  const admin = createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
   try {
     if (!syncSecret) return json({
       ok: false,

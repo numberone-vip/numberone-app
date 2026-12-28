@@ -22,6 +22,9 @@ Deno.serve(async (req)=>{
   if (req.method !== "POST") return json(405, {
     error: "Method not allowed"
   });
+  if (!SUPABASE_URL || !ANON_KEY || !SERVICE_KEY) return json(503, {
+    error: "Service is not configured"
+  });
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!token) return json(401, {
     error: "Unauthorized"

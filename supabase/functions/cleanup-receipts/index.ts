@@ -5,7 +5,17 @@ Deno.serve(async (req)=>{
   if (req.method !== "POST" || !secret) return new Response("forbidden", {
     status: 403
   });
-  const db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"));
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!url || !serviceKey) return new Response("not_configured", {
+    status: 503
+  });
+  const db = createClient(url, serviceKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
   const { data, error } = await db.rpc("cleanup_receipt_candidates", {
     p_secret: secret
   });
