@@ -188,7 +188,7 @@ class AdminRepositoryImpl(
         require(config.sypUsdRate.isFinite() && config.sypUsdRate >= 0.0 && config.sypUsdRate <= 10_000_000.0) { tr("سعر صرف الليرة غير صالح") }
         require(config.promoBannerText.length <= 300) { tr("نص البانر طويل (الحد 300 حرف)") }
         // Match the live five-argument public RPC signature exactly.
-        rpc.rpcRaw(
+        val raw = rpc.rpcRaw(
             "admin_update_payment_config",
             buildJsonObject {
                 put("p_binance_wallet_address", wallet)
@@ -198,6 +198,8 @@ class AdminRepositoryImpl(
                 put("p_promo_banner_text", config.promoBannerText.trim())
             }
         )
+
+        check(booleanResult(raw)) { tr("تعذّر تحديث إعدادات الدفع") }
         Unit
     }
 
@@ -248,7 +250,8 @@ class AdminRepositoryImpl(
     override suspend fun deleteService(serviceId: String) = runCatching {
         require(serviceId.isNotBlank()) { tr("معرّف غير صالح") }
         try {
-            rpc.rpcRaw("admin_delete_service", buildJsonObject { put("p_id", serviceId) })
+            val raw = rpc.rpcRaw("admin_delete_service", buildJsonObject { put("p_id", serviceId) })
+        check(booleanResult(raw)) { tr("تعذّر حذف الخدمة") }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -366,7 +369,7 @@ class AdminRepositoryImpl(
         }
         require(uuidRegex.matches(subscriptionId)) { tr("معرّف غير صالح") }
         if (accessCode.isNotBlank()) require(accessCode.trim().length in 8..256) { tr("رمز الوصول يجب أن يكون بين 8 و256 خانة") }
-        rpc.rpcRaw(
+        val raw = rpc.rpcRaw(
             "admin_reset_subscription_access",
             buildJsonObject {
                 put("p_subscription_id", subscriptionId)
@@ -374,6 +377,8 @@ class AdminRepositoryImpl(
                 if (date.isNotEmpty()) put("p_expiry_date", date)
             }
         )
+
+        check(booleanResult(raw)) { tr("تعذّر تحديث صلاحية الاشتراك") }
         Unit
     }
 }
