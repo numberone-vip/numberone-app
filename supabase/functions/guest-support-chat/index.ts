@@ -128,7 +128,8 @@ Deno.serve(async (req)=>{
             headers,
             body: JSON.stringify({
               telegram_message_id: tg.result.message_id,
-              thread_id: sent.thread_id
+              thread_id: sent.thread_id,
+              signal: AbortSignal.timeout(15000),
             })
           });
           if (!link.ok) console.error("guest-support-chat: telegram link insert failed", link.status);
