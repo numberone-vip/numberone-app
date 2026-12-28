@@ -48,9 +48,6 @@ jobs:
           tar -xzf /tmp/sb.tar.gz -C /tmp supabase
           sudo mv /tmp/supabase /usr/local/bin/supabase
           supabase --version
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Verify required secrets are present
         run: |
           missing=0
