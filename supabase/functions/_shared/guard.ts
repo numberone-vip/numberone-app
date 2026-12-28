@@ -135,3 +135,41 @@ export async function enforceGuard(params: {
 
   return { ok: true };
 }
+
+
+export async function recordComplianceEvidence(params: {
+  req: Request;
+  userId: string;
+  action: string;
+  callRef?: string | null;
+  destinationE164?: string | null;
+  status: "allowed" | "blocked" | "failed";
+  deviceMeta?: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}) {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) return;
+  const ip = extractIp(req);
+  const ipHash = ip ? await sha256Hex(ip) : null;
+  await fetch(`${url}/rest/v1/compliance_call_evidence`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      Prefer: "return=minimal",
+    },
+    body: JSON.stringify({
+      user_id: params.userId,
+      call_ref: params.callRef ?? null,
+      action: params.action,
+      destination_e164: params.destinationE164 ?? null,
+      ip_hash: ipHash,
+      user_agent: req.headers.get("user-agent") ?? null,
+      device_meta: params.deviceMeta ?? {},
+      status: params.status,
+      metadata: params.metadata ?? {},
+    }),
+  }).catch(() => {});
+}
