@@ -97,7 +97,8 @@ async function provisionOne(row) {
       p_sip_password: password,
       p_sip_domain: "sip.telnyx.com",
       p_sip_credential_id: credentialId
-    })
+    }),
+    signal: AbortSignal.timeout(15000),
   });
   if (!stored.ok) {
     // The database refuses a second credential for a number that already has one. Remove the one this call created,
@@ -142,7 +143,8 @@ Deno.serve(async (req)=>{
       error: "invalid_number_id"
     });
     const rowRes = await fetch(`${SUPABASE_URL}/rest/v1/telnyx_numbers?id=eq.${numberId}&select=id,phone_number,sip_credential_id,status,voice_enabled`, {
-      headers: dbHeaders
+      headers: dbHeaders,
+      signal: AbortSignal.timeout(15000),
     });
     const row = (await rowRes.json())?.[0];
     if (!row) return json(404, {
@@ -161,7 +163,8 @@ Deno.serve(async (req)=>{
   }
   // Bulk mode (no number_id, or {"all": true}): every active voice number that has no SIP username yet.
   const listRes = await fetch(`${SUPABASE_URL}/rest/v1/telnyx_numbers?status=eq.active&voice_enabled=eq.true&sip_username=is.null&select=id,phone_number,sip_credential_id&order=created_at.asc&limit=200`, {
-    headers: dbHeaders
+    headers: dbHeaders,
+    signal: AbortSignal.timeout(15000),
   });
   if (!listRes.ok) return json(502, {
     error: "list_failed",

@@ -30,7 +30,8 @@ async function db(method, path, body, prefer = "return=representation") {
       ...dbHeaders,
       Prefer: prefer
     },
-    body: body === undefined ? undefined : JSON.stringify(body)
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
   });
   const text = await res.text();
   let data = null;
@@ -96,7 +97,8 @@ Deno.serve(async (req)=>{
     headers: {
       apikey: ANON_KEY,
       Authorization: `Bearer ${token}`
-    }
+    },
+    signal: AbortSignal.timeout(15000),
   });
   const meBody = await me.json().catch(()=>null);
   if (!me.ok || !meBody?.id) return json(401, {
