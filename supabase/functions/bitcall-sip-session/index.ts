@@ -1,4 +1,3 @@
-import { enforceGuard } from "../_shared/guard.ts";
 // Returns a one-call account on our PBX. The Bitcall password lives only on the PBX.
 // PBX_ALLOWED_USERS: comma-separated user ids for testing, or "all".
 const env = (k)=>(Deno.env.get(k) ?? "").trim();
@@ -79,23 +78,6 @@ Deno.serve(async (req)=>{
       ok: false,
       error: "Hourly SIP session limit reached"
     }, 429);
-    const guardUserId = typeof userId === "string" && userId ? userId : "00000000-0000-0000-0000-000000000000";
-    const guardRes = await enforceGuard({
-      req,
-      userId: guardUserId,
-      action: "sip_call_start",
-      controlKey: "sip_outbound_enabled",
-      destinationE164: s?.destination ?? s?.destination_e164 ?? s?.to,
-      limit: 10,
-      windowSeconds: 60,
-      blockSeconds: 900,
-    });
-    if (!guardRes.ok) {
-      return new Response(JSON.stringify({ error: guardRes.error }), {
-        status: guardRes.status,
-        headers: { "Content-Type": "application/json" },
-      });
-    }
     const begin = await rpc("service_bitcall_pbx_begin", {
       p_user: userId
     });
