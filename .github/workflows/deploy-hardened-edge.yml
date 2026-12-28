@@ -1,0 +1,31 @@
+name: Deploy hardened edge functions
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/admin-live-prices/**"
+      - "supabase/functions/proxy-seller-service/**"
+      - "supabase/functions/shamcash-payout-worker/**"
+      - "supabase/functions/usdt-exchange/**"
+      - "supabase/functions/verify-binance-deposit/**"
+      - "supabase/functions/verify-usdt-deposit/**"
+      - ".github/workflows/deploy-hardened-edge.yml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy 6 hardened functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          for fn in admin-live-prices proxy-seller-service shamcash-payout-worker usdt-exchange verify-binance-deposit verify-usdt-deposit; do
+            echo "Deploying $fn..."
+            supabase functions deploy "$fn" --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}" --yes
+          done
