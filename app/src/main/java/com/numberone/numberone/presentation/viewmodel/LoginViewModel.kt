@@ -90,7 +90,9 @@ class LoginViewModel(
     }
 
     fun completePhoneLoginSuccess() {
-        onSignedIn()
+        viewModelScope.launch {
+            runCatching { onSignedIn() }
+        }
         uiState = uiState.copy(isLoading = false, isLoginSuccessful = true, errorMessage = null)
     }
     fun consumeRegistered() { uiState = uiState.copy(isRegistered = false) }
