@@ -1,5 +1,7 @@
 package com.numberone.numberone.data.repository
 
+import com.numberone.numberone.config.ShamCashConfig
+
 import android.os.SystemClock
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
@@ -126,7 +128,7 @@ class WalletRepositoryImpl(
     }
 
     override suspend fun createShamCashTopUp(paymentMethod: String, paidAmount: Double) = runCatching {
-        require(paymentMethod == "SHAM_CASH_SYP"|| paymentMethod == "SHAM_CASH_USD") { tr("طريقة الدفع غير مدعومة") }
+        require(paymentMethod == "SHAM_CASH_SYP" || (paymentMethod == "SHAM_CASH_USD" && ShamCashConfig.USD_ENABLED)) { "تم إيقاف عمليات الإيداع والسحب عبر شام كاش (دولار) مؤقتاً التزاماً بالقوانين والضوابط التنظيمية المعمول بها في سوريا، وتبقى قناة شام كاش (الليرة السورية) فعّالة. سيُعاد فتح خيار الدولار لاحقاً فور صدور قرار رسمي يسمح بذلك." }
         val max = if (paymentMethod == "SHAM_CASH_SYP") 1.0e11 else MAX_TOP_UP
         require(paidAmount.isFinite() && paidAmount > 0.0 && paidAmount <= max) { tr("أدخل مبلغاً صحيحاً") }
         currentUserId(); walletDataSource.createShamCashTopUp(paymentMethod, paidAmount)
