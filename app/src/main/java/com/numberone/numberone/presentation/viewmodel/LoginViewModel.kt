@@ -1,5 +1,7 @@
 package com.numberone.numberone.presentation.viewmodel
 
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
+
 import com.numberone.numberone.core.localization.tr
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModel
@@ -178,6 +180,7 @@ class LoginViewModel(
             val result = userRepo.signUp(email, password)
             if (result.isSuccess) {
                 // Sign-up may open a session automatically; end it so the user lands on Sign-In.
+                ConflictForensicsEngine.markSignOutTriggered("LoginViewModel.signUp")
                 runCatching { userRepo.signOut() }
                 uiState = LoginUiState(
                     email = email,
