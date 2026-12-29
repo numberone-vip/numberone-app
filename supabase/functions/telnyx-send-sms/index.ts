@@ -178,7 +178,8 @@ serve(async (req)=>{
     }
     // History helpers: best effort. A history failure must never block sending or refunding.
     try {
-      const { data: txn } = await admin.from("wallet_transactions").select("id").eq("reference_type", "telnyx_sms").eq("reference_id", attemptId).eq("transaction_type", "sms").maybeSingle();
+      const { data: txn, error: txnError } = await admin.from("wallet_transactions").select("id").eq("reference_type", "telnyx_sms").eq("reference_id", attemptId).eq("transaction_type", "sms").maybeSingle();
+      if (txnError) console.error("HISTORY_TXN_LOOKUP_FAILED", txnError.message);
       const { error: histErr } = await admin.from("telnyx_outbound_messages").insert({
         id: attemptId,
         user_id: user.id,
