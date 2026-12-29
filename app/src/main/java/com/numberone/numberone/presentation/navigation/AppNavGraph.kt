@@ -1,5 +1,6 @@
 package com.numberone.numberone.presentation.navigation
 
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import com.numberone.numberone.presentation.screens.referrals.ReferralsScreen
 import com.numberone.numberone.calls.inbound.FullScreenIntentNotice
 import androidx.compose.ui.Alignment
@@ -183,6 +184,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
 
     fun signOutToLogin() {
+        ConflictForensicsEngine.markSignOutTriggered("AppNavGraph.signOutToLogin")
         sessionPrefs.edit().putBoolean("has_session", false).apply()
         appViewModel.signOut {
             currentUser = null
