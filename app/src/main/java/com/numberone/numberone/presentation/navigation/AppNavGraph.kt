@@ -158,6 +158,10 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             },
             onCancel = {
                 mfaPending = false
+                ConflictForensicsEngine.markSignOutTriggered("MfaChallengeDialog.onCancel")
+                sessionPrefs.edit().putBoolean("has_session", false).apply()
+                currentUser = null
+                isAdmin = false
                 scope.launch { runCatching { AppContainer.userRepository.signOut() } }
             }
         )
