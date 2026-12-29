@@ -335,9 +335,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             SmmScreen(
                 onBack = { navController.popBackStack() },
                 onSessionExpired = {
-                    navController.navigate(AppRoutes.LOGIN) {
-                        popUpTo(0) { inclusive = true }
-                    }
+                    signOutToLogin()
                 }
             )
         }
