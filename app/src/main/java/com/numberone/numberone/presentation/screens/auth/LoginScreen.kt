@@ -252,13 +252,13 @@ fun LoginScreen(
                     androidx.compose.material3.FilterChip(
                         selected = state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.EMAIL,
                         onClick = { viewModel.onAuthMethodChange(com.numberone.numberone.presentation.viewmodel.AuthMethod.EMAIL) },
-                        label = { androidx.compose.material3.Text(tr("البريد", "Email")) },
+                        label = { androidx.compose.material3.Text(tr("البريد")) },
                         modifier = androidx.compose.ui.Modifier.weight(1f)
                     )
                     androidx.compose.material3.FilterChip(
                         selected = state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE,
                         onClick = { viewModel.onAuthMethodChange(com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE) },
-                        label = { androidx.compose.material3.Text(tr("رقم الهاتف", "Phone")) },
+                        label = { androidx.compose.material3.Text(tr("رقم الهاتف")) },
                         modifier = androidx.compose.ui.Modifier.weight(1f)
                     )
                 }
@@ -278,11 +278,11 @@ fun LoginScreen(
                         onPhoneChange = viewModel::onPhoneNumberChange,
                         onOtpChange = viewModel::onOtpCodeChange,
                         onSendOtp = {
-                            viewModel.showNotice(tr("اربط إرسال OTP بالخادم أولاً", "Connect OTP sender first"))
+                            viewModel.showNotice(tr("اربط إرسال OTP بالخادم أولاً"))
                             viewModel.markOtpSent()
                         },
                         onVerifyOtp = {
-                            viewModel.showError(tr("اربط التحقق من OTP بالخادم أولاً", "Connect OTP verifier first"))
+                            viewModel.showError(tr("اربط التحقق من OTP بالخادم أولاً"))
                         },
                         onEditPhone = viewModel::editPhoneNumber,
                     )

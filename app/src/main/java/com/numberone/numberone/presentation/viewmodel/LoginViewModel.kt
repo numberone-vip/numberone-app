@@ -85,7 +85,7 @@ class LoginViewModel(
             otpSent = true,
             otpCooldownSec = cooldownSec,
             errorMessage = null,
-            notice = tr("تم إرسال رمز التحقق", "Verification code sent")
+            notice = tr("تم إرسال رمز التحقق")
         )
     }
 

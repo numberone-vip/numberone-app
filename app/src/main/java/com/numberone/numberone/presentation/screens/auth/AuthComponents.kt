@@ -1,5 +1,7 @@
 package com.numberone.numberone.presentation.screens.auth
 
+import androidx.compose.animation.togetherWith
+
 import com.numberone.numberone.core.localization.tr
 import com.numberone.numberone.core.localization.trf
 import android.app.Activity
@@ -811,7 +813,7 @@ fun PhoneAuthCard(
                             ) {
                                 androidx.compose.material3.Text(countryCode, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 androidx.compose.material3.Icon(
-                                    androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                                    androidx.compose.material.icons.Icons.Filled.ArrowDropDown,
                                     contentDescription = null
                                 )
                             }
@@ -821,7 +823,7 @@ fun PhoneAuthCard(
                             onValueChange = onPhoneChange,
                             singleLine = true,
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
-                            label = { androidx.compose.material3.Text(tr("رقم الهاتف", "Phone number")) },
+                            label = { androidx.compose.material3.Text(tr("رقم الهاتف")) },
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
                             ),
@@ -836,7 +838,7 @@ fun PhoneAuthCard(
                         )
                     }
                     com.numberone.numberone.core.components.RoyalButton(
-                        text = if (loading) tr("جاري الإرسال...", "Sending...") else tr("إرسال رمز التحقق", "Send OTP"),
+                        text = if (loading) tr("جاري الإرسال...") else tr("إرسال رمز التحقق"),
                         onClick = onSendOtp,
                         enabled = !loading && phoneNumber.length >= 7,
                         modifier = androidx.compose.ui.Modifier.fillMaxWidth()
@@ -856,7 +858,7 @@ fun PhoneAuthCard(
                             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                         )
                         androidx.compose.material3.TextButton(onClick = onEditPhone) {
-                            androidx.compose.material3.Text(tr("تغيير", "Change"))
+                            androidx.compose.material3.Text(tr("تغيير"))
                         }
                     }
                     androidx.compose.foundation.text.BasicTextField(
@@ -910,7 +912,7 @@ fun PhoneAuthCard(
                         }
                     )
                     com.numberone.numberone.core.components.RoyalButton(
-                        text = if (loading) tr("جاري التحقق...", "Verifying...") else tr("تأكيد الدخول", "Verify & Sign In"),
+                        text = if (loading) tr("جاري التحقق...") else tr("تأكيد الدخول"),
                         onClick = onVerifyOtp,
                         enabled = !loading && otpCode.length == 6,
                         modifier = androidx.compose.ui.Modifier.fillMaxWidth()
@@ -921,12 +923,12 @@ fun PhoneAuthCard(
                     ) {
                         if (cooldownSec > 0) {
                             androidx.compose.material3.Text(
-                                text = tr("إعادة الإرسال خلال ${cooldownSec}ث", "Resend in ${cooldownSec}s"),
+                                text = tr("إعادة الإرسال خلال ${cooldownSec}ث"),
                                 style = androidx.compose.material3.MaterialTheme.typography.bodySmall
                             )
                         } else {
                             androidx.compose.material3.TextButton(onClick = onSendOtp) {
-                                androidx.compose.material3.Text(tr("إعادة إرسال الرمز", "Resend code"))
+                                androidx.compose.material3.Text(tr("إعادة إرسال الرمز"))
                             }
                         }
                     }
