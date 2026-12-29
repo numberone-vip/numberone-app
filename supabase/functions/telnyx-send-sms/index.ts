@@ -104,7 +104,13 @@ serve(async (req)=>{
         error: "Message too long"
       }, 400);
     }
-    const cost = Math.round(smsPrice * segments * 100000) / 100000;
+    const effectiveSmsPrice = to.startsWith("+963")
+      ? Number(Deno.env.get("TELNYX_SMS_PRICE_SYRIA") ?? "0.65")
+      : smsPrice;
+    if (!Number.isFinite(effectiveSmsPrice) || effectiveSmsPrice <= 0) {
+      return jsonResponse({ error: "Invalid TELNYX_SMS_PRICE_SYRIA" }, 500);
+    }
+    const cost = Math.round(effectiveSmsPrice * segments * 100000) / 100000;
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: {
         persistSession: false,
