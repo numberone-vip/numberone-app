@@ -88,8 +88,7 @@ Deno.serve(async (req)=>{
   const dryRun = body?.dry_run !== false; // anything other than an explicit false stays a dry run
   // 1) Credentials that a number still uses (never delete these)
   const linkedRes = await fetch(`${SUPABASE_URL}/rest/v1/telnyx_numbers?select=sip_credential_id&sip_credential_id=not.is.null`, {
-    headers: dbHeaders,
-    signal: AbortSignal.timeout(15000),
+    headers: dbHeaders
   });
   if (!linkedRes.ok) return json(502, {
     error: "linked_lookup_failed"

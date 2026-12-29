@@ -96,12 +96,16 @@ Deno.serve(async (req)=>{
       destinationE164: s?.destination ?? s?.destination_e164 ?? s?.to,
       limit: 10,
       windowSeconds: 60,
-      blockSeconds: 900,
+      blockSeconds: 900
     });
     if (!guardRes.ok) {
-      return new Response(JSON.stringify({ error: guardRes.error }), {
+      return new Response(JSON.stringify({
+        error: guardRes.error
+      }), {
         status: guardRes.status,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        }
       });
     }
     const password = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b)=>b.toString(16).padStart(2, "0")).join("");

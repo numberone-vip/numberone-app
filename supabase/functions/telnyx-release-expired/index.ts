@@ -18,11 +18,11 @@ Deno.serve(async (req)=>{
     error: "Service is not configured"
   }, 503);
   const admin = createClient(supabaseUrl, serviceKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    });
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
   const { data: valid } = await admin.rpc("service_verify_telnyx_renewal_cron_secret", {
     p_secret: req.headers.get("x-cron-secret") ?? ""
   });

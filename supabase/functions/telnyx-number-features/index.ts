@@ -92,11 +92,11 @@ Deno.serve(async (req)=>{
   }
   // 2) Ownership and status (service role, after the caller is authenticated)
   const admin = createClient(supabaseUrl, serviceKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    });
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false
+    }
+  });
   const { data: num, error: numErr } = await admin.from("telnyx_numbers").select("id, user_id, status, telnyx_number_id").eq("id", numberId).maybeSingle();
   if (numErr) return json(502, {
     error: "number_lookup_failed"
@@ -169,7 +169,7 @@ Deno.serve(async (req)=>{
       value,
       updated_at: new Date().toISOString()
     }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000)
   });
   if (!saved.ok) {
     // Telnyx already changed; the record is behind. Report it so the state can be corrected, never hide it.

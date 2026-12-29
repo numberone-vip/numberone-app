@@ -104,12 +104,12 @@ Deno.serve(async (req)=>{
     try {
       const rawPub = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
       if (rawPub) publishableKey = JSON.parse(rawPub)?.default ?? publishableKey;
-    } catch {}
+    } catch  {}
     let secretMap = null;
     try {
       const rawSec = Deno.env.get("SUPABASE_SECRET_KEYS");
       if (rawSec) secretMap = JSON.parse(rawSec);
-    } catch {}
+    } catch  {}
     const serviceKey = secretMap?.default ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const userClient = createClient(url, publishableKey, {
       global: {
@@ -178,7 +178,7 @@ Deno.serve(async (req)=>{
     });
     const network = String(req1.network ?? "");
     const curr = String(req1.currency ?? "").trim().toUpperCase();
-    if ((curr && curr !== "USDT") || !SUPPORTED_NETWORKS.includes(network) || req1.payment_method !== "USDT_" + network) {
+    if (curr && curr !== "USDT" || !SUPPORTED_NETWORKS.includes(network) || req1.payment_method !== "USDT_" + network) {
       return reply({
         error: "unsupported_method"
       }, 400);

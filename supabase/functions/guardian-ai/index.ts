@@ -49,10 +49,9 @@ serve(async (req)=>{
           "Content-Type": "application/json",
           "x-goog-api-key": key
         },
-        body
-,
-    signal: AbortSignal.timeout(15000)
-});
+        body,
+        signal: AbortSignal.timeout(15000)
+      });
       const data = await res.json();
       if (res.ok) {
         const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || "No response";

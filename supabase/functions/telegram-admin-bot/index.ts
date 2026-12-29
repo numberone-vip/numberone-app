@@ -279,8 +279,7 @@ async function handleBalances(chatId) {
         method: "POST",
         body: new URLSearchParams({
           key: japKey,
-          action: "balance",
-          signal: AbortSignal.timeout(15000),
+          action: "balance"
         }),
         signal: AbortSignal.timeout(12000)
       });

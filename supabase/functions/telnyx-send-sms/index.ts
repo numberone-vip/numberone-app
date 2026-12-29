@@ -170,6 +170,35 @@ serve(async (req)=>{
         error: msg
       }, status);
     }
+    // History helpers: best effort. A history failure must never block sending or refunding.
+    try {
+      const { data: txn } = await admin.from("wallet_transactions").select("id").eq("reference_type", "telnyx_sms").eq("reference_id", attemptId).eq("transaction_type", "sms").maybeSingle();
+      const { error: histErr } = await admin.from("telnyx_outbound_messages").insert({
+        id: attemptId,
+        user_id: user.id,
+        from_number: from,
+        to_number: to,
+        message_text: text,
+        state: "pending",
+        charge_amount: cost,
+        wallet_txn_id: txn?.id ?? null
+      });
+      if (histErr) console.error("HISTORY_INSERT_FAILED", histErr.message);
+    } catch (e) {
+      console.error("HISTORY_INSERT_FAILED", e instanceof Error ? e.message : String(e));
+    }
+    const saveState = async (state, extra = {})=>{
+      try {
+        const { error: histErr } = await admin.from("telnyx_outbound_messages").update({
+          state,
+          ...extra,
+          updated_at: new Date().toISOString()
+        }).eq("id", attemptId);
+        if (histErr) console.error("HISTORY_UPDATE_FAILED", histErr.message);
+      } catch (e) {
+        console.error("HISTORY_UPDATE_FAILED", e instanceof Error ? e.message : String(e));
+      }
+    };
     // Refund helper: never fails silently. A failed refund is logged for manual reconciliation.
     const refund = async (reason)=>{
       const { error: refundErr } = await admin.rpc("wallet_post_entry", {
@@ -210,6 +239,9 @@ serve(async (req)=>{
       });
     } catch (netErr) {
       await refund("telnyx_network_error");
+      await saveState("uncertain", {
+        failure_detail: "telnyx_network_error"
+      });
       console.error("Telnyx network error", netErr instanceof Error ? netErr.message : String(netErr));
       return jsonResponse({
         error: "SMS provider unavailable, please try again"
@@ -218,12 +250,18 @@ serve(async (req)=>{
     const telnyxData = await telnyxRes.json().catch(()=>({}));
     if (!telnyxRes.ok) {
       await refund("telnyx_api_error");
+      await saveState("failed", {
+        failure_detail: `telnyx_api_error ${telnyxRes.status}`
+      });
       // Provider details stay in the server logs, not in the client response.
       console.error("Telnyx API error", telnyxRes.status, JSON.stringify(telnyxData));
       return jsonResponse({
         error: "SMS provider rejected the message"
       }, telnyxRes.status >= 400 && telnyxRes.status < 500 ? 400 : 502);
     }
+    await saveState("sent", {
+      telnyx_message_id: telnyxData?.data?.id ?? null
+    });
     return jsonResponse({
       ok: true,
       balance_after: newBalanceAfterDebit,

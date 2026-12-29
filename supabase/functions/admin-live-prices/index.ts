@@ -65,7 +65,7 @@ async function authorize(req) {
       body: JSON.stringify({
         p_token: cronToken
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(15000)
     });
     return r.ok && await r.json() === true ? "cron" : null;
   }
@@ -76,7 +76,7 @@ async function authorize(req) {
       apikey: ANON_KEY,
       Authorization: auth
     },
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000)
   });
   if (!me.ok) return null;
   const user = await me.json();
@@ -89,7 +89,7 @@ async function authorize(req) {
       "Content-Type": "application/json"
     },
     body: "{}",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000)
   });
   return r.ok && await r.json() === true ? user.id : null;
 }
@@ -102,7 +102,7 @@ async function serviceRpc(name, args = {}) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify(args),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000)
   });
   if (!r.ok) throw new Error(`${name} failed: ${r.status}`);
   return r.json();
@@ -201,7 +201,7 @@ async function saveSnapshot(rows) {
       Prefer: "resolution=merge-duplicates,return=minimal"
     },
     body: JSON.stringify(rows),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(15000)
   });
   return r.ok ? null : `cache save failed: ${r.status}`;
 }
