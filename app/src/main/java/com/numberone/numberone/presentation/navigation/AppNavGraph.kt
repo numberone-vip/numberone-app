@@ -139,28 +139,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
 
-    if (mfaPending) {
-        MfaChallengeDialog(
-            onVerified = {
-                mfaPending = false
-                scope.launch {
-                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
-                    if (user != null) {
-                        currentUser = user
-                        sessionPrefs.edit().putBoolean("has_session", true).apply()
-                        if (navController.currentDestination?.route == AppRoutes.LOGIN) {
-                            navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
-                        }
-                    }
-                }
-            },
-            onCancel = {
-                mfaPending = false
-                scope.launch { runCatching { AppContainer.userRepository.signOut() } }
-            }
-        )
-    }
-
     val appViewModel = remember { AppViewModel() }
     val engagementViewModel = remember { EngagementViewModel() }
     val loginViewModel = remember { LoginViewModel() }
@@ -181,15 +159,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         if (currentUser != null) PushTokenRegistrar.registerCurrent(navCtx)
     }
 
-    fun signOutToLogin() {
-        sessionPrefs.edit().putBoolean("has_session", false).apply()
-        appViewModel.signOut {
-            currentUser = null
-            isAdmin = false
-            navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
-        }
-    }
-
     val sessionExpired by SessionEvents.expired.collectAsState()
     LaunchedEffect(sessionExpired) {
         if (sessionExpired) {
@@ -197,6 +166,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             signOutToLogin()
         }
     }
+
+    MfaChallengeOverlay(mfaPending = mfaPending, onDismissOrVerified = { mfaPending = false }, scope = scope, navController = navController, sessionPrefs = sessionPrefs, onUserUpdated = { currentUser = it })
 
     NavHost(navController = navController, startDestination = if (hasSavedSession) AppRoutes.HOME else AppRoutes.LOGIN) {
         composable(AppRoutes.LOGIN) {
@@ -344,5 +315,48 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
     InboundCallHost()
+}
+}
+
+@Composable
+private fun MfaChallengeOverlay(
+    mfaPending: Boolean,
+    onDismissOrVerified: () -> Unit,
+    scope: kotlinx.coroutines.CoroutineScope,
+    navController: NavHostController,
+    sessionPrefs: android.content.SharedPreferences,
+    onUserUpdated: (UserProfile?) -> Unit,
+) {
+    var mfaPendingState = mfaPending
+    val mfaPending = mfaPendingState
+if (mfaPending) {
+    MfaChallengeDialog(
+        onVerified = {
+            onDismissOrVerified()
+            scope.launch {
+                val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                if (user != null) {
+                    currentUser = user
+                    sessionPrefs.edit().putBoolean("has_session", true).apply()
+                    if (navController.currentDestination?.route == AppRoutes.LOGIN) {
+                        navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                    }
+                }
+            }
+        },
+        onCancel = {
+            onDismissOrVerified()
+            scope.launch { runCatching { AppContainer.userRepository.signOut() } }
+        }
+    )
+}
+}
+
+fun signOutToLogin() {
+sessionPrefs.edit().putBoolean("has_session", false).apply()
+appViewModel.signOut {
+currentUser = null
+isAdmin = false
+navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
 }
 }
