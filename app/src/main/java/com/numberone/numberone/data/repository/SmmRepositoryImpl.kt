@@ -69,7 +69,7 @@ class SmmRepositoryImpl(
         ConflictForensicsEngine.guardDoubleAction("smm_create_order", "$serviceId:$link:$quantity", traceId = traceId)
         val createdOrder = gateway.createOrder(serviceId, link, quantity, requestId)
         ConflictForensicsEngine.markWriteCommitted("smm_orders")
-        return createdOrder
+        createdOrder
     }
 
     override fun newRequestId(): String = UUID.randomUUID().toString()
