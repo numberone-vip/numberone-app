@@ -1,5 +1,6 @@
 package com.numberone.numberone.data.remote.calls
 
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import com.numberone.numberone.data.remote.supabase.rpcRaw
 
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
@@ -82,6 +83,14 @@ object TelnyxClient {
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
             if (msg.contains("401", ignoreCase = true) || msg.contains("unauthorized", ignoreCase = true)) {
+                val traceId = ConflictForensicsEngine.newTraceId("telnyx")
+                ConflictForensicsEngine.recordApiResult(
+                    traceId = traceId,
+                    source = "TelnyxGateway",
+                    httpCode = 401,
+                    hasSessionToken = sb.auth.currentSessionOrNull() != null,
+                    detail = msg
+                )
                 sb.functions.invoke("telnyx-search-numbers", payload).body()
             } else {
                 throw e
