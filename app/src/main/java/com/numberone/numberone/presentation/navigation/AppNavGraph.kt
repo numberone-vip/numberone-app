@@ -101,15 +101,15 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     val needsCode = runCatching { SupabaseAuthDataSource().needsMfaChallenge() }.getOrDefault(true)
                     if (needsCode) {
                         mfaPending = true
-                        // continue to session/profile sync
-                    }
-                    mfaPending = false
-                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
-                    if (user != null) {
-                        currentUser = user
-                        sessionPrefs.edit().putBoolean("has_session", true).apply()
-                        if (navController.currentDestination?.route == AppRoutes.LOGIN) {
-                            navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                    } else {
+                        mfaPending = false
+                        val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                        if (user != null) {
+                            currentUser = user
+                            sessionPrefs.edit().putBoolean("has_session", true).apply()
+                            if (navController.currentDestination?.route == AppRoutes.LOGIN) {
+                                navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                            }
                         }
                     }
                 }
