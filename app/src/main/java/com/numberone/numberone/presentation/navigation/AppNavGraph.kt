@@ -332,7 +332,14 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             AddressGeneratorScreen(onBack = { navController.popBackStack() })
         }
         composable(AppRoutes.SMM) {
-            SmmScreen(onBack = { navController.popBackStack() })
+            SmmScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(AppRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
+            )
         }
         composable(AppRoutes.ADMIN) {
             if (isAdmin) {
