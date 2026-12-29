@@ -1,5 +1,6 @@
 package com.numberone.numberone.data.repository
 
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import android.os.SystemClock
 import com.numberone.numberone.core.error.AppException
 import com.numberone.numberone.core.error.ErrorMapper
@@ -64,7 +65,12 @@ class SmmRepositoryImpl(
         quantity: Int,
         requestId: String,
     ): Result<SmmOrder> = guard {
+        val traceId = ConflictForensicsEngine.newTraceId("smm")
+        if (!ConflictForensicsEngine.guardDoubleAction("smm_create_order", "$serviceId:$link:$quantity", traceId = traceId)) {
+            return Result.failure(IllegalStateException("طلب مكرر قيد المعالجة"))
+        }
         gateway.createOrder(serviceId, link, quantity, requestId)
+        ConflictForensicsEngine.markWriteCommitted("smm_orders")
     }
 
     override fun newRequestId(): String = UUID.randomUUID().toString()
