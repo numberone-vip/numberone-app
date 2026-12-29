@@ -742,3 +742,196 @@ private fun openLink(context: Context, uri: Uri) {
         Toast.makeText(context, tr("تعذر فتح الرابط. تأكد من تثبيت التطبيق."), Toast.LENGTH_SHORT).show()
     }
 }
+
+@androidx.compose.runtime.Composable
+fun PhoneAuthCard(
+    countryCode: String,
+    phoneNumber: String,
+    otpCode: String,
+    otpSent: Boolean,
+    cooldownSec: Int,
+    loading: Boolean,
+    errorMessage: String?,
+    onCountryCodeClick: () -> Unit,
+    onPhoneChange: (String) -> Unit,
+    onOtpChange: (String) -> Unit,
+    onSendOtp: () -> Unit,
+    onVerifyOtp: () -> Unit,
+    onEditPhone: () -> Unit,
+) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.runtime.LaunchedEffect(errorMessage) {
+        if (!errorMessage.isNullOrBlank()) {
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        }
+    }
+
+    androidx.compose.material3.Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            androidx.compose.material3.MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+        ),
+        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+    ) {
+        androidx.compose.animation.AnimatedContent(
+            targetState = otpSent,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240)) +
+                    androidx.compose.animation.slideInHorizontally { it / 3 }) togetherWith
+                    (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)) +
+                        androidx.compose.animation.slideOutHorizontally { -it / 3 })
+            },
+            label = "phone_auth_card_step",
+            modifier = androidx.compose.ui.Modifier.padding(18.dp)
+        ) { isOtp ->
+            if (!isOtp) {
+                androidx.compose.foundation.layout.Column(
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Surface(
+                            onClick = onCountryCodeClick,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                androidx.compose.material3.MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)
+                            ),
+                            modifier = androidx.compose.ui.Modifier.height(56.dp)
+                        ) {
+                            androidx.compose.foundation.layout.Row(
+                                modifier = androidx.compose.ui.Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)
+                            ) {
+                                androidx.compose.material3.Text(countryCode, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                androidx.compose.material3.Icon(
+                                    androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null
+                                )
+                            }
+                        }
+                        androidx.compose.material3.OutlinedTextField(
+                            value = phoneNumber,
+                            onValueChange = onPhoneChange,
+                            singleLine = true,
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                            label = { androidx.compose.material3.Text(tr("رقم الهاتف", "Phone number")) },
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Phone
+                            ),
+                            modifier = androidx.compose.ui.Modifier.weight(1f)
+                        )
+                    }
+                    if (!errorMessage.isNullOrBlank()) {
+                        androidx.compose.material3.Text(
+                            text = errorMessage,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    com.numberone.numberone.core.components.RoyalButton(
+                        text = if (loading) tr("جاري الإرسال...", "Sending...") else tr("إرسال رمز التحقق", "Send OTP"),
+                        onClick = onSendOtp,
+                        enabled = !loading && phoneNumber.length >= 7,
+                        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                androidx.compose.foundation.layout.Column(
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Text(
+                            text = "$countryCode $phoneNumber",
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                        androidx.compose.material3.TextButton(onClick = onEditPhone) {
+                            androidx.compose.material3.Text(tr("تغيير", "Change"))
+                        }
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = otpCode,
+                        onValueChange = { v ->
+                            val clean = v.filter(Char::isDigit).take(6)
+                            onOtpChange(clean)
+                            if (clean.length == 6) onVerifyOtp()
+                        },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword
+                        ),
+                        decorationBox = {
+                            androidx.compose.foundation.layout.Row(
+                                modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp, androidx.compose.ui.Alignment.CenterHorizontally)
+                            ) {
+                                repeat(6) { idx ->
+                                    val ch = otpCode.getOrNull(idx)?.toString().orEmpty()
+                                    val active = otpCode.length == idx
+                                    val border by androidx.compose.animation.animateColorAsState(
+                                        targetValue = if (active) {
+                                            androidx.compose.material3.MaterialTheme.colorScheme.primary
+                                        } else {
+                                            androidx.compose.material3.MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                        },
+                                        label = "otp_cell_border"
+                                    )
+                                    androidx.compose.foundation.layout.Box(
+                                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                                        modifier = androidx.compose.ui.Modifier
+                                            .size(width = 44.dp, height = 52.dp)
+                                            .background(
+                                                androidx.compose.material3.MaterialTheme.colorScheme.surface,
+                                                androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                            )
+                                            .border(
+                                                if (active) 2.dp else 1.dp,
+                                                border,
+                                                androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                                            )
+                                    ) {
+                                        androidx.compose.material3.Text(
+                                            text = ch,
+                                            style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    )
+                    com.numberone.numberone.core.components.RoyalButton(
+                        text = if (loading) tr("جاري التحقق...", "Verifying...") else tr("تأكيد الدخول", "Verify & Sign In"),
+                        onClick = onVerifyOtp,
+                        enabled = !loading && otpCode.length == 6,
+                        modifier = androidx.compose.ui.Modifier.fillMaxWidth()
+                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                        contentAlignment = androidx.compose.ui.Alignment.Center
+                    ) {
+                        if (cooldownSec > 0) {
+                            androidx.compose.material3.Text(
+                                text = tr("إعادة الإرسال خلال ${cooldownSec}ث", "Resend in ${cooldownSec}s"),
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                            )
+                        } else {
+                            androidx.compose.material3.TextButton(onClick = onSendOtp) {
+                                androidx.compose.material3.Text(tr("إعادة إرسال الرمز", "Resend code"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

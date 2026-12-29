@@ -16,7 +16,15 @@ import kotlinx.coroutines.launch
 
 private val EMAIL_REGEX = Regex("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")
 
+enum class AuthMethod { EMAIL, PHONE }
+
 data class LoginUiState(
+    val authMethod: AuthMethod = AuthMethod.EMAIL,
+    val phoneCountryCode: String = "+49",
+    val phoneNumber: String = "",
+    val otpCode: String = "",
+    val otpSent: Boolean = false,
+    val otpCooldownSec: Int = 0,
     val email: String = "", val password: String = "", val confirmPassword: String = "",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false, val isLoginSuccessful: Boolean = false,
@@ -42,6 +50,49 @@ class LoginViewModel(
     fun togglePasswordVisibility() { uiState = uiState.copy(isPasswordVisible = !uiState.isPasswordVisible) }
     /** Clears the one-shot success flag and drops the typed password from memory. */
     fun resetLoginSuccess() { uiState = uiState.copy(isLoginSuccessful = false, password = "") }
+
+    fun onAuthMethodChange(method: AuthMethod) {
+        uiState = uiState.copy(authMethod = method, errorMessage = null, notice = null)
+    }
+
+    fun onPhoneCountryCodeChange(code: String) {
+        uiState = uiState.copy(phoneCountryCode = code, errorMessage = null, notice = null)
+    }
+
+    fun onPhoneNumberChange(raw: String) {
+        val cleaned = raw.filter(Char::isDigit).take(15)
+        uiState = uiState.copy(phoneNumber = cleaned, errorMessage = null, notice = null)
+    }
+
+    fun onOtpCodeChange(raw: String) {
+        val cleaned = raw.filter(Char::isDigit).take(6)
+        uiState = uiState.copy(otpCode = cleaned, errorMessage = null, notice = null)
+    }
+
+    fun editPhoneNumber() {
+        uiState = uiState.copy(otpSent = false, otpCode = "", errorMessage = null)
+    }
+
+    fun tickOtpCooldown() {
+        if (uiState.otpCooldownSec > 0) {
+            uiState = uiState.copy(otpCooldownSec = uiState.otpCooldownSec - 1)
+        }
+    }
+
+    fun markOtpSent(cooldownSec: Int = 60) {
+        uiState = uiState.copy(
+            isLoading = false,
+            otpSent = true,
+            otpCooldownSec = cooldownSec,
+            errorMessage = null,
+            notice = tr("تم إرسال رمز التحقق", "Verification code sent")
+        )
+    }
+
+    fun completePhoneLoginSuccess() {
+        onSignedIn()
+        uiState = uiState.copy(isLoading = false, isLoginSuccessful = true, errorMessage = null)
+    }
     fun consumeRegistered() { uiState = uiState.copy(isRegistered = false) }
     fun showError(message: String) { uiState = uiState.copy(errorMessage = message, notice = null) }
     fun showNotice(message: String) { uiState = uiState.copy(notice = message, errorMessage = null) }
