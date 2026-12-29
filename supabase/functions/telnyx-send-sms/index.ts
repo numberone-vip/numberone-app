@@ -267,7 +267,8 @@ serve(async (req)=>{
       }, telnyxRes.status >= 400 && telnyxRes.status < 500 ? 400 : 502);
     }
     await saveState("sent", {
-      telnyx_message_id: telnyxData?.data?.id ?? null
+      telnyx_message_id: telnyxData?.data?.id ?? null,
+      provider_cost: telnyxData?.data?.cost ?? null
     });
     return jsonResponse({
       ok: true,
