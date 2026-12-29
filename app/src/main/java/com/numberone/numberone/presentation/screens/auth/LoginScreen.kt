@@ -68,6 +68,14 @@ fun LoginScreen(
     onOpenSupportChat: (() -> Unit)? = null
 ) {
     val state = viewModel.uiState
+
+    androidx.compose.runtime.LaunchedEffect(state.otpCooldownSec) {
+        if (state.otpCooldownSec > 0) {
+            kotlinx.coroutines.delay(1000L)
+            viewModel.tickOtpCooldown()
+        }
+    }
+
     val palette = authPalette()
     val scope = rememberCoroutineScope()
     val prefs = AppContainer.appPreferences
@@ -237,6 +245,48 @@ fun LoginScreen(
 
                 state.notice?.let { AuthNotice(palette, it, isError = false) }
 
+                androidx.compose.foundation.layout.Row(
+                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.material3.FilterChip(
+                        selected = state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.EMAIL,
+                        onClick = { viewModel.onAuthMethodChange(com.numberone.numberone.presentation.viewmodel.AuthMethod.EMAIL) },
+                        label = { androidx.compose.material3.Text(tr("البريد", "Email")) },
+                        modifier = androidx.compose.ui.Modifier.weight(1f)
+                    )
+                    androidx.compose.material3.FilterChip(
+                        selected = state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE,
+                        onClick = { viewModel.onAuthMethodChange(com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE) },
+                        label = { androidx.compose.material3.Text(tr("رقم الهاتف", "Phone")) },
+                        modifier = androidx.compose.ui.Modifier.weight(1f)
+                    )
+                }
+                if (state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE) {
+                    PhoneAuthCard(
+                        countryCode = state.phoneCountryCode,
+                        phoneNumber = state.phoneNumber,
+                        otpCode = state.otpCode,
+                        otpSent = state.otpSent,
+                        cooldownSec = state.otpCooldownSec,
+                        loading = state.isLoading,
+                        errorMessage = state.errorMessage,
+                        onCountryCodeClick = {
+                            val next = if (state.phoneCountryCode == "+49") "+963" else "+49"
+                            viewModel.onPhoneCountryCodeChange(next)
+                        },
+                        onPhoneChange = viewModel::onPhoneNumberChange,
+                        onOtpChange = viewModel::onOtpCodeChange,
+                        onSendOtp = {
+                            viewModel.showNotice(tr("اربط إرسال OTP بالخادم أولاً", "Connect OTP sender first"))
+                            viewModel.markOtpSent()
+                        },
+                        onVerifyOtp = {
+                            viewModel.showError(tr("اربط التحقق من OTP بالخادم أولاً", "Connect OTP verifier first"))
+                        },
+                        onEditPhone = viewModel::editPhoneNumber,
+                    )
+                } else {
                 AuthTextField(
                     palette = palette,
                     label = tr("البريد الإلكتروني"),
@@ -340,6 +390,7 @@ fun LoginScreen(
                             }
                         )
                     }
+                }
                 }
 
                 Row(
