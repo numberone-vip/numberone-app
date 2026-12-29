@@ -1,5 +1,6 @@
 package com.numberone.numberone.presentation.smm
 
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -337,7 +338,19 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit, onSessio
                             lowerError.contains("jwt") ||
                             lowerError.contains("unauthorized")
                         if (isAuthExpired) {
+                            val traceId = ConflictForensicsEngine.newTraceId("smm_ui")
+                            ConflictForensicsEngine.recordApiResult(
+                                traceId = traceId,
+                                source = "SmmScreen.NewOrder",
+                                httpCode = 401,
+                                hasSessionToken = false,
+                                detail = errorMessage
+                            )
                             onSessionExpired?.invoke()
+                            scope.launch {
+                                delay(2600L)
+                                ConflictForensicsEngine.verify401Recovery(2500L)
+                            }
                         }
                         message = when {
                             isAuthExpired -> "انتهت جلستك، سجّل دخول من جديد"
