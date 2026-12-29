@@ -122,7 +122,8 @@ private fun statusText(s: String) = when (s) {
 
 /** Main SMM Screen */
 @Composable
-fun SmmScreen(onBack: () -> Unit) {
+fun SmmScreen(onBack: () -> Unit,
+    onSessionExpired: (() -> Unit)? = null) {
     val repository = remember { SmmRepositoryImpl(SmmDataSource()) }
     var tab by remember { mutableIntStateOf(0) }
 
@@ -330,7 +331,16 @@ private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
                                         }
 
 
-                                                                                message = when {
+                                                                                val isAuthExpired = lowerError.contains("401") ||
+                            lowerError.contains("sign in required") ||
+                            lowerError.contains("session") ||
+                            lowerError.contains("jwt") ||
+                            lowerError.contains("unauthorized")
+                        if (isAuthExpired) {
+                            onSessionExpired?.invoke()
+                        }
+                        message = when {
+                            isAuthExpired -> "انتهت جلستك، سجّل دخول من جديد"
                                                                                     lowerError.contains("order_under_review") || lowerError.contains("under_review") ->
                                                                                         "الطلب قيد المراجعة، لا تعد إرساله."
                                                                                     errorMessage.contains("insufficient_balance") ->
