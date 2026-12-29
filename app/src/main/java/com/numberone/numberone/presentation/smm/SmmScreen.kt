@@ -135,7 +135,7 @@ fun SmmScreen(onBack: () -> Unit,
                     Tab(tab == 0, onClick = { tab = 0 }, text = { Text("طلب جديد") })
                     Tab(tab == 1, onClick = { tab = 1 }, text = { Text("طلباتي") })
                 }
-                if (tab == 0) NewOrder(repository, onDone = { tab = 1 })
+                if (tab == 0) NewOrder(repository, onDone = { tab = 1 }, onSessionExpired = onSessionExpired)
                 else History(repository)
             }
         }
@@ -144,7 +144,7 @@ fun SmmScreen(onBack: () -> Unit,
 
 /** New Order Screen */
 @Composable
-private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit) {
+private fun NewOrder(repository: SmmRepositoryImpl, onDone: () -> Unit, onSessionExpired: (() -> Unit)? = null) {
     var platform by remember { mutableStateOf("telegram") }
     var services by remember { mutableStateOf<List<SmmService>?>(null) }
     var selected by remember { mutableStateOf<SmmService?>(null) }
