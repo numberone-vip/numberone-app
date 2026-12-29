@@ -113,6 +113,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         }
                     }
                 }
+                is SessionStatus.Initializing -> Unit
+                is SessionStatus.RefreshFailure -> Unit
                 is SessionStatus.NotAuthenticated -> {
                 // Give deep-link OAuth session import a brief moment to settle before forcing LOGIN
                 kotlinx.coroutines.delay(400L)
@@ -343,4 +345,4 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
     InboundCallHost()
 }
-
+}
