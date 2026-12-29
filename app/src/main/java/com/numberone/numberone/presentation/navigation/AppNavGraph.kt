@@ -101,7 +101,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     val needsCode = runCatching { SupabaseAuthDataSource().needsMfaChallenge() }.getOrDefault(true)
                     if (needsCode) {
                         mfaPending = true
-                        return@collect
+                        // continue to session/profile sync
                     }
                     mfaPending = false
                     val user = AppContainer.userRepository.getCurrentUser().getOrNull()
