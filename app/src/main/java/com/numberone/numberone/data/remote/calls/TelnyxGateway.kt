@@ -1,6 +1,6 @@
 package com.numberone.numberone.data.remote.calls
 
-import io.github.jan.supabase.gotrue.auth
+import io.github.jan.supabase.auth.auth
 import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import com.numberone.numberone.data.remote.supabase.rpcRaw
 
@@ -89,7 +89,7 @@ object TelnyxClient {
                     traceId = traceId,
                     source = "TelnyxGateway",
                     httpCode = 401,
-                    hasSessionToken = runCatching { sb.auth.currentSessionOrNull() != null }.getOrDefault(false),
+                    hasSessionToken = runCatching { SupabaseClientProvider.client.auth.currentSessionOrNull() != null }.getOrDefault(false),
                     detail = msg
                 )
                 sb.functions.invoke("telnyx-search-numbers", payload).body()
