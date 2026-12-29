@@ -346,4 +346,3 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
     InboundCallHost()
 }
-}
