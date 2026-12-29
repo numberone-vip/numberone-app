@@ -114,19 +114,25 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     }
                 }
                 is SessionStatus.NotAuthenticated -> {
-                    if (hasSavedSession) {
-                        runCatching { SupabaseClientProvider.client.auth.refreshCurrentSession() }
-                    }
-                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
-                    if (user != null) {
-                        currentUser = user
-                        sessionPrefs.edit().putBoolean("has_session", true).apply()
-                    } else if (hasSavedSession) {
-                        sessionPrefs.edit().putBoolean("has_session", false).apply()
+                // Give deep-link OAuth session import a brief moment to settle before forcing LOGIN
+                kotlinx.coroutines.delay(400L)
+                val currentStatus = SupabaseClientProvider.client.auth.sessionStatus.value
+                if (currentStatus is SessionStatus.Authenticated) return@collect
+
+                val hadSaved = sessionPrefs.getBoolean("has_session", false)
+                if (hadSaved) {
+                    runCatching { SupabaseClientProvider.client.auth.refreshCurrentSession() }
+                }
+                val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                if (user != null) {
+                    currentUser = user
+                    sessionPrefs.edit().putBoolean("has_session", true).apply()
+                } else {
+                    sessionPrefs.edit().putBoolean("has_session", false).apply()
+                    if (navController.currentDestination?.route != AppRoutes.LOGIN) {
                         navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
                     }
                 }
-                else -> Unit
             }
         }
     }
