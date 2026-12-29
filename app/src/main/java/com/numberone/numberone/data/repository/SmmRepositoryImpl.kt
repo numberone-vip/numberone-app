@@ -66,9 +66,7 @@ class SmmRepositoryImpl(
         requestId: String,
     ): Result<SmmOrder> = guard {
         val traceId = ConflictForensicsEngine.newTraceId("smm")
-        if (!ConflictForensicsEngine.guardDoubleAction("smm_create_order", "$serviceId:$link:$quantity", traceId = traceId)) {
-            return Result.failure(IllegalStateException("طلب مكرر قيد المعالجة"))
-        }
+        ConflictForensicsEngine.guardDoubleAction("smm_create_order", "$serviceId:$link:$quantity", traceId = traceId)
         gateway.createOrder(serviceId, link, quantity, requestId)
         ConflictForensicsEngine.markWriteCommitted("smm_orders")
     }
