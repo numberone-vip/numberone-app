@@ -139,31 +139,27 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
 
-    @Composable
-    fun RenderMfaDialog() {
-        if (mfaPending) {
-            MfaChallengeDialog(
-                onVerified = {
-                    mfaPending = false
-                    scope.launch {
-                        val user = AppContainer.userRepository.getCurrentUser().getOrNull()
-                        if (user != null) {
-                            currentUser = user
-                            sessionPrefs.edit().putBoolean("has_session", true).apply()
-                            if (navController.currentDestination?.route == AppRoutes.LOGIN) {
-                                navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
-                            }
+    if (mfaPending) {
+        MfaChallengeDialog(
+            onVerified = {
+                mfaPending = false
+                scope.launch {
+                    val user = AppContainer.userRepository.getCurrentUser().getOrNull()
+                    if (user != null) {
+                        currentUser = user
+                        sessionPrefs.edit().putBoolean("has_session", true).apply()
+                        if (navController.currentDestination?.route == AppRoutes.LOGIN) {
+                            navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                         }
                     }
-                },
-                onCancel = {
-                    mfaPending = false
-                    scope.launch { runCatching { AppContainer.userRepository.signOut() } }
                 }
-            )
-        }
+            },
+            onCancel = {
+                mfaPending = false
+                scope.launch { runCatching { AppContainer.userRepository.signOut() } }
+            }
+        )
     }
-    RenderMfaDialog()
 
     val appViewModel = remember { AppViewModel() }
     val engagementViewModel = remember { EngagementViewModel() }
