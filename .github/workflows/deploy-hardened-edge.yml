@@ -21,6 +21,7 @@ on:
       - "supabase/functions/telnyx-number-features/**"
       - "supabase/functions/telnyx-release-expired/**"
       - "supabase/functions/telnyx-send-sms/**"
+      - "supabase/functions/telnyx-webhook/**"
       - ".github/workflows/deploy-hardened-edge.yml"
 
 jobs:
@@ -47,7 +48,7 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          for fn in admin-live-prices proxy-seller-service shamcash-payout-worker usdt-exchange verify-binance-deposit verify-usdt-deposit admin-set-user-password cleanup-receipts proxy-seller-late-scan bitcall-pbx-events bitcall-sip-session five-sim-push telnyx-auto-renew telnyx-number-features telnyx-release-expired telnyx-send-sms; do
+          for fn in admin-live-prices proxy-seller-service shamcash-payout-worker usdt-exchange verify-binance-deposit verify-usdt-deposit admin-set-user-password cleanup-receipts proxy-seller-late-scan bitcall-pbx-events bitcall-sip-session five-sim-push telnyx-auto-renew telnyx-number-features telnyx-release-expired telnyx-send-sms telnyx-webhook; do
             echo "Deploying $fn..."
             supabase functions deploy "$fn" --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}" --yes
           done

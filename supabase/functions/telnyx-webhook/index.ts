@@ -384,17 +384,23 @@ Deno.serve(async (req)=>{
     event_type: eventType,
     payload: obj
   }, "return=minimal");
-  if (ins.status === 409) {
-    const prev = await db("GET", `telnyx_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&select=processed`);
-    // An event is a duplicate only when it was fully processed. An unprocessed event (for example a
-    // call.hangup whose charge failed earlier) is retried; the charge RPC is idempotent per call id.
-    if (prev.data?.[0]?.processed) return json(200, {
-      received: true,
-      duplicate: true
-    });
-  } else if (!ins.ok) {
+  if (ins.status !== 409 && !ins.ok) {
     return json(500, {
       error: "event_persistence_failed"
+    });
+  }
+  // Atomic claim: only one worker processes each event.
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const claim = await db(
+    "PATCH",
+    `telnyx_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&processed=eq.false&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(fiveMinAgo)})`,
+    { claimed_at: new Date().toISOString(), claimed_by: "telnyx-webhook" },
+    { "Prefer": "return=representation" }
+  );
+  if (!Array.isArray(claim.data) || claim.data.length === 0) {
+    return json(200, {
+      ok: true,
+      duplicate: true
     });
   }
   let push = null;
