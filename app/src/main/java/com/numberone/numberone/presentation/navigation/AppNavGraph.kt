@@ -138,6 +138,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             }
         }
     }
+    }
 
     if (mfaPending) {
         MfaChallengeDialog(
