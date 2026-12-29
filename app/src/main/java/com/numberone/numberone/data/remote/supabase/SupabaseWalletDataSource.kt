@@ -160,6 +160,7 @@ class SupabaseWalletDataSource : WalletDataSource {
         val networkWarning: String? = null,
         val shamAccount: String? = null,
         val shamName: String? = null,
+        @SerialName("syp_usd_rate") val sypUsdRate: Double? = null,
         val loadError: String? = null
     )
 
@@ -171,7 +172,8 @@ class SupabaseWalletDataSource : WalletDataSource {
             @SerialName("min_deposit") val minDeposit: Double? = null,
             @SerialName("network_warning") val networkWarning: String? = null,
             @SerialName("sham_cash_account") val shamCashAccount: String? = null,
-            @SerialName("sham_cash_name") val shamCashName: String? = null
+            @SerialName("sham_cash_name") val shamCashName: String? = null,
+            @SerialName("syp_usd_rate") val sypUsdRate: Double? = null
         )
         
         // Use get_payment_config RPC which returns all fields including network and min_deposit
@@ -185,7 +187,8 @@ class SupabaseWalletDataSource : WalletDataSource {
             minDeposit = config.minDeposit?.coerceAtLeast(0.0),
             networkWarning = config.networkWarning?.takeIf { it.isNotBlank() } ?: "الشبكة المتاحة للإيداع حالياً: BEP20 (BSC). أي شبكة أخرى ستؤدي لفقدان الأموال.",
             shamAccount = config.shamCashAccount?.trim()?.takeIf { it.isNotBlank() },
-            shamName = config.shamCashName?.trim()?.takeIf { it.isNotBlank() }
+            shamName = config.shamCashName?.trim()?.takeIf { it.isNotBlank() },
+            sypUsdRate = config.sypUsdRate
         )
     }.getOrElse { e ->
         AppLog.warn("Wallet", "deposit settings unavailable: ${e.javaClass.simpleName}", e)

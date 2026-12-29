@@ -162,9 +162,16 @@ internal fun ShamSection(
         )
         val isUsd = vm.shamMethod == "SHAM_CASH_USD"
         val paidUsd = vm.shamAmount.trim().toDoubleOrNull()
-        if (isUsd && paidUsd != null && paidUsd > DEPOSIT_FEE_USDT) {
+        val minDeposit = liveCfg?.minDeposit?.takeIf { it > 0 } ?: 5.0
+        val sypRate = liveCfg?.sypUsdRate?.takeIf { it > 0 } ?: 160.0
+        val minSyp = minDeposit * sypRate
+        val minUsdText = if (minDeposit % 1.0 == 0.0) minDeposit.toLong().toString() else minDeposit.toString()
+        val minSypText = if (minSyp % 1.0 == 0.0) minSyp.toLong().toString() else minSyp.toString()
+        val minDepositLabel = if (isUsd) "$minUsdText USD" else "ما يعادل $minUsdText USD ($minSypText ل.س)"
+        val belowMin = if (isUsd) paidUsd != null && paidUsd < minDeposit else paidUsd != null && paidUsd < minSyp
+        if (belowMin) {
             Text(
-                tr("سيُضاف لمحفظتك: المبلغ الذي تدفعه ناقص 0.10 USDT"),
+                tr("الحد الأدنى للإيداع هو ${minDepositLabel}. الرسوم 0.10 USDT."),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = NumberOneColors.GoldLight,
@@ -172,8 +179,7 @@ internal fun ShamSection(
             )
         }
         Text(
-            if (isUsd) tr("الحد الأدنى للدفع 5 USD. يُخصم رسم 0.10 USDT.")
-            else tr("الحد الأدنى يعادل 5 USDT حسب سعر الصرف اليوم. يُخصم رسم 0.10 USDT."),
+            tr("الحد الأدنى للإيداع هو ${minDepositLabel}. الرسوم 0.10 USDT."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.fillMaxWidth()
