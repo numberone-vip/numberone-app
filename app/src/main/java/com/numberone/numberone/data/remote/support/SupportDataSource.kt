@@ -1,5 +1,6 @@
 package com.numberone.numberone.data.remote.support
 
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 
 import io.github.jan.supabase.auth.auth
@@ -112,7 +113,15 @@ object SupportDataSource {
                 throw ce
             } catch (e2: Exception) {
                 if (e2.isAuthFailure()) {
-                    throw SupportSessionExpiredException("still unauthorized after refresh", e2)
+                    val traceId = ConflictForensicsEngine.newTraceId("support_auth")
+                        ConflictForensicsEngine.recordApiResult(
+                            traceId = traceId,
+                            source = "SupportDataSource.authed",
+                            httpCode = 401,
+                            hasSessionToken = client.auth.currentSessionOrNull() != null,
+                            detail = e2.message ?: "still unauthorized after refresh"
+                        )
+                        throw SupportSessionExpiredException("still unauthorized after refresh", e2)
                 }
                 throw e2
             }
