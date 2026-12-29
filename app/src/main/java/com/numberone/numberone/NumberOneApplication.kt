@@ -3,6 +3,7 @@ package com.numberone.numberone
 import android.app.Application
 import com.numberone.numberone.core.diagnostics.SelfHealingEngine
 import com.numberone.numberone.core.diagnostics.AppBlackBox
+import com.numberone.numberone.core.diagnostics.ConflictForensicsEngine
 import android.content.pm.ApplicationInfo
 import android.content.Intent
 import android.os.Process
@@ -39,6 +40,10 @@ class NumberOneApplication : Application() {
         }
         super.onCreate()
         AppBlackBox.init(this)
+        ConflictForensicsEngine.verifyR8Schemas(
+            "com.numberone.numberone.data.remote.supabase.SupabaseClientProvider",
+            "com.numberone.numberone.core.diagnostics.AppBlackBox"
+        )
         SelfHealingEngine.start(this)
         ErrorPresentation.showTechnicalDetails = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         AppLog.sink = { level, tag, message, t ->
