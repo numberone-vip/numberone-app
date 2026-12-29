@@ -1,10 +1,12 @@
 // deno-lint-ignore-file no-explicit-any
 // Shared helpers for the Bitcall business-service edge functions.
+// Auth per https://docs.bitcall.io/docs/authentication: two headers, x-key-id and x-api-secret.
+// Secrets live only in Supabase secrets and never reach the Android app.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 const BITCALL_BASE = Deno.env.get("BITCALL_API_BASE") ?? "https://api.bitcall.io";
 export const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-sync-secret",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS"
 };
 export function json(body, status = 200) {
@@ -16,7 +18,7 @@ export function json(body, status = 200) {
     }
   });
 }
-/** Bitcall answered with a definite refusal (4xx). */ export class BitcallDefiniteError extends Error {
+/** Bitcall answered with a definite refusal (4xx). Nothing was bought, so a refund is safe. */ export class BitcallDefiniteError extends Error {
   httpStatus;
   code;
   fields;
@@ -31,7 +33,7 @@ export function json(body, status = 200) {
     return `HTTP ${this.httpStatus} ${this.code}${f}: ${this.message}`;
   }
 }
-/** Timeout, network drop or 5xx: outcome unknown. */ export class BitcallUnknownOutcomeError extends Error {
+/** Timeout, network drop or 5xx: outcome unknown. Never resend, never refund blindly. */ export class BitcallUnknownOutcomeError extends Error {
 }
 export async function bitcallRequest(method, path, opts = {}) {
   const keyId = Deno.env.get("BITCALL_KEY_ID");
@@ -91,21 +93,50 @@ export function adminClient() {
     }
   });
 }
-/** Sends an admin alert (Telegram via log_service_error). Never throws. */ export async function alertAdmin(admin, title, detail, userId) {
-  try {
-    await admin.rpc("log_service_error", {
-      p_category: "BITCALL",
-      p_title: title,
-      p_detail: detail.slice(0, 900),
-      p_user_id: userId ?? null
-    });
-  } catch (e) {
-    console.error("alertAdmin failed", String(e?.message ?? e));
+export async function requireUser(req, admin) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data.user) return null;
+  return data.user.id;
+}
+export const num = (v)=>{
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+export function money(v) {
+  if (v && typeof v === "object" && "amount" in v) {
+    return {
+      amount: Number(v.amount),
+      currency: String(v.currency ?? "").toUpperCase()
+    };
   }
+  if (typeof v === "number") return {
+    amount: v,
+    currency: ""
+  };
+  return null;
+}
+export async function listAll(path, query, maxPages = 10) {
+  const out = [];
+  for(let page = 1; page <= maxPages; page++){
+    const items = await bitcallRequest("GET", path, {
+      query: {
+        ...query,
+        page,
+        pageSize: 200
+      }
+    });
+    const arr = Array.isArray(items) ? items : [];
+    out.push(...arr);
+    if (arr.length < 200) break;
+  }
+  return out;
 }
 /**
- * Refunds a Bitcall order through bitcall_refund_order (idempotent) and checks the result.
- * A failure is logged and alerted for manual review. Never throws. Returns true only when confirmed.
+ * Refunds a Bitcall order through bitcall_refund_order and checks the result.
+ * Any failure (RPC error, false result, exception) is written to app_error_logs for admin review.
+ * Never throws. Returns true only when the refund RPC confirmed it.
  */ export async function refundOrLog(admin, orderId, reason, service, userId) {
   let detail = "";
   try {
