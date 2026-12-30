@@ -53,4 +53,3 @@ object LoginAiHelperService {
             "تعذّر الاتصال، أعد المحاولة"
         }
     }
-}
