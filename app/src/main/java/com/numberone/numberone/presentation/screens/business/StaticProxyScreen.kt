@@ -188,9 +188,10 @@ fun StaticProxyScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Doub
 
                 buyError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 
-                if (catalog!!.active.isNotEmpty()) {
+                val activeOrders = catalog?.active.orEmpty()
+                if (activeOrders.isNotEmpty()) {
                     SectionTitle(tr("بروكسياتي النشطة"))
-                    catalog!!.active.forEach { order ->
+                    activeOrders.forEach { order ->
                         ActiveProxyCard(
                             order = order,
                             flag = countries.firstOrNull { it.code == order.countryCode }?.flag.orEmpty(),
@@ -525,10 +526,11 @@ private fun ActiveProxyCard(order: ProxyOrder, flag: String, onCopy: (String, St
                     style = MaterialTheme.typography.labelMedium
                 )
             }
-            if (checkResult != null) {
+            val checkText = checkResult
+            if (checkText != null) {
                 Text(
-                    checkResult!!,
-                    color = if (checkResult!!.contains("شغّال")) Color(0xFF4ADE80) else Color(0xFFF87171),
+                    checkText,
+                    color = if (checkText.contains("شغّال")) Color(0xFF4ADE80) else Color(0xFFF87171),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold
                 )
