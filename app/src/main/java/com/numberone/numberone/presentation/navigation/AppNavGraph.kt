@@ -141,6 +141,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
     }
 
+    var isAdmin by remember { mutableStateOf(false) }
+
     if (mfaPending) {
         MfaChallengeDialog(
             onVerified = {
@@ -156,7 +158,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     }
                 }
             },
-    var isAdmin by remember { mutableStateOf(false) }
             onCancel = {
                 mfaPending = false
                 ConflictForensicsEngine.markSignOutTriggered("MfaChallengeDialog.onCancel")
