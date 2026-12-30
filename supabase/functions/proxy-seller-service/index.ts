@@ -309,6 +309,7 @@ Deno.serve(async (req)=>{
     });
   }
   // ---------------------------------------------------------------- buy
+  if (body.action === "buy" && userData.user.is_anonymous === true) return fail("guest_not_allowed", "Guest accounts cannot buy proxies", 403);
   if (body.action === "buy") {
     const proxyType = body.proxy_type;
     const periodDays = Number(body.period_days);

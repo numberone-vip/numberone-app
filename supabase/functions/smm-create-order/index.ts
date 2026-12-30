@@ -66,6 +66,7 @@ serve(async (req)=>{
   const { data: userData, error: userErr } = await userClient.auth.getUser();
   if (userErr || !userData?.user?.id) return fail("order_rejected", "Sign in required", 401);
   const userId = userData.user.id;
+  if (userData.user.is_anonymous === true) return fail("guest_not_allowed", "Guest accounts cannot place orders", 403);
   // 2. Input validation
   const body = await req.json().catch(()=>null);
   if (!body || typeof body !== "object") {
