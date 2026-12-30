@@ -95,6 +95,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     var mfaPending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    var isGuestMode by remember { mutableStateOf(false) }
+    var showGuestAuthDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         SupabaseClientProvider.client.auth.sessionStatus.collect { status ->
             when (status) {
@@ -132,6 +134,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 if (user != null) {
                     currentUser = user
                     sessionPrefs.edit().putBoolean("has_session", true).apply()
+                    isGuestMode = false
                 } else {
                     sessionPrefs.edit().putBoolean("has_session", false).apply()
                     isGuestMode = true
@@ -145,8 +148,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
 
     var isAdmin by remember { mutableStateOf(false) }
-    var isGuestMode by remember { mutableStateOf(false) }
-    var showGuestAuthDialog by remember { mutableStateOf(false) }
 
     if (mfaPending) {
         MfaChallengeDialog(
