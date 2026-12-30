@@ -218,7 +218,13 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                     }
                 },
-                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) }
+                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
+                onContinueAsGuest = {
+                    sessionPrefs.edit().putBoolean("has_session", false).apply()
+                    currentUser = null
+                    isAdmin = false
+                    navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                }
             )
         }
         composable(AppRoutes.CREATE_ACCOUNT) {
