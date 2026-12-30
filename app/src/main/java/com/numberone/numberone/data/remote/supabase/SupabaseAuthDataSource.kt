@@ -34,18 +34,26 @@ data class TotpEnrollment(val factorId: String, val uri: String, val secret: Str
 class SupabaseAuthDataSource {
     private val supabase = SupabaseClientProvider.client
 
-    suspend fun signIn(email: String, password: String): UserProfile {
-        supabase.auth.signInWith(Email) { this.email = email.trim().lowercase(java.util.Locale.ROOT); this.password = password }
+    suspend fun signIn(email: String, password: String, captchaToken: String? = null): UserProfile {
+        supabase.auth.signInWith(Email) {
+            this.email = email.trim().lowercase(java.util.Locale.ROOT)
+            this.password = password
+            if (captchaToken != null) this.captchaToken = captchaToken
+        }
         return currentProfile() ?: throw IllegalStateException(tr("تعذر إنشاء جلسة المستخدم"))
     }
 
-    suspend fun signUp(email: String, password: String) {
+    suspend fun signUp(email: String, password: String, captchaToken: String? = null) {
         require(password.length >= 6) { tr("كلمة المرور يجب ألا تقل عن 6 أحرف") }
         if (isEmailAvailable(email) == false) {
             throw UserFacingException(tr("هذا البريد الإلكتروني مسجل مسبقاً. سجّل الدخول أو استخدم بريداً آخر."))
         }
         // When the server hides duplicates, Supabase's own "already registered"error is mapped by ErrorMapper.
-        supabase.auth.signUpWith(Email) { this.email = email.trim().lowercase(java.util.Locale.ROOT); this.password = password }
+        supabase.auth.signUpWith(Email) {
+            this.email = email.trim().lowercase(java.util.Locale.ROOT)
+            this.password = password
+            if (captchaToken != null) this.captchaToken = captchaToken
+        }
     }
 
     /**
@@ -68,6 +76,10 @@ class SupabaseAuthDataSource {
 
     /** UI hint only; the server re-checks is_admin() inside every admin RPC. */
     suspend fun isAdmin(): Boolean = supabase.postgrest.rpcDecode<Boolean>("is_admin")
+    suspend fun signInAnonymously(captchaToken: String? = null) {
+        supabase.auth.signInAnonymously(captchaToken = captchaToken)
+    }
+
     suspend fun signInWithGoogle() {
         supabase.auth.signInWith(Google, redirectUrl = "numberone://login-callback")
     }
