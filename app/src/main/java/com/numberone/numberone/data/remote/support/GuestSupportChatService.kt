@@ -67,3 +67,4 @@ object GuestSupportChatService {
         if (code !in 200..299) throw Exception(if (code == 429) "تواصل مع الدعم لاحقاً" else "تعذّر الاتصال بالدعم")
         JSONObject(body)
     }
+}
