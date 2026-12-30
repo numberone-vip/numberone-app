@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.numberone.numberone.presentation.components.GuestAuthRequiredDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,6 +109,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         if (user != null) {
                             currentUser = user
                             sessionPrefs.edit().putBoolean("has_session", true).apply()
+                    isGuestMode = false
                             if (navController.currentDestination?.route == AppRoutes.LOGIN) {
                                 navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                             }
@@ -132,6 +134,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     sessionPrefs.edit().putBoolean("has_session", true).apply()
                 } else {
                     sessionPrefs.edit().putBoolean("has_session", false).apply()
+                    isGuestMode = true
                     if (navController.currentDestination?.route != AppRoutes.LOGIN) {
                         navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
                     }
@@ -142,6 +145,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     }
 
     var isAdmin by remember { mutableStateOf(false) }
+    var isGuestMode by remember { mutableStateOf(false) }
+    var showGuestAuthDialog by remember { mutableStateOf(false) }
 
     if (mfaPending) {
         MfaChallengeDialog(
@@ -204,6 +209,19 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             SessionEvents.acknowledge()
             signOutToLogin()
         }
+    }
+
+    if (showGuestAuthDialog) {
+        GuestAuthRequiredDialog(
+            onDismiss = { showGuestAuthDialog = false },
+            onLoginClick = {
+                showGuestAuthDialog = false
+                isGuestMode = false
+                navController.navigate(AppRoutes.LOGIN) {
+                    popUpTo(AppRoutes.HOME) { inclusive = false }
+                }
+            }
+        )
     }
 
     NavHost(navController = navController, startDestination = if (hasSavedSession) AppRoutes.HOME else AppRoutes.LOGIN) {
