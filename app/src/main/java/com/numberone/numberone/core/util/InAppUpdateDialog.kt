@@ -112,7 +112,7 @@ fun InAppUpdateDialog() {
                     if (downloading) {
                         LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth())
                         Text("جارٍ تنزيل التحديث: $progress% (يرجى عدم إغلاق النافذة)")
-                    } else if (apkFile != null && isValidApkFile(apkFile!!)) {
+                    } else if (apkFile?.let(::isValidApkFile) == true) {
                         Text("اكتمل تنزيل التحديث وجاهز للتثبيت الآن.")
                     }
                     errorMsg?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -171,7 +171,7 @@ fun InAppUpdateDialog() {
                 ) {
                     Text(when {
                         downloading -> "جارٍ التنزيل..."
-                        apkFile != null && isValidApkFile(apkFile!!) -> "تثبيت التحديث"
+                        apkFile?.let(::isValidApkFile) == true -> "تثبيت التحديث"
                         else -> "تنزيل التحديث"
                     })
                 }
