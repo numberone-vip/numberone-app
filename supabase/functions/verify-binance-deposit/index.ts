@@ -143,10 +143,7 @@ Deno.serve(async (req)=>{
       error: "unauthorized"
     }, 401);
     const userId = userData.user.id;
-    if (userData.user.is_anonymous === true) return reply({
-      error: "guest_not_allowed",
-      message: "هذه الخدمة للحسابات المسجّلة فقط."
-    }, 403);
+    if (userData.user.is_anonymous === true) return reply({ error: "guest_not_allowed", message: "هذه الخدمة للحسابات المسجّلة فقط." }, 403);
     const admin = createClient(url, serviceKey, {
       auth: {
         persistSession: false,

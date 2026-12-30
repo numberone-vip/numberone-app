@@ -150,7 +150,7 @@ internal val PanelEdgeBrush: Brush = Brush.linearGradient(
 // ---------------------------------------------------------------------------
 
 @Composable
-fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -249,8 +249,12 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
                     val file = pendingReceipt
                     val target = receiptTargetId
                     if (file != null && target != null) {
-                        vm.selectSham(target)
-                        vm.submitShamReceipt(file.bytes, file.mimeType, file.extension)
+                        if (isGuestMode) {
+                            onRequireAuth?.invoke()
+                        } else {
+                            vm.selectSham(target)
+                            vm.submitShamReceipt(file.bytes, file.mimeType, file.extension)
+                        }
                     }
                 },
                 onRemoveReceipt = {

@@ -79,7 +79,7 @@ private val PillShape = RoundedCornerShape(50)
 private val PERIOD_OPTIONS = listOf(7, 14, 30, 90)
 
 @Composable
-fun StaticProxyScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null) {
+fun StaticProxyScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -182,7 +182,13 @@ fun StaticProxyScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Doub
                     price = price,
                     balance = balance,
                     insufficient = insufficient,
-                    onBuy = { buyError = null; confirming = true },
+                    onBuy = {
+                        if (isGuestMode) {
+                            onRequireAuth?.invoke()
+                        } else {
+                            buyError = null; confirming = true
+                        }
+                    },
                     onTopUp = onTopUp,
                 )
 

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.numberone.numberone.presentation.components.GuestAuthRequiredDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +38,7 @@ import com.numberone.numberone.domain.model.UserProfile
 import com.numberone.numberone.presentation.screens.admin.AdminScreen
 import com.numberone.numberone.presentation.screens.auth.AccessCodeScreen
 import com.numberone.numberone.presentation.screens.auth.LoginScreen
+import com.numberone.numberone.presentation.screens.auth.TurnstileDialog
 import com.numberone.numberone.presentation.screens.auth.SignupScreen
 import com.numberone.numberone.presentation.screens.home.HomeScreen
 import com.numberone.numberone.presentation.smm.SmmScreen
@@ -94,6 +96,8 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     var mfaPending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    var isGuestMode by remember { mutableStateOf(false) }
+    var showGuestAuthDialog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         SupabaseClientProvider.client.auth.sessionStatus.collect { status ->
             when (status) {
@@ -108,6 +112,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         if (user != null) {
                             currentUser = user
                             sessionPrefs.edit().putBoolean("has_session", true).apply()
+                    isGuestMode = false
                             if (navController.currentDestination?.route == AppRoutes.LOGIN) {
                                 navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                             }
@@ -130,8 +135,10 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 if (user != null) {
                     currentUser = user
                     sessionPrefs.edit().putBoolean("has_session", true).apply()
+                    isGuestMode = false
                 } else {
                     sessionPrefs.edit().putBoolean("has_session", false).apply()
+                    isGuestMode = true
                     if (navController.currentDestination?.route != AppRoutes.LOGIN) {
                         navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
                     }
@@ -206,8 +213,22 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         }
     }
 
+    if (showGuestAuthDialog) {
+        GuestAuthRequiredDialog(
+            onDismiss = { showGuestAuthDialog = false },
+            onLoginClick = {
+                showGuestAuthDialog = false
+                isGuestMode = false
+                navController.navigate(AppRoutes.LOGIN) {
+                    popUpTo(AppRoutes.HOME) { inclusive = false }
+                }
+            }
+        )
+    }
+
     NavHost(navController = navController, startDestination = if (hasSavedSession) AppRoutes.HOME else AppRoutes.LOGIN) {
         composable(AppRoutes.LOGIN) {
+            var showGuestCaptcha by remember { mutableStateOf(false) }
             LoginScreen(
                 viewModel = loginViewModel,
                 onLoginSuccess = {
@@ -218,8 +239,20 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                         navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
                     }
                 },
-                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) }
+                onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
+                onContinueAsGuest = {
+                    showGuestCaptcha = true
+                }
             )
+            if (showGuestCaptcha) {
+                TurnstileDialog(
+                    onToken = { token ->
+                        showGuestCaptcha = false
+                        loginViewModel.continueAsGuest(token)
+                    },
+                    onDismiss = { showGuestCaptcha = false }
+                )
+            }
         }
         composable(AppRoutes.CREATE_ACCOUNT) {
             SignupScreen(
@@ -263,7 +296,12 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(AppRoutes.WALLET) {
-            WalletScreen(vm = appViewModel, onBack = { navController.popBackStack() })
+            WalletScreen(
+                vm = appViewModel,
+                onBack = { navController.popBackStack() },
+                isGuestMode = isGuestMode,
+                onRequireAuth = { showGuestAuthDialog = true }
+            )
         }
         composable(AppRoutes.PURCHASE) {
             StoreScreen(
@@ -280,6 +318,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 vm = appViewModel,
                 onBack = { navController.popBackStack() },
                 onTopUp = { navController.navigate(AppRoutes.WALLET) }
+            ,
+                isGuestMode = isGuestMode,
+                onRequireAuth = { showGuestAuthDialog = true }
             )
         }
         composable(AppRoutes.SUBSCRIPTION) {
@@ -333,6 +374,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 onBack = { navController.popBackStack() },
                 onTopUp = { navController.navigate(AppRoutes.WALLET) },
                 balanceUsdt = appViewModel.wallet.balance
+            ,
+                isGuestMode = isGuestMode,
+                onRequireAuth = { showGuestAuthDialog = true }
             )
         }
         composable(BusinessRoutes.ADDRESS_GENERATOR) {

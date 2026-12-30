@@ -407,10 +407,7 @@ Deno.serve(async (req)=>{
           });
         }
       case "buy":
-        if (await isGuest(req, admin)) return json({
-          ok: false,
-          code: "GUEST_NOT_ALLOWED"
-        }, 403);
+        if (await isGuest(req, admin)) return json({ ok: false, code: "GUEST_NOT_ALLOWED" }, 403);
         if (isTestUser) {
           return json({
             ok: true,

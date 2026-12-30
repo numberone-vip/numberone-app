@@ -161,6 +161,19 @@ class LoginViewModel(
         }
     }
 
+    fun continueAsGuest(captchaToken: String? = null) {
+        if (uiState.isLoading) return
+        viewModelScope.launch {
+            uiState = uiState.copy(isLoading = true, errorMessage = null, notice = null)
+            val result = userRepo.signInAnonymously(captchaToken)
+            uiState = uiState.copy(
+                isLoading = false,
+                isLoginSuccessful = result.isSuccess,
+                errorMessage = if (result.isFailure) ErrorMapper.toUserMessage(result.exceptionOrNull()) else null
+            )
+        }
+    }
+
     fun signUp() {
         if (uiState.isLoading) return
         val email = uiState.email.trim().lowercase(java.util.Locale.ROOT)

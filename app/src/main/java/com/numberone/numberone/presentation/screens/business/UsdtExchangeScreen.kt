@@ -136,7 +136,7 @@ private fun statusLabel(o: UsdtOrder): String = when (o.status) {
 }
 
 @Composable
-fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null) {
+fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
@@ -246,7 +246,7 @@ fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Dou
                         fontWeight = FontWeight.Black,
                     )
                 }
-                TextButton(onClick = onTopUp) { Text(tr("شحن الرصيد"), color = NoGold) }
+                TextButton(onClick = { if (isGuestMode) onRequireAuth?.invoke() else onTopUp() }) { Text(tr("شحن الرصيد"), color = NoGold) }
             }
 
             if (loading && overview == null) {
@@ -362,6 +362,7 @@ fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Dou
                                     TextButton(onClick = {
                                         confirmBuy = false
                                         val a = parseAmount(buyAmount) ?: return@TextButton
+                                        if (isGuestMode) { onRequireAuth?.invoke(); return@TextButton }
                                         scope.launch {
                                             buying = true
                                             buyMessage = null
@@ -433,6 +434,7 @@ fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Dou
                         Button(
                             onClick = {
                                 val a = parseAmount(sellAmount) ?: return@Button
+                                if (isGuestMode) { onRequireAuth?.invoke(); return@Button }
                                 scope.launch {
                                     creatingSell = true
                                     sellMessage = null

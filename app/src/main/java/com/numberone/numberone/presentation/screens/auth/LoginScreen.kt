@@ -65,7 +65,8 @@ fun LoginScreen(
     viewModel: LoginViewModel,
     onLoginSuccess: () -> Unit,
     onCreateAccountClick: () -> Unit,
-    onOpenSupportChat: (() -> Unit)? = null
+    onOpenSupportChat: (() -> Unit)? = null,
+    onContinueAsGuest: (() -> Unit)? = null
 ) {
     val state = viewModel.uiState
 
@@ -359,6 +360,15 @@ fun LoginScreen(
                                 }
                             }
                         )
+                    }
+                }
+
+                if (onContinueAsGuest != null) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = onContinueAsGuest,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    ) {
+                        Text(tr("تصفح الخدمات كضيف"), fontWeight = FontWeight.SemiBold, color = palette.accent)
                     }
                 }
                 }

@@ -159,7 +159,7 @@ private fun isCancellable(status: String?): Boolean = status.orEmpty().uppercase
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Unit, embedded: Boolean = false) {
+fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Unit, embedded: Boolean = false, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val repository = remember { AppContainer.virtualNumberRepository }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -406,7 +406,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             onMessage = { msg -> scope.launch { say(msg) } },
             onWalletRefresh = { vm.loadWallet() },
             walletBalance = vm.wallet.balance,
-            onTopUp = { onTopUp() },
+            onTopUp = { if (isGuestMode) onRequireAuth?.invoke() else onTopUp() },
             voicemailMonthlyUsdt = vmAddonPrice,
             cnamMonthlyUsdt = cnamAddonPrice,
             onPurchased = { phone, enableVm, enableCnam ->
@@ -457,7 +457,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
                         title = if (rentMode) tr("رقمك الخاص") else tr("التفعيل الفوري"),
                         balance = vm.wallet.balance,
                         currency = vm.wallet.currency,
-                        onTopUp = onTopUp,
+                        onTopUp = { if (isGuestMode) onRequireAuth?.invoke() else onTopUp() },
                         onBack = if (embedded) null else onBack
                     )
                 }

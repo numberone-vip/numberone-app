@@ -29,21 +29,27 @@ class UserRepositoryImpl(
 
     override suspend fun signIn(
         email: String,
-        password: String
+        password: String,
+        captchaToken: String?
     ): Result<UserProfile> {
 
         return runCatching {
             val user = authDataSource.signIn(
                 email = email,
-                password = password
+                password = password,
+                captchaToken = captchaToken
             )
 
             attachUserRole(user)
         }
     }
 
-    override suspend fun signUp(email: String, password: String): Result<Unit> = runCatching {
-        authDataSource.signUp(email.trim(), password)
+    override suspend fun signUp(email: String, password: String, captchaToken: String?): Result<Unit> = runCatching {
+        authDataSource.signUp(email.trim(), password, captchaToken)
+    }
+
+    override suspend fun signInAnonymously(captchaToken: String?): Result<Unit> = runCatching {
+        authDataSource.signInAnonymously(captchaToken)
     }
 
     override suspend fun signInWithGoogle(): Result<Unit> = runCatching {
