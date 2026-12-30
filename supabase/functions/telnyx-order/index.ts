@@ -679,6 +679,12 @@ async function handle(req) {
     code: "unauthorized"
   });
   const userId = me.data.id;
+  if (me.data.is_anonymous === true) {
+    return json(403, {
+      error: "Guest accounts cannot buy numbers. Create an account first.",
+      code: "guest_not_allowed"
+    });
+  }
   const testUserId = (Deno.env.get("TEST_USER_ID") ?? "").trim();
   if (testUserId && userId === testUserId) {
     return json(200, {
