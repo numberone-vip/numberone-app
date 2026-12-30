@@ -239,10 +239,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 },
                 onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
                 onContinueAsGuest = {
-                    sessionPrefs.edit().putBoolean("has_session", false).apply()
-                    currentUser = null
-                    isAdmin = false
-                    navController.navigate(AppRoutes.HOME) { popUpTo(AppRoutes.LOGIN) { inclusive = true } }
+                    loginViewModel.continueAsGuest()
                 }
             )
         }
