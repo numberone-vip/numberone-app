@@ -136,7 +136,7 @@ private fun statusLabel(o: UsdtOrder): String = when (o.status) {
 }
 
 @Composable
-fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null) {
+fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Double? = null, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current

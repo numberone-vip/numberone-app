@@ -159,7 +159,7 @@ private fun isCancellable(status: String?): Boolean = status.orEmpty().uppercase
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Unit, embedded: Boolean = false) {
+fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Unit, embedded: Boolean = false, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val repository = remember { AppContainer.virtualNumberRepository }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

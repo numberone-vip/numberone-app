@@ -288,7 +288,12 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
             )
         }
         composable(AppRoutes.WALLET) {
-            WalletScreen(vm = appViewModel, onBack = { navController.popBackStack() })
+            WalletScreen(
+                vm = appViewModel,
+                onBack = { navController.popBackStack() },
+                isGuestMode = isGuestMode,
+                onRequireAuth = { showGuestAuthDialog = true }
+            )
         }
         composable(AppRoutes.PURCHASE) {
             StoreScreen(
@@ -305,6 +310,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 vm = appViewModel,
                 onBack = { navController.popBackStack() },
                 onTopUp = { navController.navigate(AppRoutes.WALLET) }
+            ,
+                isGuestMode = isGuestMode,
+                onRequireAuth = { showGuestAuthDialog = true }
             )
         }
         composable(AppRoutes.SUBSCRIPTION) {
@@ -358,6 +366,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 onBack = { navController.popBackStack() },
                 onTopUp = { navController.navigate(AppRoutes.WALLET) },
                 balanceUsdt = appViewModel.wallet.balance
+            ,
+                isGuestMode = isGuestMode,
+                onRequireAuth = { showGuestAuthDialog = true }
             )
         }
         composable(BusinessRoutes.ADDRESS_GENERATOR) {

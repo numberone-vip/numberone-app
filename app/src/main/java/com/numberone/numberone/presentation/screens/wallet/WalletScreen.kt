@@ -150,7 +150,7 @@ internal val PanelEdgeBrush: Brush = Brush.linearGradient(
 // ---------------------------------------------------------------------------
 
 @Composable
-fun WalletScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
