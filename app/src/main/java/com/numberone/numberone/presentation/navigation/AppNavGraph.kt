@@ -156,6 +156,7 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     }
                 }
             },
+    var isAdmin by remember { mutableStateOf(false) }
             onCancel = {
                 mfaPending = false
                 ConflictForensicsEngine.markSignOutTriggered("MfaChallengeDialog.onCancel")
@@ -170,7 +171,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
     val appViewModel = remember { AppViewModel() }
     val engagementViewModel = remember { EngagementViewModel() }
     val loginViewModel = remember { LoginViewModel() }
-    var isAdmin by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentUser) {
         isAdmin = currentUser != null && AppContainer.userRepository.isAdmin().getOrDefault(false)
