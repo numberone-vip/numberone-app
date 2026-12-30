@@ -451,97 +451,98 @@ fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Dou
                             else Text(tr("إنشاء طلب بيع"), fontWeight = FontWeight.Black)
                         }
                     } else {
-                        val t = ticket ?: return
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(CardShape)
-                                .border(BorderStroke(1.dp, NoGoldBorder), CardShape)
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(tr("حوّل المبلغ التالي بالضبط"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
-                            CopyRow(tr("العملة"), "USDT", onCopy = null)
-                            CopyRow(tr("الشبكة"), t.network, onCopy = null)
-                            CopyRow(tr("العنوان"), t.address) { copy(tr("العنوان"), t.address) }
-                            CopyRow(tr("المبلغ الدقيق (USDT)"), fmt(t.amountToSend)) { copy(tr("المبلغ"), fmt(t.amountToSend)) }
-                            HorizontalDivider()
-                            
-                            // QR Code for the address
-                            val qrBmp = remember(t.address) { 
-                                try { com.numberone.numberone.core.util.QrCode.generate(t.address) } catch (e: Exception) { null }
-                            }
-                            if (qrBmp != null) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
+                        ticket?.let { t ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CardShape)
+                                    .border(BorderStroke(1.dp, NoGoldBorder), CardShape)
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(tr("حوّل المبلغ التالي بالضبط"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black)
+                                CopyRow(tr("العملة"), "USDT", onCopy = null)
+                                CopyRow(tr("الشبكة"), t.network, onCopy = null)
+                                CopyRow(tr("العنوان"), t.address) { copy(tr("العنوان"), t.address) }
+                                CopyRow(tr("المبلغ الدقيق (USDT)"), fmt(t.amountToSend)) { copy(tr("المبلغ"), fmt(t.amountToSend)) }
+                                HorizontalDivider()
+                                
+                                // QR Code for the address
+                                val qrBmp = remember(t.address) { 
+                                    try { com.numberone.numberone.core.util.QrCode.generate(t.address) } catch (e: Exception) { null }
+                                }
+                                if (qrBmp != null) {
                                     Box(
-                                        modifier = Modifier
-                                            .size(180.dp)
-                                            .background(Color.White, CardShape)
-                                            .padding(10.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Image(
-                                            bitmap = qrBmp,
-                                            contentDescription = "${t.network} QR Code",
-                                            modifier = Modifier.fillMaxSize()
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(180.dp)
+                                                .background(Color.White, CardShape)
+                                                .padding(10.dp)
+                                        ) {
+                                            Image(
+                                                bitmap = qrBmp,
+                                                contentDescription = "${t.network} QR Code",
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            
-                            SummaryLine(tr("سيُضاف إلى رصيدك"), "${fmt(t.creditUsdt)} USDT", emphasized = true)
-                            Text(
-                                tr("أرسل هذا المبلغ تماماً وعلى هذه الشبكة فقط. أي مبلغ مختلف أو شبكة أخرى لن يُضاف تلقائياً وقد يضيع. الطلب صالح لمدة") +
-                                    " ${cfg.sellTtlMinutes} " + tr("دقيقة") + ".",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            Text(
-                                tr("نتحقق من وصول التحويل تلقائياً، ويُضاف الرصيد بعد تأكيد الشبكة."),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            OutlinedTextField(
-                                value = txidText,
-                                onValueChange = { txidText = it.trim().take(80) },
-                                label = { Text(tr("رقم العملية TxID (اختياري)")) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            sellMessage?.let { MessageText(it, sellMessageIsError) }
-                            Button(
-                                onClick = {
-                                    scope.launch {
-                                        checking = true
-                                        sellMessage = null
-                                        when (val res = UsdtExchangeRemote.sellCheck(t.orderId, txidText)) {
-                                            is UsdtResult.Ok -> when (res.value.status) {
-                                                "credited" -> {
-                                                    sellMessage = tr("وصل تحويلك وتمت إضافة الرصيد إلى محفظتك.")
-                                                    sellMessageIsError = false
-                                                    ticket = null
-                                                    refresh()
+                                
+                                SummaryLine(tr("سيُضاف إلى رصيدك"), "${fmt(t.creditUsdt)} USDT", emphasized = true)
+                                Text(
+                                    tr("أرسل هذا المبلغ تماماً وعلى هذه الشبكة فقط. أي مبلغ مختلف أو شبكة أخرى لن يُضاف تلقائياً وقد يضيع. الطلب صالح لمدة") +
+                                        " ${cfg.sellTtlMinutes} " + tr("دقيقة") + ".",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Text(
+                                    tr("نتحقق من وصول التحويل تلقائياً، ويُضاف الرصيد بعد تأكيد الشبكة."),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                OutlinedTextField(
+                                    value = txidText,
+                                    onValueChange = { txidText = it.trim().take(80) },
+                                    label = { Text(tr("رقم العملية TxID (اختياري)")) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                sellMessage?.let { MessageText(it, sellMessageIsError) }
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            checking = true
+                                            sellMessage = null
+                                            when (val res = UsdtExchangeRemote.sellCheck(t.orderId, txidText)) {
+                                                is UsdtResult.Ok -> when (res.value.status) {
+                                                    "credited" -> {
+                                                        sellMessage = tr("وصل تحويلك وتمت إضافة الرصيد إلى محفظتك.")
+                                                        sellMessageIsError = false
+                                                        ticket = null
+                                                        refresh()
+                                                    }
+                                                    "confirming" -> { sellMessage = tr("وصل التحويل وننتظر تأكيد الشبكة، سيُضاف الرصيد تلقائياً."); sellMessageIsError = false }
+                                                    "expired" -> { sellMessage = tr("انتهت صلاحية الطلب."); sellMessageIsError = true; ticket = null }
+                                                    else -> { sellMessage = tr("لم نجد التحويل بعد. إن أرسلته للتو فانتظر دقيقة ثم أعد التحقق."); sellMessageIsError = false }
                                                 }
-                                                "confirming" -> { sellMessage = tr("وصل التحويل وننتظر تأكيد الشبكة، سيُضاف الرصيد تلقائياً."); sellMessageIsError = false }
-                                                "expired" -> { sellMessage = tr("انتهت صلاحية الطلب."); sellMessageIsError = true; ticket = null }
-                                                else -> { sellMessage = tr("لم نجد التحويل بعد. إن أرسلته للتو فانتظر دقيقة ثم أعد التحقق."); sellMessageIsError = false }
+                                                is UsdtResult.Fail -> { sellMessage = usdtError(res.code); sellMessageIsError = true }
                                             }
-                                            is UsdtResult.Fail -> { sellMessage = usdtError(res.code); sellMessageIsError = true }
+                                            checking = false
                                         }
-                                        checking = false
-                                    }
-                                },
-                                enabled = !checking,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = NoGold, contentColor = NoOnGold),
-                            ) {
-                                if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = NoOnGold)
-                                else Text(tr("تحقق من التحويل الآن"), fontWeight = FontWeight.Bold)
-                            }
-                            TextButton(onClick = { ticket = null; sellMessage = null }, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr("إخفاء هذا الطلب"))
+                                    },
+                                    enabled = !checking,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = NoGold, contentColor = NoOnGold),
+                                ) {
+                                    if (checking) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = NoOnGold)
+                                    else Text(tr("تحقق من التحويل الآن"), fontWeight = FontWeight.Bold)
+                                }
+                                TextButton(onClick = { ticket = null; sellMessage = null }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(tr("إخفاء هذا الطلب"))
+                                }
                             }
                         }
                     }
