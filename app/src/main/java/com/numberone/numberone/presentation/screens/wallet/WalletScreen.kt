@@ -249,8 +249,12 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = fa
                     val file = pendingReceipt
                     val target = receiptTargetId
                     if (file != null && target != null) {
-                        vm.selectSham(target)
-                        vm.submitShamReceipt(file.bytes, file.mimeType, file.extension)
+                        if (isGuestMode) {
+                            onRequireAuth?.invoke()
+                        } else {
+                            vm.selectSham(target)
+                            vm.submitShamReceipt(file.bytes, file.mimeType, file.extension)
+                        }
                     }
                 },
                 onRemoveReceipt = {
