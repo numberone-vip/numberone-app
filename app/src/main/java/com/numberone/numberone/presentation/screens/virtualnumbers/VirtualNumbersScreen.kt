@@ -269,7 +269,7 @@ fun VirtualNumbersScreen(vm: AppViewModel, onBack: () -> Unit, onTopUp: () -> Un
             return@LaunchedEffect
         }
         quoteLoading = true
-        repository.quote(country.countryCode, service!!.code)
+        repository.quote(country.countryCode, service?.code.orEmpty())
             .onSuccess { quote = it }
             .onFailure { quiet(it) }
         quoteLoading = false
