@@ -451,7 +451,7 @@ fun UsdtExchangeScreen(onBack: () -> Unit, onTopUp: () -> Unit, balanceUsdt: Dou
                             else Text(tr("إنشاء طلب بيع"), fontWeight = FontWeight.Black)
                         }
                     } else {
-                        val t = ticket!!
+                        val t = ticket ?: return@else
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
