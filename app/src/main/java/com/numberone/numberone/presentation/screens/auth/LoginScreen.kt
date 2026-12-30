@@ -255,6 +255,8 @@ fun LoginScreen(
                         label = { androidx.compose.material3.Text(tr("البريد")) },
                         modifier = androidx.compose.ui.Modifier.weight(1f)
                     )
+                val enablePhoneLogin = false
+                if (enablePhoneLogin) {
                     androidx.compose.material3.FilterChip(
                         selected = state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE,
                         onClick = { viewModel.onAuthMethodChange(com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE) },
@@ -262,7 +264,7 @@ fun LoginScreen(
                         modifier = androidx.compose.ui.Modifier.weight(1f)
                     )
                 }
-                if (state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE) {
+                if (enablePhoneLogin && state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.PHONE) {
                     PhoneAuthCard(
                         countryCode = state.phoneCountryCode,
                         phoneNumber = state.phoneNumber,
