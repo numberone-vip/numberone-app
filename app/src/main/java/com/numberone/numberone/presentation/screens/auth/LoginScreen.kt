@@ -722,7 +722,7 @@ internal fun LanguageToggle(isArabic: Boolean, onSelect: (AppLanguage) -> Unit) 
 }
 
 @Composable
-private fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun LanguageOption(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
         modifier = Modifier
