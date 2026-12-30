@@ -478,7 +478,6 @@ fun LoginScreen(
                     }
                 }
             }
-        }
     }
 
     if (showForgotPassword) {
@@ -775,4 +774,5 @@ private fun LoginFailureHelp(
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
     }
+}
 }
