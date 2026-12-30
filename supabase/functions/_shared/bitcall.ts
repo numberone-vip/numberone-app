@@ -100,6 +100,17 @@ export async function requireUser(req, admin) {
   if (error || !data.user) return null;
   return data.user.id;
 }
+
+export async function isGuest(req, admin) {
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!token) return false;
+  try {
+    const { data, error } = await admin.auth.getUser(token);
+    return !error && data?.user?.is_anonymous === true;
+  } catch {
+    return false;
+  }
+}
 export const num = (v)=>{
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;

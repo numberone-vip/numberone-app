@@ -1,6 +1,6 @@
 // deno-lint-ignore-file no-explicit-any
 // HLR number lookup via Bitcall. Action: lookup | config. Single lookups are never re-posted.
-import { adminClient, bitcallRequest, BitcallDefiniteError, BitcallUnknownOutcomeError, CORS, json, listAll, money, refundOrLog, requireUser } from "../_shared/bitcall.ts";
+import { adminClient, bitcallRequest, BitcallDefiniteError, BitcallUnknownOutcomeError, CORS, isGuest, json, listAll, money, refundOrLog, requireUser } from "../_shared/bitcall.ts";
 import { appPriceBulk, costInUsd, getEurUsdRate, PricingError } from "../_shared/pricing.ts";
 const TIMEOUT_MS = 20_000;
 const PRICE_TOLERANCE = Math.max(0, Number(Deno.env.get("PRICE_TOLERANCE_PCT") ?? "10") || 0) / 100;
@@ -301,6 +301,7 @@ Deno.serve(async (req)=>{
         priceUsdt: p.priceUsdt
       });
     }
+    if (body.action === "lookup" && await isGuest(req, admin)) return json({ ok: false, code: "GUEST_NOT_ALLOWED" }, 403);
     if (body.action === "lookup") return await handleLookup(admin, userId, body);
     return json({
       ok: false,
