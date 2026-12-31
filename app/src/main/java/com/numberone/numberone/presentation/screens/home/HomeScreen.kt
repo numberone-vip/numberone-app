@@ -1,5 +1,8 @@
 package com.numberone.numberone.presentation.screens.home
 
+import com.numberone.numberone.core.ui.theme.NewYear2027TopBar
+import com.numberone.numberone.core.ui.theme.NewYear2027Sparkles
+
 import com.numberone.numberone.core.util.ErrorSanitizer
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.buildJsonObject
@@ -1032,4 +1035,7 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
         },
         confirmButton = { TextButton(onClick = { if (!busy) onDismiss() }) { Text(tr("إغلاق")) } }
     )
+
+    // طبقة البريق (تأكد من وضعها داخل Box الرئيسي لتكون فوق الخلفية)
+    // NewYear2027Sparkles(isAuth = false)
 }

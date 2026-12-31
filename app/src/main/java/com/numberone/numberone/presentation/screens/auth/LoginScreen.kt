@@ -1,5 +1,8 @@
 package com.numberone.numberone.presentation.screens.auth
 
+import com.numberone.numberone.core.ui.theme.NewYear2027TopBar
+import com.numberone.numberone.core.ui.theme.NewYear2027Sparkles
+
 import com.numberone.numberone.core.localization.tr
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
@@ -853,4 +856,7 @@ private fun LoginFailureHelp(
             Text(tr("تواجهك مشكلة؟ تواصل مع الدعم"), color = palette.accent, fontWeight = FontWeight.SemiBold)
         }
     }
+
+    // طبقة البريق (تأكد من وضعها داخل Box الرئيسي لتكون فوق الخلفية)
+    // NewYear2027Sparkles(isAuth = true)
 }
