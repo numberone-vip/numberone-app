@@ -835,10 +835,6 @@ private fun LegalDialog(doc: LegalDocument, palette: AuthPalette, onDismiss: () 
             }
         }
     )
-        NewYear2027Sparkles(
-            isAuth = true,
-            modifier = Modifier.matchParentSize()
-        )
 }
 
 /** Shown under a failed sign-in: next steps for the user, without sending anything to anyone. */
