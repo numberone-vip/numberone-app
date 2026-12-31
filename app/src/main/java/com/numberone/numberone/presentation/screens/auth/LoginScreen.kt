@@ -177,6 +177,7 @@ fun LoginScreen(
     )
     val goldLoginText = NumberOneColors.GoldMid
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Box(modifier = Modifier.fillMaxSize().background(nightBg)) {
         Column(
             modifier = Modifier
@@ -857,6 +858,7 @@ private fun LoginFailureHelp(
         }
     }
 
-    // طبقة البريق (تأكد من وضعها داخل Box الرئيسي لتكون فوق الخلفية)
-    // NewYear2027Sparkles(isAuth = true)
+        NewYear2027TopBar(isAuth = true)
+        NewYear2027Sparkles(isAuth = true, modifier = Modifier.matchParentSize())
+    }
 }
