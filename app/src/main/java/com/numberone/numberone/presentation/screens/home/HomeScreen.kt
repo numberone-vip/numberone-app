@@ -213,7 +213,6 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
 
     // The bottom bar slides away while the keyboard is open, so input fields are never covered.
     val imeVisible = WindowInsets.isImeVisible
-    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background, bottomBar = {
         AnimatedVisibility(
             visible = !imeVisible,
@@ -1037,7 +1036,6 @@ private fun NumberFeaturesDialog(phoneNumber: String, numberId: String, onDismis
         confirmButton = { TextButton(onClick = { if (!busy) onDismiss() }) { Text(tr("إغلاق")) } }
     )
 
-        NewYear2027TopBar(isAuth = false)
-        NewYear2027Sparkles(isAuth = false, modifier = Modifier.matchParentSize())
-    }
+    // طبقة البريق (تأكد من وضعها داخل Box الرئيسي لتكون فوق الخلفية)
+    // NewYear2027Sparkles(isAuth = false)
 }

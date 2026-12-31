@@ -1,5 +1,7 @@
 package com.numberone.numberone.presentation.components
 
+import com.numberone.numberone.core.ui.theme.NewYear2027TopBar
+import com.numberone.numberone.core.ui.theme.NewYear2027Sparkles
 
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,4 +33,6 @@ fun GuestAuthRequiredDialog(
         }
     )
 
+    // طبقة البريق (تأكد من وضعها داخل Box الرئيسي لتكون فوق الخلفية)
+    // NewYear2027Sparkles(isAuth = true)
 }
