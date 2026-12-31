@@ -712,8 +712,10 @@ fun LoginScreen(
 
 
 
-/** Primary sign-in button in the shared warm gold. Keeps the same enabled and loading behaviour. */
+    }
 }
+
+/** Primary sign-in button in the shared warm gold. Keeps the same enabled and loading behaviour. */
 
 @Composable
 private fun GoldLoginButton(
