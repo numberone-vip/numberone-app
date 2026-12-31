@@ -11,7 +11,10 @@ import io.github.jan.supabase.auth.status.SessionStatus
 import com.numberone.numberone.data.remote.supabase.SupabaseClientProvider
 
 import androidx.compose.runtime.collectAsState
+import android.os.SystemClock
 import com.numberone.numberone.core.session.SessionEvents
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import com.numberone.numberone.core.localization.tr
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -194,13 +197,29 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         if (currentUser != null) PushTokenRegistrar.registerCurrent(navCtx)
     }
 
+    val lastSignOutElapsedMs = remember { AtomicLong(0L) }
+    val isSigningOut = remember { AtomicBoolean(false) }
+
     fun signOutToLogin() {
+        val now = SystemClock.elapsedRealtime()
+        val currentRoute = navController.currentBackStackEntry?.destination?.route
+        if (currentRoute == AppRoutes.LOGIN) {
+            SessionEvents.acknowledge()
+            return
+        }
+        if (now - lastSignOutElapsedMs.get() < 2_000L || !isSigningOut.compareAndSet(false, true)) {
+            return
+        }
+        lastSignOutElapsedMs.set(now)
+
+        SessionEvents.acknowledge()
         ConflictForensicsEngine.markSignOutTriggered("AppNavGraph.signOutToLogin")
         sessionPrefs.edit().putBoolean("has_session", false).apply()
         appViewModel.signOut {
             currentUser = null
             isAdmin = false
             navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
+            isSigningOut.set(false)
         }
     }
 

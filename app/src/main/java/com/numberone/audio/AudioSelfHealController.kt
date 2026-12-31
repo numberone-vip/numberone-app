@@ -141,7 +141,7 @@ class AudioSelfHealController(
         }
         nextAllowedResetElapsedMs = nowElapsedMs + currentBackoffMs
 
-        if (countAsFailure) {
+        if (countAsFailure && (failures == 1 || failures % 3 == 0)) {
             val deviceInfo = "${Build.MANUFACTURER} ${Build.MODEL}|API=${Build.VERSION.SDK_INT}"
             logSelfHeal(
                 "SELF_HEAL",

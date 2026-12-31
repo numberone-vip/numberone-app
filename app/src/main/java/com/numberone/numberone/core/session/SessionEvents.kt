@@ -3,6 +3,7 @@ package com.numberone.numberone.core.session
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * App-wide signal that the signed-in session is no longer valid.
@@ -12,6 +13,11 @@ object SessionEvents {
     private val _expired = MutableStateFlow(false)
     val expired: StateFlow<Boolean> = _expired.asStateFlow()
 
-    fun markExpired() { _expired.value = true }
-    fun acknowledge() { _expired.value = false }
+    fun markExpired() {
+        _expired.update { true }
+    }
+
+    fun acknowledge() {
+        _expired.update { false }
+    }
 }
