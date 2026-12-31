@@ -564,39 +564,88 @@ fun LoginScreen(
         var input by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { viewModel.closeAiHelp() },
-            title = { Text(tr("هل تحتاج مساعدة؟"), fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            shape = RoundedCornerShape(24.dp),
+            containerColor = palette.card,
+            tonalElevation = 4.dp,
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = NumberOneColors.GoldMid.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text(
+                            text = "AI",
+                            color = NumberOneColors.GoldMid,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                     Text(
-                        tr("⚠️ تنبيه: لا تكتب كلمة المرور أو رموز التحقق هنا."),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
+                        tr("هل تحتاج مساعدة؟"),
+                        fontWeight = FontWeight.Bold,
+                        color = NumberOneColors.Ivory
                     )
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            tr("⚠️ تنبيه: لا تكتب كلمة المرور أو رموز التحقق هنا."),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NumberOneColors.Ivory,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        )
+                    }
                     if (state.aiMessages.isEmpty()) {
-                        OutlinedButton(
-                            onClick = { viewModel.askAiAssistant("نسيت كلمة المرور أو لا أستطيع الدخول") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("نسيت كلمة المرور / لا أستطيع الدخول")) }
-                        OutlinedButton(
-                            onClick = { viewModel.askAiAssistant("لا أستطيع الدخول بحساب جوجل") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("مشكلة في الدخول عبر Google")) }
-                        OutlinedButton(
-                            onClick = { viewModel.askAiAssistant("كيف أنشئ حساباً جديداً أو أفعّله؟") },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(tr("مشكلة إنشاء أو تفعيل الحساب")) }
+                        val quickPrompts = listOf(
+                            "نسيت كلمة المرور / لا أستطيع الدخول" to "نسيت كلمة المرور أو لا أستطيع الدخول",
+                            "مشكلة في الدخول عبر Google" to "لا أستطيع الدخول بحساب جوجل",
+                            "مشكلة إنشاء أو تفعيل الحساب" to "كيف أنشئ حساباً جديداً أو أفعّله؟"
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            quickPrompts.forEach { (label, prompt) ->
+                                OutlinedButton(
+                                    onClick = { viewModel.askAiAssistant(prompt) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, NumberOneColors.GoldMid.copy(alpha = 0.35f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = NumberOneColors.GoldMid.copy(alpha = 0.08f),
+                                        contentColor = NumberOneColors.Ivory
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(tr(label), fontWeight = FontWeight.Medium)
+                                }
+                            }
+                        }
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             state.aiMessages.forEach { msg ->
+                                val isUser = msg.role == "user"
                                 Surface(
-                                    color = if (msg.role == "user") MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = MaterialTheme.shapes.medium,
+                                    color = if (isUser) NumberOneColors.GoldMid.copy(alpha = 0.18f) else palette.fieldBg,
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isUser) NumberOneColors.GoldMid.copy(alpha = 0.45f) else palette.fieldBorder
+                                    ),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = msg.content,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        modifier = Modifier.padding(10.dp)
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = NumberOneColors.Ivory,
+                                        modifier = Modifier.padding(12.dp)
                                     )
                                 }
                             }
@@ -605,7 +654,15 @@ fun LoginScreen(
                     OutlinedTextField(
                         value = input,
                         onValueChange = { if (it.length <= 500) input = it },
-                        placeholder = { Text(tr("اكتب سؤالك هنا...")) },
+                        placeholder = { Text(tr("اكتب سؤالك هنا..."), color = palette.muted) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = NumberOneColors.GoldMid,
+                            unfocusedBorderColor = palette.fieldBorder,
+                            focusedTextColor = NumberOneColors.Ivory,
+                            unfocusedTextColor = NumberOneColors.Ivory,
+                            cursorColor = NumberOneColors.GoldMid
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 3
                     )
@@ -618,18 +675,36 @@ fun LoginScreen(
                             }
                         },
                         enabled = !state.isAiLoading && input.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NumberOneColors.GoldMid,
+                            contentColor = NumberOneColors.Obsidian,
+                            disabledContainerColor = palette.fieldBorder.copy(alpha = 0.4f),
+                            disabledContentColor = palette.muted
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
                     ) {
-                        Text(if (state.isAiLoading) tr("جاري الرد...") else tr("إرسال"))
+                        Text(
+                            if (state.isAiLoading) tr("جاري الرد...") else tr("إرسال"),
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                     if (state.isAiLoading) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(
+                            color = NumberOneColors.GoldMid,
+                            trackColor = palette.fieldBorder,
+                            modifier = Modifier.fillMaxWidth().height(4.dp)
+                        )
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.closeAiHelp() }) {
-                    Text(tr("إغلاق"), fontWeight = FontWeight.Bold)
+                OutlinedButton(
+                    onClick = { viewModel.closeAiHelp() },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, palette.fieldBorder)
+                ) {
+                    Text(tr("إغلاق"), fontWeight = FontWeight.SemiBold, color = NumberOneColors.Ivory)
                 }
             }
         )
