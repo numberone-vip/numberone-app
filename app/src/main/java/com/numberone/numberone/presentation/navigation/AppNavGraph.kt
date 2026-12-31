@@ -215,11 +215,19 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
         SessionEvents.acknowledge()
         ConflictForensicsEngine.markSignOutTriggered("AppNavGraph.signOutToLogin")
         sessionPrefs.edit().putBoolean("has_session", false).apply()
-        appViewModel.signOut {
-            currentUser = null
-            isAdmin = false
-            navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
-            isSigningOut.set(false)
+        val resetGuard = { isSigningOut.set(false) }
+        try {
+            appViewModel.signOut {
+                try {
+                    currentUser = null
+                    isAdmin = false
+                    navController.navigate(AppRoutes.LOGIN) { popUpTo(0) { inclusive = true } }
+                } finally {
+                    resetGuard()
+                }
+            }
+        } catch (_: Throwable) {
+            resetGuard()
         }
     }
 
