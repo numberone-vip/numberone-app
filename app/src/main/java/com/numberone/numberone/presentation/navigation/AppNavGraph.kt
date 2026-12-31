@@ -38,7 +38,6 @@ import com.numberone.numberone.domain.model.UserProfile
 import com.numberone.numberone.presentation.screens.admin.AdminScreen
 import com.numberone.numberone.presentation.screens.auth.AccessCodeScreen
 import com.numberone.numberone.presentation.screens.auth.LoginScreen
-import com.numberone.numberone.presentation.screens.auth.TurnstileDialog
 import com.numberone.numberone.presentation.screens.auth.SignupScreen
 import com.numberone.numberone.presentation.screens.home.HomeScreen
 import com.numberone.numberone.presentation.smm.SmmScreen
@@ -228,7 +227,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
 
     NavHost(navController = navController, startDestination = if (hasSavedSession) AppRoutes.HOME else AppRoutes.LOGIN) {
         composable(AppRoutes.LOGIN) {
-            var showGuestCaptcha by remember { mutableStateOf(false) }
             LoginScreen(
                 viewModel = loginViewModel,
                 onLoginSuccess = {
@@ -240,16 +238,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                     }
                 },
                 onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
-                onContinueAsGuest = {
-                    showGuestCaptcha = true
-                }
+                onContinueAsGuest = { loginViewModel.continueAsGuest("") }
             )
-            if (showGuestCaptcha) {
-                TurnstileDialog(
-                    onToken = { token ->
-                        showGuestCaptcha = false
-                        loginViewModel.continueAsGuest(token)
-                    },
+,
                     onDismiss = { showGuestCaptcha = false }
                 )
             }
