@@ -195,6 +195,8 @@ fun LoginScreen(
                 )
             }
 
+            NewYear2027TopBar(isAuth = true)
+
             // Compact brand block: round gold-rimmed logo, name, welcome line.
             Box(
                 modifier = Modifier
@@ -833,6 +835,10 @@ private fun LegalDialog(doc: LegalDocument, palette: AuthPalette, onDismiss: () 
             }
         }
     )
+        NewYear2027Sparkles(
+            isAuth = true,
+            modifier = Modifier.matchParentSize()
+        )
 }
 
 /** Shown under a failed sign-in: next steps for the user, without sending anything to anyone. */
@@ -857,6 +863,4 @@ private fun LoginFailureHelp(
         }
     }
 
-    // طبقة البريق (تأكد من وضعها داخل Box الرئيسي لتكون فوق الخلفية)
-    // NewYear2027Sparkles(isAuth = true)
 }
