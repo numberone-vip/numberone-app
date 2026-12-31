@@ -247,17 +247,6 @@ fun LoginScreen(
 
                 state.notice?.let { AuthNotice(palette, it, isError = false) }
 
-                androidx.compose.foundation.layout.Row(
-                    modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
-                ) {
-                    androidx.compose.material3.FilterChip(
-                        selected = state.authMethod == com.numberone.numberone.presentation.viewmodel.AuthMethod.EMAIL,
-                        onClick = { viewModel.onAuthMethodChange(com.numberone.numberone.presentation.viewmodel.AuthMethod.EMAIL) },
-                        label = { androidx.compose.material3.Text(tr("البريد")) },
-                        modifier = androidx.compose.ui.Modifier.weight(1f)
-                    )
-                }
                 AuthTextField(
                     palette = palette,
                     label = tr("البريد الإلكتروني"),
@@ -364,13 +353,14 @@ fun LoginScreen(
                 }
 
                 if (onContinueAsGuest != null) {
-                    androidx.compose.material3.OutlinedButton(
+                    OutlinedButton(
                         onClick = onContinueAsGuest,
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                        modifier = Modifier.fillMaxWidth().height(52.dp).padding(top = 8.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.65f))
                     ) {
                         Text(tr("تصفح الخدمات كضيف"), fontWeight = FontWeight.SemiBold, color = palette.accent)
                     }
-                }
                 }
 
                 Row(
