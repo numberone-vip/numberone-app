@@ -240,10 +240,6 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 onCreateAccountClick = { navController.navigate(AppRoutes.CREATE_ACCOUNT) },
                 onContinueAsGuest = { loginViewModel.continueAsGuest("") }
             )
-,
-                    onDismiss = { showGuestCaptcha = false }
-                )
-            }
         }
         composable(AppRoutes.CREATE_ACCOUNT) {
             SignupScreen(
