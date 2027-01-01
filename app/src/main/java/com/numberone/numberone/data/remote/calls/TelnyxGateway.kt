@@ -64,7 +64,7 @@ import java.util.UUID
 data class TelnyxSmsSendResult(val ok: Boolean = false, val id: String? = null, val error: String? = null)
 
 @Serializable
-data class TelnyxDeleteResult(val ok: Boolean = false, val error: String? = null, val refunded: Boolean = false)
+data class TelnyxDeleteResult(val ok: Boolean = false, val error: String? = null, val refunded: Double = 0.0)
 
 object TelnyxClient {
     private val sb = SupabaseClientProvider.client
