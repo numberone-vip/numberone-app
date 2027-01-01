@@ -154,7 +154,15 @@ internal val PanelEdgeBrush: Brush = Brush.linearGradient(
 // ---------------------------------------------------------------------------
 
 @Composable
-fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = false, onRequireAuth: (() -> Unit)? = null) {
+fun WalletScreen(
+    vm: AppViewModel,
+    onBack: () -> Unit,
+    isGuestMode: Boolean = false,
+    onRequireAuth: (() -> Unit)? = null,
+    userEmail: String = "",
+    userId: String = "",
+    userName: String = ""
+) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -229,8 +237,28 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = fa
                 onDone = { showTransfer = false; vm.loadWallet() }
             )
         }
+        val channel = vm.shamMethod.ifBlank { "SHAM_CASH_SYP" }
+        val receivingAccount = shamCfg.shamAccount ?: com.numberone.numberone.core.config.PaymentConfig.SHAM_CASH_ACCOUNT
+        val resolvedName = userName.ifBlank { userEmail.substringBefore("@").replace(".", " ").trim() }
+        val openTopUp = vm.shamTopUps.firstOrNull { isOpenStatus(it.status) }
+        val supportMessage = buildString {
+            appendLine(tr("مرحباً فريق Number One، أود متابعة طلب شحن شام كاش:"))
+            if (userEmail.isNotBlank()) appendLine("• ${tr("البريد")}: $userEmail")
+            if (userId.isNotBlank()) appendLine("• ${tr("المعرّف (UID)")}: $userId")
+            appendLine("• ${tr("القناة")}: $channel")
+            if (receivingAccount.isNotBlank()) appendLine("• ${tr("حساب الاستلام")}: $receivingAccount")
+            if (resolvedName.isNotBlank()) appendLine("• ${tr("الاسم")}: $resolvedName")
+            if (openTopUp != null) {
+                val topUpCurrency = openTopUp.paidCurrency.orEmpty()
+                appendLine("• ${tr("رقم الطلب")}: ${openTopUp.id}")
+                appendLine("• ${tr("المبلغ")}: ${openTopUp.paidAmount} $topUpCurrency".trim())
+                appendLine("• ${tr("الحالة")}: ${openTopUp.status}")
+            }
+        }.trim()
         ShamWhatsAppSupportButton(
+            customMessage = supportMessage,
             modifier = Modifier.fillMaxWidth()
+        )
         )
 
         FeedbackBanner(loading = vm.loading, error = vm.error, message = vm.message)

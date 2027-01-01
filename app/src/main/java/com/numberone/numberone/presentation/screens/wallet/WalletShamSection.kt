@@ -513,6 +513,7 @@ internal fun ShamWhatsAppSupportButton(
     currency: String? = null,
     orderId: String? = null,
     status: String? = null,
+    customMessage: String? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -524,7 +525,7 @@ internal fun ShamWhatsAppSupportButton(
                 Toast.makeText(context, tr("رقم دعم واتساب غير مضبوط بعد"), Toast.LENGTH_SHORT).show()
                 return@OutlinedButton
             }
-            val message = buildString {
+            val message = customMessage?.takeIf { it.isNotBlank() } ?: buildString {
                 appendLine(tr("مرحباً فريق Number One، أود متابعة طلب شحن شام كاش:"))
                 if (userEmail.isNotBlank()) appendLine("• ${tr("البريد")}: $userEmail")
                 if (!paidAmountText.isNullOrBlank()) {
