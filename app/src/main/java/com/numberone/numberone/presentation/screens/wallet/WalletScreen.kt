@@ -71,6 +71,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.widget.Toast
+import com.numberone.numberone.core.util.SupportContacts
 import com.numberone.numberone.core.components.BalanceHeroCard
 import com.numberone.numberone.core.components.BinanceBrandHeader
 import com.numberone.numberone.core.components.BinanceLogo
