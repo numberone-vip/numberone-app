@@ -629,6 +629,13 @@ fun TelnyxPurchaseDialog(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+                    Text(
+                        tr("بيتجدد تلقائياً كل شهر لحتى تحذفه"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1147,3 +1154,81 @@ private fun NumberBankRow(number: TelnyxAvailableNumber, flag: String, onBuy: ()
 }
 
 
+
+@Composable
+internal fun TelnyxDeleteNumberButton(
+    numberId: String,
+    phoneNumber: String,
+    onDeleted: () -> Unit,
+    onMessage: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showConfirm by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    OutlinedButton(
+        onClick = { if (!deleting) showConfirm = true },
+        enabled = !deleting && numberId.isNotBlank(),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = modifier
+    ) {
+        if (deleting) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.error)
+        } else {
+            Text(tr("حذف الرقم"), fontWeight = FontWeight.Bold)
+        }
+    }
+
+    if (showConfirm) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) showConfirm = false },
+            title = { Text(tr("تأكيد حذف الرقم"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (phoneNumber.isNotBlank()) {
+                        Text(phoneNumber, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
+                    }
+                    Text(tr("الرقم رح يروح نهائياً، وما في استرجاع للمدة الباقية"))
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !deleting,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    onClick = {
+                        deleting = true
+                        scope.launch {
+                            com.numberone.numberone.data.remote.calls.TelnyxClient.deleteNumber(numberId)
+                                .onSuccess {
+                                    deleting = false
+                                    showConfirm = false
+                                    onMessage(tr("تم حذف الرقم نهائياً"))
+                                    onDeleted()
+                                }
+                                .onFailure { err ->
+                                    deleting = false
+                                    onMessage(err.message ?: tr("تعذّر حذف الرقم"))
+                                }
+                        }
+                    }
+                ) {
+                    if (deleting) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(tr("حذف نهائياً"), fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(enabled = !deleting, onClick = { showConfirm = false }) {
+                    Text(tr("إلغاء"))
+                }
+            }
+        )
+    }
+}

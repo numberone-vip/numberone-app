@@ -227,7 +227,7 @@ fun HomeScreen(vm: AppViewModel, engagementVm: EngagementViewModel? = null, user
                 TAB_HOME -> DashboardTab(vm, userEmail, telnyxOffer, selectedCaller, engagementVm?.unreadCount ?: 0, welcomeGift = welcomeGift, trialReason = trialReason, onTrialUnlocked = { trialReason = "ok" }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { selectedCaller = it; goTo(TAB_CALLS) }, onNavigate, onOpenHistory = { goTo(TAB_ACCOUNT) }) { vm.loadDashboard(); refreshTelnyx() }
                 TAB_CALLS -> CallsTab(telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, { to -> composeRecipient = to; goTo(TAB_MESSAGES) }, { onNavigate(AppRoutes.WALLET) }, pendingDial) { vm.loadDashboard(); refreshTelnyx() }
                 TAB_MESSAGES -> MessagesTab(telnyxOffer, telnyxActivity, composeRecipient, { composeRecipient = null }, { onNavigate(AppRoutes.SMS_INBOX) }) { vm.loadDashboard(); refreshTelnyx() }
-                else -> AccountTab(vm, engagementVm, userEmail, isAdmin, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, onNavigate, onLogout)
+                else -> AccountTab(vm, engagementVm, userEmail, isAdmin, telnyxOffer, telnyxActivity, selectedCaller, { selectedCaller = it }, { onNavigate(AppRoutes.VIRTUAL_NUMBERS) }, onNavigate, onLogout, onRefreshTelnyx = { vm.loadDashboard(); refreshTelnyx() })
             }
         }
     }
@@ -713,7 +713,7 @@ private fun SetupItemRow(title: String, subtitle: String, done: Boolean) {
 }
 
 @Composable
-private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, userEmail: String?, isAdmin: Boolean, offer: TelnyxOffer?, activity: TelnyxUserActivity?, selectedCaller: String, onSelectCaller: (String) -> Unit, onOpenBuyNumber: () -> Unit, onNavigate: (String) -> Unit, onLogout: () -> Unit) {
+private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, userEmail: String?, isAdmin: Boolean, offer: TelnyxOffer?, activity: TelnyxUserActivity?, selectedCaller: String, onSelectCaller: (String) -> Unit, onOpenBuyNumber: () -> Unit, onNavigate: (String) -> Unit, onLogout: () -> Unit, onRefreshTelnyx: () -> Unit = {}) {
     val clip = LocalClipboardManager.current
     val ctx = LocalContext.current
     val uid = remember { SupabaseClientProvider.client.auth.currentUserOrNull()?.id.orEmpty() }
@@ -779,6 +779,38 @@ private fun AccountTab(vm: AppViewModel, engagementVm: EngagementViewModel?, use
                     Text(tr("أرقامك الدائمة"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(numbers.size.toString(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                     Text(tr("نشط • شراء ›"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = successColor())
+                }
+            }
+        }
+        if (numbers.isNotEmpty()) {
+            GroupedSurface {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("إدارة أرقامك الدائمة"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Black)
+                    numbers.forEachIndexed { idx, numItem ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(ltr(numItem.phoneNumber), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                if (numItem.expiresAt != null) {
+                                    Text(ltr(numItem.expiresAt.take(10)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                            com.numberone.numberone.presentation.screens.virtualnumbers.TelnyxDeleteNumberButton(
+                                numberId = numItem.id,
+                                phoneNumber = numItem.phoneNumber,
+                                onDeleted = onRefreshTelnyx,
+                                onMessage = { msg ->
+                                    android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                        }
+                        if (idx < numbers.lastIndex) {
+                            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        }
+                    }
                 }
             }
         }

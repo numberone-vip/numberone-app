@@ -63,6 +63,9 @@ import java.util.UUID
 @Serializable
 data class TelnyxSmsSendResult(val ok: Boolean = false, val id: String? = null, val error: String? = null)
 
+@Serializable
+data class TelnyxDeleteResult(val ok: Boolean = false, val error: String? = null, val refunded: Boolean = false)
+
 object TelnyxClient {
     private val sb = SupabaseClientProvider.client
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
@@ -116,6 +119,17 @@ object TelnyxClient {
         ).body<TelnyxSmsSendResult>()
         require(res.ok) { res.error ?: "Failed to send SMS"}
         Unit
+    }
+    suspend fun deleteNumber(numberId: String): Result<TelnyxDeleteResult> = runCatching {
+        val res = sb.functions.invoke(
+            function = "telnyx-delete-number",
+            body = buildJsonObject {
+                put("number_id", numberId)
+                put("confirm", true)
+            }
+        ).body<TelnyxDeleteResult>()
+        require(res.ok) { res.error ?: "Failed to delete number" }
+        res
     }
 
     /**
