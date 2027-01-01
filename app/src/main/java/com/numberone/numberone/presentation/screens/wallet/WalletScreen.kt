@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -329,6 +330,33 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = fa
 
 /** Unique deposit amounts carry 4 decimals (e.g. 15.0437); formatAmount would round them. */
 
+
+
+// SUPPORT_WA_DEPOSIT_BTN
+@Composable
+private fun DepositWhatsAppSupportButton(methodLabel: String, amountLabel: String) {
+    val waContext = LocalContext.current
+    OutlinedButton(
+        onClick = {
+            val cleanAmount = amountLabel.trim().ifEmpty { "-" }
+            val msg = "Number One - Deposit Support | Method: $methodLabel | Amount: $cleanAmount"
+            val uri = SupportContacts.supportUri(msg)
+            if (uri != null) {
+                val ok = runCatching {
+                    waContext.startActivity(
+                        Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }.isSuccess
+                if (!ok) {
+                    Toast.makeText(waContext, tr("Unable to open support"), Toast.LENGTH_SHORT).show()
+                }
+            }
+        },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+    ) {
+        Text(tr("Contact via WhatsApp"))
+    }
+}
 
 
 /** Three-segment progress bar: amount, transfer, verification. Active segments glow in gold. */
