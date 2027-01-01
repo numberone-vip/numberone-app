@@ -229,6 +229,9 @@ fun WalletScreen(vm: AppViewModel, onBack: () -> Unit, isGuestMode: Boolean = fa
                 onDone = { showTransfer = false; vm.loadWallet() }
             )
         }
+        ShamWhatsAppSupportButton(
+            modifier = Modifier.fillMaxWidth()
+        )
 
         FeedbackBanner(loading = vm.loading, error = vm.error, message = vm.message)
 

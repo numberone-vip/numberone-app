@@ -502,12 +502,6 @@ internal fun ShamRow(topUp: ShamCashTopUp, isActive: Boolean, canSwitch: Boolean
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        ShamWhatsAppSupportButton(
-            paidAmountText = formatAmount(topUp.paidAmount),
-            currency = topUp.paidCurrency,
-            orderId = topUp.id,
-            status = topUp.status
-        )
     }
 }
 
