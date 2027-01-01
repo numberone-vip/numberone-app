@@ -343,12 +343,12 @@ private fun DepositWhatsAppSupportButton(methodLabel: String, amountLabel: Strin
         onClick = {
             val cleanAmount = amountLabel.trim().ifEmpty { "-" }
             val msg = "Number One - Deposit Support | Method: $methodLabel | Amount: $cleanAmount"
-            val uri = SupportContacts.supportUri(msg)
-            if (uri != null) {
-                val ok = runCatching {
-                    waContext.startActivity(
-                        Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+            val uri = SupportContacts.telegramUri()
+                val ok = uri != null && runCatching {
+                    val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    waContext.startActivity(intent)
                 }.isSuccess
                 if (!ok) {
                     Toast.makeText(waContext, tr("Unable to open support"), Toast.LENGTH_SHORT).show()
