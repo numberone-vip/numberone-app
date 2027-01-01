@@ -1,5 +1,13 @@
 package com.numberone.numberone.presentation.screens.support
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,6 +68,8 @@ fun AiAssistantScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         topBar = {
             TopAppBar(
                 title = { Text("المساعد الذكي") },
@@ -71,13 +81,17 @@ fun AiAssistantScreen(
             )
         },
         bottomBar = {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
@@ -93,15 +107,16 @@ fun AiAssistantScreen(
                     )
                 )
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton(
-                    onClick = {
-                        val text = input
-                        input = ""
-                        sendQuestion(text)
-                    },
-                    enabled = !isLoading && input.isNotBlank()
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال")
+                    FilledIconButton(
+                        onClick = {
+                            val text = input
+                            input = ""
+                            sendQuestion(text)
+                        },
+                        enabled = !isLoading && input.isNotBlank()
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إرسال")
+                    }
                 }
             }
         }
