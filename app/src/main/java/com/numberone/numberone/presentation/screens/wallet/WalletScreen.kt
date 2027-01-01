@@ -353,7 +353,6 @@ private fun DepositWhatsAppSupportButton(methodLabel: String, amountLabel: Strin
                 if (!ok) {
                     Toast.makeText(waContext, tr("Unable to open support"), Toast.LENGTH_SHORT).show()
                 }
-            }
         },
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
     ) {
