@@ -194,6 +194,14 @@ Deno.serve(async (req)=>{
         }
       } else {
         entry.alert_sent = false;
+        // Sends a recovery message only if a low-balance alert is still open.
+        const { data: recovered, error } = await admin.rpc("resolve_provider_balance_alert", {
+          p_provider: item.alertKey,
+          p_balance: result.value,
+          p_currency: result.currency
+        });
+        if (error) console.error("Recovery alert failed", item.provider, error.message);
+        else if (recovered === true) entry.recovery_queued = true;
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

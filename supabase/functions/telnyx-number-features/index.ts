@@ -53,7 +53,9 @@ Deno.serve(async (req)=>{
   if (authErr || !user) return json(401, {
     error: "unauthorized"
   });
-  if (user.is_anonymous === true) return json(403, { error: "guest_not_allowed" });
+  if (user.is_anonymous === true) return json(403, {
+    error: "guest_not_allowed"
+  });
   // 3a) Parse and validate the request shape
   let body;
   try {

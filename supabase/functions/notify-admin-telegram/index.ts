@@ -244,24 +244,29 @@ function buildMessage(payload) {
   }
 }
 // Fallback: accept the secret stored in Vault (the one the database triggers send).
-async function matchesVaultSecret(secret: string): Promise<boolean> {
+async function matchesVaultSecret(secret) {
   const url = Deno.env.get("SUPABASE_URL");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return false;
   try {
     const res = await fetch(`${url}/rest/v1/rpc/verify_telegram_webhook_secret`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ p_secret: secret }),
-      signal: AbortSignal.timeout(5000),
+      headers: {
+        "Content-Type": "application/json",
+        apikey: key,
+        Authorization: `Bearer ${key}`
+      },
+      body: JSON.stringify({
+        p_secret: secret
+      }),
+      signal: AbortSignal.timeout(5000)
     });
-    return res.ok && (await res.json()) === true;
+    return res.ok && await res.json() === true;
   } catch (error) {
     console.error("Vault secret check failed", String(error));
     return false;
   }
 }
-
 Deno.serve(async (req)=>{
   if (req.method === "OPTIONS") return new Response("ok", {
     headers: corsHeaders
@@ -271,8 +276,8 @@ Deno.serve(async (req)=>{
   });
   const expectedSecret = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
   const suppliedSecret = req.headers.get("x-webhook-secret") ?? "";
-  if (!suppliedSecret || (!(expectedSecret && safeEqual(expectedSecret, suppliedSecret))
-    && !(await matchesVaultSecret(suppliedSecret)))) {
+  const matchesEnv = expectedSecret !== "" && safeEqual(expectedSecret, suppliedSecret);
+  if (!suppliedSecret || !matchesEnv && !await matchesVaultSecret(suppliedSecret)) {
     return json(401, {
       error: "unauthorized"
     });

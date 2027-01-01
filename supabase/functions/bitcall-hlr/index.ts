@@ -301,7 +301,10 @@ Deno.serve(async (req)=>{
         priceUsdt: p.priceUsdt
       });
     }
-    if (body.action === "lookup" && await isGuest(req, admin)) return json({ ok: false, code: "GUEST_NOT_ALLOWED" }, 403);
+    if (body.action === "lookup" && await isGuest(req, admin)) return json({
+      ok: false,
+      code: "GUEST_NOT_ALLOWED"
+    }, 403);
     if (body.action === "lookup") return await handleLookup(admin, userId, body);
     return json({
       ok: false,
