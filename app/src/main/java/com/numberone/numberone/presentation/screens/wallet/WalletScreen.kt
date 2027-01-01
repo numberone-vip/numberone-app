@@ -163,6 +163,15 @@ fun WalletScreen(
     userId: String = "",
     userName: String = ""
 ) {
+    var shamCfg by remember {
+        mutableStateOf(com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource.LiveDepositConfig())
+    }
+    LaunchedEffect(Unit) {
+        runCatching {
+            com.numberone.numberone.data.remote.supabase.SupabaseWalletDataSource().getLiveDepositConfig()
+        }.onSuccess { shamCfg = it }
+    }
+
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -238,7 +247,7 @@ fun WalletScreen(
             )
         }
         val channel = vm.shamMethod.ifBlank { "SHAM_CASH_SYP" }
-        val receivingAccount = shamCfg.shamAccount ?: com.numberone.numberone.core.config.PaymentConfig.SHAM_CASH_ACCOUNT
+        val receivingAccount = shamCfg.shamAccount ?: com.numberone.numberone.core.util.PaymentConfig.SHAM_CASH_ACCOUNT
         val resolvedName = userName.ifBlank { userEmail.substringBefore("@").replace(".", " ").trim() }
         val openTopUp = vm.shamTopUps.firstOrNull { isOpenStatus(it.status) }
         val supportMessage = buildString {
@@ -258,7 +267,6 @@ fun WalletScreen(
         ShamWhatsAppSupportButton(
             customMessage = supportMessage,
             modifier = Modifier.fillMaxWidth()
-        )
         )
 
         FeedbackBanner(loading = vm.loading, error = vm.error, message = vm.message)

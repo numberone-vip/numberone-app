@@ -40,6 +40,8 @@ import com.numberone.numberone.presentation.util.normalizeDigits
 import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.postgrest
 import io.ktor.client.call.body
+import io.ktor.client.statement.bodyAsText
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.*
 import kotlinx.serialization.json.*
@@ -120,16 +122,35 @@ object TelnyxClient {
         require(res.ok) { res.error ?: "Failed to send SMS"}
         Unit
     }
-    suspend fun deleteNumber(numberId: String): Result<TelnyxDeleteResult> = runCatching {
-        val res = sb.functions.invoke(
+    suspend fun deleteNumber(numberId: String): Result<TelnyxDeleteResult> = try {
+        val raw = sb.functions.invoke(
             function = "telnyx-delete-number",
             body = buildJsonObject {
                 put("number_id", numberId)
                 put("confirm", true)
             }
-        ).body<TelnyxDeleteResult>()
-        require(res.ok) { res.error ?: "Failed to delete number" }
-        res
+        ).bodyAsText()
+        val res = json.decodeFromString<TelnyxDeleteResult>(raw)
+        require(res.ok) { res.error ?: "delete_failed" }
+        Result.success(res)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        // The raw exception text holds request details, so only a friendly message leaves here.
+        Result.failure(Exception(deleteErrorMessage(e.message.orEmpty()), e))
+    }
+
+    private fun deleteErrorMessage(raw: String): String {
+        fun has(code: String) = raw.contains("\"$code\"")
+        return when {
+            has("unauthenticated") -> tr("انتهت جلسة تسجيل الدخول، سجّل دخولك من جديد")
+            has("forbidden") -> tr("لا يمكن تنفيذ هذه العملية من حسابك")
+            has("not_found") -> tr("الرقم غير موجود أو محذوف مسبقاً")
+            has("not_deletable") -> tr("لا يمكن حذف هذا الرقم بحالته الحالية")
+            has("delete_failed") -> tr("تعذّر حذف الرقم، حاول مرة ثانية")
+            has("finalize_failed") -> tr("انحذف الرقم ولم يكتمل التحديث، أعد المحاولة لإكماله")
+            else -> tr("ما قدرنا نتأكد من نتيجة الحذف، حدّث القائمة قبل المحاولة من جديد")
+        }
     }
 
     /**

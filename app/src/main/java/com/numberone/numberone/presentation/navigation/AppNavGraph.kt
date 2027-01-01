@@ -314,7 +314,9 @@ fun AppNavGraph(navController: NavHostController = rememberNavController()) {
                 vm = appViewModel,
                 onBack = { navController.popBackStack() },
                 isGuestMode = isGuestMode,
-                onRequireAuth = { showGuestAuthDialog = true }
+                onRequireAuth = { showGuestAuthDialog = true },
+                userEmail = currentUser?.email.orEmpty(),
+                userId = currentUser?.id.orEmpty()
             )
         }
         composable(AppRoutes.PURCHASE) {

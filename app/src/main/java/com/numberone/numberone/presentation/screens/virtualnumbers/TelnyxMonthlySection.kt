@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.numberone.numberone.core.components.NOCard
 import com.numberone.numberone.core.localization.tr
+import com.numberone.numberone.core.localization.trf
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.data.remote.calls.TelnyxAvailableNumber
 import com.numberone.numberone.data.remote.calls.TelnyxClient
@@ -1194,7 +1195,7 @@ internal fun TelnyxDeleteNumberButton(
                     if (phoneNumber.isNotBlank()) {
                         Text(phoneNumber, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
                     }
-                    Text(tr("الرقم رح يروح نهائياً، وما في استرجاع للمدة الباقية"))
+                    Text(tr("الحذف نهائي وما بتقدر ترجع الرقم. إذا كان مستحقاً للاسترداد، قيمة المدة الباقية بترجع لمحفظتك."))
                 }
             },
             confirmButton = {
@@ -1208,10 +1209,13 @@ internal fun TelnyxDeleteNumberButton(
                         deleting = true
                         scope.launch {
                             com.numberone.numberone.data.remote.calls.TelnyxClient.deleteNumber(numberId)
-                                .onSuccess {
+                                .onSuccess { result ->
                                     deleting = false
                                     showConfirm = false
-                                    onMessage(tr("تم حذف الرقم نهائياً"))
+                                    onMessage(
+                                        if (result.refunded > 0.0) trf("تم حذف الرقم، ورجع {0} USDT لمحفظتك", money(result.refunded))
+                                        else tr("تم حذف الرقم نهائياً")
+                                    )
                                     onDeleted()
                                 }
                                 .onFailure { err ->
