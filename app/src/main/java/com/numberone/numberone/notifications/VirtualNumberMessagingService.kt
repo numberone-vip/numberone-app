@@ -15,10 +15,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Receives backend-pushed SMS-arrival events while the app is backgrounded.
+ * Receives backend-pushed SMS-arrival and account events.
  *
- * The title and body are written here in the app's language rather than taken from the
- * server payload. The OTP is never included in the push; the user opens the app to read it.
+ * For SMS, OTP is never included in the push; the user opens the app to read it.
+ * For deposit/offer/system events while foregrounded, title/body are read from payload.
  */
 class VirtualNumberMessagingService : FirebaseMessagingService() {
 
@@ -31,7 +31,9 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        if (message.data["type"] == "call_ended") {
+        val type = message.data["type"]
+
+        if (type == "call_ended") {
             runCatching {
                 ContextCompat.startForegroundService(
                     this,
@@ -40,7 +42,7 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
             }
             return
         }
-        if (message.data["type"] == "incoming_call") {
+        if (type == "incoming_call") {
             // Ignore while the inbound feature is off: no notification, no SIP registration.
             if (!InboundCallFeature.isEnabled()) return
             runCatching {
@@ -49,6 +51,24 @@ class VirtualNumberMessagingService : FirebaseMessagingService() {
             InboundCallController.start(this)
             return
         }
+
+        if (type == "deposit" || type == "offer" || type == "system") {
+            val title = message.data["title"]?.takeIf { it.isNotBlank() }
+                ?: message.notification?.title?.takeIf { it.isNotBlank() }
+                ?: tr("Number One")
+            val body = message.data["body"]?.takeIf { it.isNotBlank() }
+                ?: message.notification?.body?.takeIf { it.isNotBlank() }
+                ?: tr("افتح Number One لعرض التحديث الجديد.")
+            val tag = message.data["notification_id"] ?: message.data["event_id"] ?: message.messageId
+            val id = if (!tag.isNullOrBlank()) {
+                SmsNotifications.notifyId(tag)
+            } else {
+                System.currentTimeMillis().toInt()
+            }
+            SmsNotifications.show(this, id, title, body)
+            return
+        }
+
         val activationId = message.data["activation_id"]
         val phone = message.data["phone"]
         val title = tr("وصل رمز تفعيل جديد")
