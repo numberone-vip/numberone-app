@@ -121,20 +121,22 @@ internal fun DepositInfoCard(
 ) {
     GlassCard {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BinanceBrandHeader(modifier = Modifier.fillMaxWidth())
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         tr("عنوان الإيداع - {0}").replace("{0}", coin.toString()),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Text(
                         tr("الشبكة: {0}").replace("{0}", network.toString()),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-                BinanceBrandHeader()
             }
             
             Spacer(modifier = Modifier.height(12.dp))
