@@ -1,5 +1,11 @@
 package com.numberone.numberone.presentation.screens.wallet
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
+import com.numberone.numberone.config.ShamCashConfig
+
 import com.numberone.numberone.core.ui.layeredGlass
 import androidx.lifecycle.repeatOnLifecycle
 import com.numberone.numberone.core.theme.NumberOneColors
@@ -495,6 +501,62 @@ internal fun ShamRow(topUp: ShamCashTopUp, isActive: Boolean, canSwitch: Boolean
             formatDateTime(topUp.createdAt),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        ShamWhatsAppSupportButton(
+            paidAmountText = formatAmount(topUp.paidAmount),
+            currency = topUp.paidCurrency,
+            orderId = topUp.id,
+            status = topUp.status
+        )
+    }
+}
+
+
+@Composable
+internal fun ShamWhatsAppSupportButton(
+    userEmail: String = "",
+    paidAmountText: String? = null,
+    currency: String? = null,
+    orderId: String? = null,
+    status: String? = null,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val phone = ShamCashConfig.SUPPORT_WHATSAPP_PHONE.replace(Regex("[^0-9]"), "")
+
+    OutlinedButton(
+        onClick = {
+            if (phone.isBlank() || phone.contains("X")) {
+                Toast.makeText(context, tr("رقم دعم واتساب غير مضبوط بعد"), Toast.LENGTH_SHORT).show()
+                return@OutlinedButton
+            }
+            val message = buildString {
+                appendLine(tr("مرحباً فريق Number One، أود متابعة طلب شحن شام كاش:"))
+                if (userEmail.isNotBlank()) appendLine("• ${tr("البريد")}: $userEmail")
+                if (!paidAmountText.isNullOrBlank()) {
+                    appendLine("• ${tr("المبلغ")}: $paidAmountText ${currency.orEmpty()}".trim())
+                }
+                if (!orderId.isNullOrBlank()) appendLine("• ${tr("رقم الطلب")}: $orderId")
+                if (!status.isNullOrBlank()) appendLine("• ${tr("الحالة")}: $status")
+            }.trim()
+
+            val url = "https://wa.me/$phone?text=${Uri.encode(message)}"
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            try {
+                context.startActivity(intent)
+            } catch (_: Exception) {
+                Toast.makeText(context, tr("تعذّر فتح واتساب"), Toast.LENGTH_SHORT).show()
+            }
+        },
+        modifier = modifier.fillMaxWidth(),
+        border = BorderStroke(1.dp, NumberOneColors.GoldDeep.copy(alpha = 0.7f))
+    ) {
+        Text(
+            text = tr("تواصل مع الدعم عبر واتساب"),
+            color = NumberOneColors.Champagne,
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
