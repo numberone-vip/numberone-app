@@ -807,8 +807,15 @@ private fun PhoneOtpSection(
     var countryMenuOpen by remember { mutableStateOf(false) }
     var phone by remember { mutableStateOf("") }
     var useWhatsApp by remember { mutableStateOf(true) }
+    val phoneBringIntoView = remember { BringIntoViewRequester() }
+    val coroutineScope = rememberCoroutineScope()
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .imePadding()
+    ) {
         if (state.otpSent) {
             OtpCodeStep(
                 palette = palette,
@@ -854,16 +861,31 @@ private fun PhoneOtpSection(
             }
         }
 
+        @OptIn(ExperimentalFoundationApi::class)
         OutlinedTextField(
             value = phone,
             onValueChange = { phone = it.filter(Char::isDigit) },
             enabled = !loading,
+            textStyle = TextStyle(textDirection = TextDirection.Ltr, color = palette.onCard),
             placeholder = { Text(tr("رقم الهاتف"), color = palette.muted) },
-            prefix = { Text("+${country.dial}", color = palette.onCard) },
+            prefix = {
+                Text(
+                    text = "+${country.dial}",
+                    color = palette.accent,
+                    style = TextStyle(textDirection = TextDirection.Ltr)
+                )
+            },
             leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, tint = palette.accent) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
             shape = RoundedCornerShape(50),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .bringIntoViewRequester(phoneBringIntoView)
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused) {
+                        coroutineScope.launch { phoneBringIntoView.bringIntoView() }
+                    }
+                }
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
