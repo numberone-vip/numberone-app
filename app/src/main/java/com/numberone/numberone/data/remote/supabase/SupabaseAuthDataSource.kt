@@ -96,13 +96,36 @@ class SupabaseAuthDataSource {
 
     /** Sends a one-time code by SMS or WhatsApp (POST /otp). Needs no session. [phone] must be E.164. */
     suspend fun sendPhoneOtp(phone: String, useWhatsApp: Boolean) {
+        val channel = if (useWhatsApp) "whatsapp" else "sms"
+        setOtpChannelPref(phone, channel)
         val payload = buildJsonObject {
             put("phone", phone)
-            put("channel", if (useWhatsApp) "whatsapp" else "sms")
+            put("channel", channel)
             put("create_user", true)
         }.toString()
         anonRequest("POST", "/otp", payload)
     }
+
+    private suspend fun setOtpChannelPref(phone: String, channel: String) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val url = java.net.URL("https://numberone-app.duckdns.org/api/set-otp-channel")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 8_000
+                    readTimeout = 8_000
+                    setRequestProperty("Content-Type", "application/json")
+                    doOutput = true
+                }
+                val body = buildJsonObject {
+                    put("phone", phone)
+                    put("channel", channel)
+                }.toString()
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                conn.responseCode
+                conn.disconnect()
+            }
+        }
 
     /** Verifies the code (POST /verify) and imports the returned session into the client. */
     suspend fun verifyPhoneOtp(phone: String, code: String) {
