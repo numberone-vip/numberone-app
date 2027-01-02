@@ -394,9 +394,7 @@ Deno.serve(async (req)=>{
   const claim = await db("PATCH", `telnyx_webhook_events?event_id=eq.${encodeURIComponent(eventId)}&processed=eq.false&or=(claimed_at.is.null,claimed_at.lt.${encodeURIComponent(fiveMinAgo)})`, {
     claimed_at: new Date().toISOString(),
     claimed_by: "telnyx-webhook"
-  }, {
-    "Prefer": "return=representation"
-  });
+  }, "return=representation");
   if (!Array.isArray(claim.data) || claim.data.length === 0) {
     return json(200, {
       ok: true,
