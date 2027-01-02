@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
@@ -58,6 +59,7 @@ import com.numberone.numberone.core.legal.LegalDocuments
 import com.numberone.numberone.core.components.RoyalButton
 import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.di.AppContainer
+import com.numberone.numberone.presentation.viewmodel.AuthMethod
 import com.numberone.numberone.presentation.viewmodel.LoginViewModel
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -93,6 +95,7 @@ fun LoginScreen(
     var showForgotPassword by remember { mutableStateOf(false) }
     var showEnableBiometric by remember { mutableStateOf(false) }
     var legalDoc by remember { mutableStateOf<LegalDocument?>(null) }
+    var phoneMode by remember { mutableStateOf(false) }
 
     val proceed: () -> Unit = {
         viewModel.resetLoginSuccess()
@@ -102,7 +105,7 @@ fun LoginScreen(
     // After a password sign-in, offer fingerprint login once (unless already enabled or declined).
     LaunchedEffect(state.isLoginSuccessful) {
         if (state.isLoginSuccessful) {
-            val shouldOffer = biometricAvailable && activity != null &&
+            val shouldOffer = state.authMethod == AuthMethod.EMAIL && biometricAvailable && activity != null &&
                 !BiometricAuthManager.isOfferDeclined(context) &&
                 !BiometricAuthManager.isEnabledFor(context, state.email)
             if (shouldOffer) showEnableBiometric = true else proceed()
@@ -251,6 +254,25 @@ fun LoginScreen(
                 )
 
                 state.notice?.let { AuthNotice(palette, it, isError = false) }
+
+                if (phoneMode) {
+                    PhoneOtpSection(
+                        palette = palette,
+                        state = state,
+                        onSend = { dialCode, phone, useWhatsApp ->
+                            focusManager.clearFocus()
+                            viewModel.sendPhoneOtp(dialCode, phone, useWhatsApp)
+                        },
+                        onCodeChange = viewModel::onOtpCodeChange,
+                        onVerify = {
+                            focusManager.clearFocus()
+                            viewModel.verifyPhoneOtp()
+                        },
+                        onEditNumber = viewModel::editPhoneNumber,
+                        onBackToEmail = { phoneMode = false }
+                    )
+                    return@Column
+                }
 
                 AuthTextField(
                     palette = palette,
@@ -411,6 +433,16 @@ fun LoginScreen(
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
+                }
+
+                OutlinedButton(
+                    onClick = { phoneMode = true },
+                    enabled = !state.isLoading,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, NumberOneColors.GoldMid)
+                ) {
+                    Text(tr("الدخول برقم الهاتف (OTP)"), fontWeight = FontWeight.Bold, color = goldLoginText)
                 }
 
                 Text(
@@ -717,6 +749,196 @@ fun LoginScreen(
 
 
 
+    }
+}
+
+private data class DialCountry(val flag: String, val name: String, val dial: String)
+
+private val phoneLoginCountries = listOf(
+    DialCountry("🇸🇾", "سوريا", "963"),
+    DialCountry("🇹🇷", "تركيا", "90"),
+    DialCountry("🇸🇦", "السعودية", "966"),
+    DialCountry("🇦🇪", "الإمارات", "971"),
+    DialCountry("🇪🇬", "مصر", "20"),
+    DialCountry("🇯🇴", "الأردن", "962"),
+    DialCountry("🇱🇧", "لبنان", "961"),
+    DialCountry("🇮🇶", "العراق", "964"),
+    DialCountry("🇶🇦", "قطر", "974"),
+    DialCountry("🇰🇼", "الكويت", "965"),
+    DialCountry("🇧🇭", "البحرين", "973"),
+    DialCountry("🇴🇲", "عُمان", "968"),
+    DialCountry("🇵🇸", "فلسطين", "970"),
+)
+
+@Composable
+private fun OtpChannelButton(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val gold = NumberOneColors.GoldMid
+    if (selected) {
+        Button(
+            onClick = onClick,
+            modifier = modifier.height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = gold, contentColor = NumberOneColors.InkOnGold)
+        ) { Text(text, fontWeight = FontWeight.Bold) }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, gold.copy(alpha = 0.5f))
+        ) { Text(text, fontWeight = FontWeight.Bold, color = gold) }
+    }
+}
+
+/** Phone-number sign-in: country, number, WhatsApp or SMS delivery, then send the code. */
+@Composable
+private fun PhoneOtpSection(
+    palette: AuthPalette,
+    state: LoginUiState,
+    onSend: (dialCode: String, phone: String, useWhatsApp: Boolean) -> Unit,
+    onCodeChange: (String) -> Unit,
+    onVerify: () -> Unit,
+    onEditNumber: () -> Unit,
+    onBackToEmail: () -> Unit
+) {
+    val loading = state.isLoading
+    var country by remember { mutableStateOf(phoneLoginCountries.first()) }
+    var countryMenuOpen by remember { mutableStateOf(false) }
+    var phone by remember { mutableStateOf("") }
+    var useWhatsApp by remember { mutableStateOf(true) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        if (state.otpSent) {
+            OtpCodeStep(
+                palette = palette,
+                state = state,
+                onCodeChange = onCodeChange,
+                onVerify = onVerify,
+                onResend = { onSend(country.dial, phone, useWhatsApp) },
+                onEditNumber = onEditNumber
+            )
+            return@Column
+        }
+
+        Text(
+            tr("أدخل رقم هاتفك بالصيغة الدولية (مثال: +9639xxxxxxxx) وسنرسل لك رمز التحقق."),
+            style = MaterialTheme.typography.bodySmall,
+            color = palette.muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Box(modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(
+                onClick = { countryMenuOpen = true },
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, palette.fieldBorder)
+            ) {
+                Text(tr("الدولة"), color = palette.muted)
+                Spacer(Modifier.weight(1f))
+                Text("${country.flag} ${country.name} (+${country.dial})", color = palette.onCard)
+            }
+            DropdownMenu(expanded = countryMenuOpen, onDismissRequest = { countryMenuOpen = false }) {
+                phoneLoginCountries.forEach { c ->
+                    DropdownMenuItem(
+                        text = { Text("${c.flag} ${c.name} (+${c.dial})") },
+                        onClick = {
+                            country = c
+                            countryMenuOpen = false
+                        }
+                    )
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it.filter(Char::isDigit) },
+            enabled = !loading,
+            placeholder = { Text(tr("رقم الهاتف"), color = palette.muted) },
+            prefix = { Text("+${country.dial}", color = palette.onCard) },
+            leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, tint = palette.accent) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+            shape = RoundedCornerShape(50),
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            OtpChannelButton(tr("رسالة عادية (SMS)"), selected = !useWhatsApp, modifier = Modifier.weight(1f)) {
+                useWhatsApp = false
+            }
+            OtpChannelButton(tr("واتساب (WhatsApp)"), selected = useWhatsApp, modifier = Modifier.weight(1f)) {
+                useWhatsApp = true
+            }
+        }
+
+        GoldLoginButton(
+            text = tr("إرسال رمز التحقق"),
+            onClick = { onSend(country.dial, phone, useWhatsApp) },
+            modifier = Modifier.fillMaxWidth(),
+            loading = loading,
+            enabled = phone.length >= 6
+        )
+
+        TextButton(onClick = onBackToEmail, modifier = Modifier.fillMaxWidth()) {
+            Text(tr("العودة لتسجيل الدخول بالإيميل"), color = NumberOneColors.GoldMid, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Code-entry step shown after the SMS or WhatsApp code has been sent. */
+@Composable
+private fun OtpCodeStep(
+    palette: AuthPalette,
+    state: LoginUiState,
+    onCodeChange: (String) -> Unit,
+    onVerify: () -> Unit,
+    onResend: () -> Unit,
+    onEditNumber: () -> Unit
+) {
+    Text(
+        tr("أدخل الرمز المكوّن من 6 أرقام"),
+        style = MaterialTheme.typography.bodyMedium,
+        color = NumberOneColors.DarkMutedText,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    OutlinedTextField(
+        value = state.otpCode,
+        onValueChange = onCodeChange,
+        enabled = !state.isLoading,
+        placeholder = { Text("000000", color = palette.muted, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+        textStyle = MaterialTheme.typography.headlineSmall.copy(textAlign = TextAlign.Center),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        shape = RoundedCornerShape(50),
+        modifier = Modifier.fillMaxWidth()
+    )
+
+    GoldLoginButton(
+        text = tr("تأكيد الدخول"),
+        onClick = onVerify,
+        modifier = Modifier.fillMaxWidth(),
+        loading = state.isLoading,
+        enabled = state.otpCode.length == 6
+    )
+
+    TextButton(
+        onClick = onResend,
+        enabled = !state.isLoading && state.otpCooldownSec == 0,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            if (state.otpCooldownSec > 0) tr("إعادة الإرسال بعد ${state.otpCooldownSec} ثانية") else tr("إعادة إرسال الرمز"),
+            color = NumberOneColors.GoldMid,
+            fontWeight = FontWeight.Bold
+        )
+    }
+
+    TextButton(onClick = onEditNumber, modifier = Modifier.fillMaxWidth()) {
+        Text(tr("تعديل رقم الهاتف"), color = palette.muted)
     }
 }
 
