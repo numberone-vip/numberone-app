@@ -91,7 +91,8 @@ class LoginViewModel(
             if (result.isSuccess) {
                 markOtpSent()
             } else {
-                uiState = uiState.copy(isLoading = false, errorMessage = ErrorMapper.toUserMessage(result.exceptionOrNull()))
+                val msg = ErrorMapper.toUserMessage(result.exceptionOrNull())
+                uiState = uiState.copy(isLoading = false, errorMessage = msg, notice = msg)
             }
         }
     }
