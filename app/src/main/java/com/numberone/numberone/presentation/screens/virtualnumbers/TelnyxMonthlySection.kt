@@ -1195,7 +1195,7 @@ internal fun TelnyxDeleteNumberButton(
                     if (phoneNumber.isNotBlank()) {
                         Text(phoneNumber, fontWeight = FontWeight.Bold, color = NumberOneColors.GoldLight)
                     }
-                    Text(tr("الحذف نهائي وما بتقدر ترجع الرقم. إذا كان مستحقاً للاسترداد، قيمة المدة الباقية بترجع لمحفظتك."))
+                    Text(tr("الحذف نهائي ولا يمكن استرجاع الرقم بعد حذفه."))
                 }
             },
             confirmButton = {
