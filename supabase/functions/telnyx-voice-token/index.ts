@@ -229,7 +229,7 @@ Deno.serve(async (req)=>{
     sip_username: sipUsername,
     sip_password: sipPassword,
     sip_domain: "sip.telnyx.com",
-    port: 5060,
+    port: 5061,
     caller_id: num.phone_number,
     token: jwt,
     phone_number: num.phone_number,
