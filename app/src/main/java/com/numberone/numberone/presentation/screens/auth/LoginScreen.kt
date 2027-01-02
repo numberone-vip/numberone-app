@@ -1,5 +1,14 @@
 package com.numberone.numberone.presentation.screens.auth
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+
 import com.numberone.numberone.core.ui.theme.NewYear2027TopBar
 import com.numberone.numberone.core.ui.theme.NewYear2027Sparkles
 
@@ -793,6 +802,7 @@ private fun OtpChannelButton(text: String, selected: Boolean, modifier: Modifier
 
 /** Phone-number sign-in: country, number, WhatsApp or SMS delivery, then send the code. */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun PhoneOtpSection(
     palette: AuthPalette,
     state: LoginUiState,
@@ -861,7 +871,6 @@ private fun PhoneOtpSection(
             }
         }
 
-        @OptIn(ExperimentalFoundationApi::class)
         OutlinedTextField(
             value = phone,
             onValueChange = { phone = it.filter(Char::isDigit) },
