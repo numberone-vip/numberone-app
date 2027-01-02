@@ -61,6 +61,7 @@ import com.numberone.numberone.core.theme.NumberOneColors
 import com.numberone.numberone.di.AppContainer
 import com.numberone.numberone.presentation.viewmodel.AuthMethod
 import com.numberone.numberone.presentation.viewmodel.LoginViewModel
+import com.numberone.numberone.presentation.viewmodel.LoginUiState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.launch
