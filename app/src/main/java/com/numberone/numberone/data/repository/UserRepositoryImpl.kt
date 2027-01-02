@@ -80,5 +80,13 @@ class UserRepositoryImpl(
             authDataSource.isAdmin()
         }
     }
+
+    override suspend fun sendPhoneOtp(phone: String, useWhatsApp: Boolean): Result<Unit> = runCatching {
+        authDataSource.sendPhoneOtp(phone, useWhatsApp)
+    }
+
+    override suspend fun verifyPhoneOtp(phone: String, code: String): Result<Unit> = runCatching {
+        authDataSource.verifyPhoneOtp(phone, code)
+    }
 }
 // test

@@ -92,6 +92,64 @@ class SupabaseAuthDataSource {
         return UserProfile(id = user.id, email = user.email, phone = user.phone)
     }
 
+    // ---------------------------------------------------------------- Phone OTP
+
+    /** Sends a one-time code by SMS or WhatsApp (POST /otp). Needs no session. [phone] must be E.164. */
+    suspend fun sendPhoneOtp(phone: String, useWhatsApp: Boolean) {
+        val payload = buildJsonObject {
+            put("phone", phone)
+            put("channel", if (useWhatsApp) "whatsapp" else "sms")
+            put("create_user", true)
+        }.toString()
+        anonRequest("POST", "/otp", payload)
+    }
+
+    /** Verifies the code (POST /verify) and imports the returned session into the client. */
+    suspend fun verifyPhoneOtp(phone: String, code: String) {
+        val payload = buildJsonObject {
+            put("type", "sms")
+            put("phone", phone)
+            put("token", code)
+        }.toString()
+        val root = Json.parseToJsonElement(anonRequest("POST", "/verify", payload)).jsonObject
+        val accessToken = root["access_token"]?.jsonPrimitive?.contentOrNull
+            ?: throw UserFacingException(tr("رمز التحقق غير صحيح أو منتهي"))
+        val refreshToken = root["refresh_token"]?.jsonPrimitive?.contentOrNull
+            ?: throw UserFacingException(tr("رمز التحقق غير صحيح أو منتهي"))
+        supabase.auth.importAuthToken(accessToken = accessToken, refreshToken = refreshToken)
+    }
+
+    /** Sends a JSON request without a session (only the publishable key). Throws [UserFacingException] on failure. */
+    private suspend fun anonRequest(method: String, path: String, body: String): String = withContext(Dispatchers.IO) {
+        val connection = (URL(AUTH_BASE_URL + path).openConnection() as HttpURLConnection)
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("apikey", AUTH_PUBLISHABLE_KEY)
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) {
+                // The phone number is deliberately not logged.
+                AppLog.warn("Auth", "Phone OTP request failed: $method $path -> HTTP $code", null)
+                throw UserFacingException(
+                    when {
+                        code == 429 -> tr("طلبات كثيرة، انتظر قليلاً ثم حاول مرة أخرى")
+                        path == "/verify" -> tr("رمز التحقق غير صحيح أو منتهي")
+                        else -> tr("تعذّر إرسال رمز التحقق، حاول مرة أخرى")
+                    }
+                )
+            }
+            text
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     // ---------------------------------------------------------------- TOTP (2FA)
 
     /** Lists the current user's TOTP factors (from GET /user). */
