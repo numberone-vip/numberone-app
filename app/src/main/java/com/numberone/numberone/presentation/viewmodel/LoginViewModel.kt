@@ -75,6 +75,50 @@ class LoginViewModel(
         uiState = uiState.copy(otpSent = false, otpCode = "", errorMessage = null)
     }
 
+    /** Converts to E.164: drops leading zeros (09... -> 9...) and prepends the dial code. */
+    private fun toE164(dialCode: String, phone: String): String =
+        "+${dialCode.removePrefix("+")}${phone.trimStart('0')}"
+
+    fun sendPhoneOtp(dialCode: String, phone: String, useWhatsApp: Boolean) {
+        if (uiState.isLoading || uiState.otpCooldownSec > 0) return
+        val e164 = toE164(dialCode, phone)
+        viewModelScope.launch {
+            uiState = uiState.copy(
+                isLoading = true, errorMessage = null, notice = null,
+                phoneCountryCode = "+${dialCode.removePrefix("+")}", phoneNumber = phone
+            )
+            val result = userRepo.sendPhoneOtp(e164, useWhatsApp)
+            if (result.isSuccess) {
+                markOtpSent()
+            } else {
+                uiState = uiState.copy(isLoading = false, errorMessage = ErrorMapper.toUserMessage(result.exceptionOrNull()))
+            }
+        }
+    }
+
+    fun verifyPhoneOtp() {
+        if (uiState.isLoading) return
+        if (uiState.otpCode.length != 6) {
+            uiState = uiState.copy(errorMessage = tr("أدخل الرمز المكوّن من 6 أرقام"), notice = null)
+            return
+        }
+        val e164 = toE164(uiState.phoneCountryCode, uiState.phoneNumber)
+        val code = uiState.otpCode
+        viewModelScope.launch {
+            uiState = uiState.copy(isLoading = true, errorMessage = null, notice = null)
+            val result = userRepo.verifyPhoneOtp(e164, code)
+            if (result.isSuccess) {
+                completePhoneLoginSuccess()
+            } else {
+                uiState = uiState.copy(
+                    isLoading = false,
+                    otpCode = "",
+                    errorMessage = ErrorMapper.toUserMessage(result.exceptionOrNull())
+                )
+            }
+        }
+    }
+
     fun tickOtpCooldown() {
         if (uiState.otpCooldownSec > 0) {
             uiState = uiState.copy(otpCooldownSec = uiState.otpCooldownSec - 1)
@@ -95,7 +139,10 @@ class LoginViewModel(
         viewModelScope.launch {
             runCatching { onSignedIn() }
         }
-        uiState = uiState.copy(isLoading = false, isLoginSuccessful = true, errorMessage = null)
+        uiState = uiState.copy(
+            isLoading = false, isLoginSuccessful = true, errorMessage = null,
+            authMethod = AuthMethod.PHONE
+        )
     }
     fun consumeRegistered() { uiState = uiState.copy(isRegistered = false) }
     fun showError(message: String) { uiState = uiState.copy(errorMessage = message, notice = null) }
