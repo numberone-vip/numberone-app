@@ -118,29 +118,6 @@ fun SignupScreen(
                 )
             }
 
-            // Compact brand block matching LoginScreen.
-            Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF111827))
-                    .border(
-                        1.5.dp,
-                        Brush.linearGradient(
-                            listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep)
-                        ),
-                        CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "N1",
-                    color = NumberOneColors.GoldMid,
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.headlineSmall
-                )
-            }
             Text(
                 text = "Number One",
                 color = NumberOneColors.GoldMid,

@@ -210,27 +210,6 @@ fun LoginScreen(
 
             NewYear2027TopBar(isAuth = true)
 
-            // Compact brand block: round gold-rimmed logo, name, welcome line.
-            Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .clip(androidx.compose.foundation.shape.CircleShape)
-                    .background(Color(0xFF111827))
-                    .border(
-                        1.5.dp,
-                        Brush.linearGradient(listOf(NumberOneColors.GoldLight, NumberOneColors.GoldMid, NumberOneColors.GoldDeep)),
-                        androidx.compose.foundation.shape.CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "N1",
-                    color = NumberOneColors.GoldMid,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                    fontWeight = FontWeight.Black,
-                    style = MaterialTheme.typography.headlineSmall
-                )
-            }
             Text(
                 text = "Number One",
                 color = NumberOneColors.GoldMid,
